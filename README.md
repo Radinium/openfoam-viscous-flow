@@ -25,6 +25,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P2 | Material derivative, Eulerian vs Lagrangian ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p02_material_derivative.html)) | none (browser only) | $\frac{D}{Dt} = \partial_t + \mathbf{u}\cdot\nabla$ | done: particle playground, finite-difference check |
 | P3 | Kinematics: strain rate, vorticity, stresses, dissipation, stream function ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p03_kinematics.html)) | none (browser only) | $\nabla\mathbf{u} = S + \Omega$, $\Phi = 2\mu S_{ij}S_{ij}$, $\omega_z = -\nabla^2\psi$ | done: material-element tracker, finite-difference and material-line check |
 | P4 | Continuity: missing velocity component, converging channel ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p04_continuity.html)) | none (browser only) | $\nabla\cdot\mathbf{V} = 0$, $v = \frac{3Qh'}{4h}\eta(1-\eta^2)$ | done: element tracker, divergence, quadrature, flux and area check |
+| P19 | Flow between porous plates: injection, suction and $dp/dx$ ([page](https://radinium.github.io/openfoam-viscous-flow/p19_porous_channel.html)) | `pimpleFoam` to steady state | $V u' = K + \nu u''$, exponential + linear profile | done: $L_2(u) = 4.7\times10^{-5}\,u_0$ on 256 cells, order 2.00; wall shear to $6\times10^{-8}$ |
 | P15 | Stokes' first problem (erfc) | | | next |
 | P11 | Couette flow with viscous heating | | | planned |
 | P21 | Blasius flat plate | | | planned |
@@ -43,6 +44,7 @@ jupyter lab notebooks/
 # with OpenFOAM v2412 sourced
 make p01                 # run the grid study and post-process
 make p01-post            # post-process existing runs only
+make p19                 # P19 porous channel (same pattern for every problem)
 ```
 
 ## Layout

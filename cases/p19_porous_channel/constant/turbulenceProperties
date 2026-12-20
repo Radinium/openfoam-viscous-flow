@@ -1,0 +1,12 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P19: channel between porous plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties;
+}
+
+simulationType  laminar;
