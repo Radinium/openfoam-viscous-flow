@@ -90,7 +90,21 @@ def main(runs=ROOT / "cases/p15_stokes_first/runs", outdir=ROOT / "results/p15")
     )
     (outdir / "summary.json").write_text(json.dumps(summary, indent=2))
     plots(data, conv, shear, outdir)
+    web(data, outdir)
     return conv, summary
+
+
+def web(data, outdir, levels=(25, 100, 400)):
+    """Compact profiles for the interactive docs page (tools/widgets/p15_compare.html)."""
+    out = {"times": None, "meshes": {}}
+    for N in levels:
+        if N not in data:
+            continue
+        y, prof = data[N]
+        out["times"] = [float(t) for t in prof]
+        out["meshes"][str(N)] = {"y": [float(f"{v:.8e}") for v in y],
+                                 "u": [[float(f"{v:.10f}") for v in prof[t]] for t in prof]}
+    (outdir / "web.json").write_text(json.dumps(out, separators=(",", ":")))
 
 
 def plots(data, conv, shear, outdir):
