@@ -1,0 +1,25 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P19: channel between porous plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     pimpleFoam;   // marched in time to the steady state
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         1000;         // 10 h^2/nu: U_x residual is at round-off after about 120 steps
+deltaT          5;
+writeControl    runTime;
+writeInterval   1000;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;
