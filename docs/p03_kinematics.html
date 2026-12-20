@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P3: Kinematics: strain rate, vorticity, stresses, dissipation, stream function</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .ex { margin: 18px 0; }
+  /* playground */
+  .play { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: crosshair; touch-action: none; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 12px; font-size: .88rem; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .chk { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .chk label { margin: 0; color: var(--fg); }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P3: Kinematics: strain rate, vorticity, stresses, dissipation, stream function</h1>
+<p class="goal">Goal: take a velocity field apart into what moves a small fluid element (translation), spins it (vorticity) and deforms it (strain rate), then get the viscous stresses and the dissipation from the strain rate. Check it by watching material lines actually rotate and stretch. No OpenFOAM here: the "solver" is a material-element tracker in your browser.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Velocity gradient = strain rate + rotation</h3>
+<p>Near a point, the velocity differs from its value at the point by $d\mathbf V = (\nabla\mathbf V)\,d\mathbf x$ to first order. Split the gradient into its symmetric and antisymmetric parts:</p>
+$$\frac{\partial u_i}{\partial x_j} = \underbrace{\tfrac12\!\left(\frac{\partial u_i}{\partial x_j} + \frac{\partial u_j}{\partial x_i}\right)}_{S_{ij}\ \text{(strain rate)}} + \underbrace{\tfrac12\!\left(\frac{\partial u_i}{\partial x_j} - \frac{\partial u_j}{\partial x_i}\right)}_{\Omega_{ij}\ \text{(rotation)}} .$$
+<p>So the motion of a small element is translation $+$ rigid rotation $+$ pure strain. The rotation part is $\Omega_{ij}\,dx_j = \tfrac12(\boldsymbol\omega\times d\mathbf x)_i$ with the vorticity</p>
+$$\boldsymbol\omega = \nabla\times\mathbf V, \qquad \text{2D: } \omega_z = \frac{\partial v}{\partial x} - \frac{\partial u}{\partial y}.$$
+<p>The element spins with angular velocity $\boldsymbol\omega/2$, not $\boldsymbol\omega$.</p>
+
+<h3>What each piece of $S$ does to material lines</h3>
+<ul>
+  <li><b>Stretching:</b> a line along unit vector $\mathbf n$ grows at the rate $\dfrac{1}{\ell}\dfrac{d\ell}{dt} = \mathbf n\cdot S\,\mathbf n$. Along $x$: $S_{xx} = \partial u/\partial x$.</li>
+  <li><b>Shearing:</b> two perpendicular lines $\mathbf n_1, \mathbf n_2$ close their right angle at the rate $-\dfrac{d\alpha}{dt} = 2\,\mathbf n_1\cdot S\,\mathbf n_2$. For $x,y$: $2S_{xy} = \partial u/\partial y + \partial v/\partial x$.</li>
+  <li><b>Volume change:</b> $\dfrac{1}{\mathcal V}\dfrac{d\mathcal V}{dt} = S_{kk} = \nabla\cdot\mathbf V$, zero for incompressible flow.</li>
+  <li><b>Rotation:</b> a line along $x$ turns at $\partial v/\partial x$, a line along $y$ at $-\partial u/\partial y$. Their average is $\omega_z/2$, for any pair of perpendicular lines.</li>
+</ul>
+<p><b>Principal axes.</b> $S$ is symmetric, so it has orthogonal eigenvectors: lines along them only stretch or shrink, with no shearing. In 2D,</p>
+$$\lambda_{1,2} = \frac{S_{xx}+S_{yy}}{2} \pm \sqrt{\left(\frac{S_{xx}-S_{yy}}{2}\right)^2 + S_{xy}^2}, \qquad \tan 2\theta_p = \frac{2S_{xy}}{S_{xx}-S_{yy}} .$$
+
+<h3>Polar components (2D)</h3>
+$$S_{rr} = \frac{\partial u_r}{\partial r}, \quad S_{\theta\theta} = \frac1r\frac{\partial u_\theta}{\partial\theta} + \frac{u_r}{r}, \quad S_{r\theta} = \frac12\left[r\frac{\partial}{\partial r}\!\left(\frac{u_\theta}{r}\right) + \frac1r\frac{\partial u_r}{\partial\theta}\right], \quad \omega_z = \frac1r\frac{\partial(r u_\theta)}{\partial r} - \frac1r\frac{\partial u_r}{\partial\theta}.$$
+<p>The $r\,\partial(u_\theta/r)/\partial r$ form matters: rigid rotation $u_\theta = \Omega r$ gives $S_{r\theta} = 0$, as it must, while $\partial u_\theta/\partial r = \Omega \neq 0$.</p>
+
+<h3>Stresses (Newtonian fluid)</h3>
+<p>Stress depends on how the element deforms, not on how it spins, so only $S$ enters:</p>
+$$\sigma_{ij} = -p\,\delta_{ij} + 2\mu S_{ij} + \lambda\,(\nabla\cdot\mathbf V)\,\delta_{ij}, \qquad \lambda = -\tfrac23\mu \ \text{(Stokes' hypothesis)} .$$
+<p>For incompressible flow the viscous part is just $\tau_{ij} = 2\mu S_{ij}$, e.g. $\tau_{xy} = \mu(\partial u/\partial y + \partial v/\partial x)$. The fluid is isotropic, so principal stress axes coincide with principal strain-rate axes.</p>
+
+<h3>Dissipation</h3>
+<p>The work the viscous stresses do on deformation, per unit volume and time, turns into heat:</p>
+$$\Phi = \tau_{ij}\frac{\partial u_i}{\partial x_j} = 2\mu\,S_{ij}S_{ij} + \lambda(\nabla\cdot\mathbf V)^2 \;\ge 0 .$$
+<p>(The rotation part drops out because $S_{ij}\Omega_{ij} = 0$.) In 2D incompressible Cartesian form:</p>
+$$\Phi = \mu\left[2\left(\frac{\partial u}{\partial x}\right)^2 + 2\left(\frac{\partial v}{\partial y}\right)^2 + \left(\frac{\partial u}{\partial y} + \frac{\partial v}{\partial x}\right)^2\right].$$
+<p>This is the source term $\mu U^2/h^2$ in the Couette heating problem (P11).</p>
+
+<h3>Stream function (2D incompressible)</h3>
+<p>$\nabla\cdot\mathbf V = 0$ is satisfied automatically by</p>
+$$u = \frac{\partial\psi}{\partial y}, \quad v = -\frac{\partial\psi}{\partial x}; \qquad u_r = \frac1r\frac{\partial\psi}{\partial\theta}, \quad u_\theta = -\frac{\partial\psi}{\partial r}.$$
+<ul>
+  <li>$\psi$ is constant along a streamline ($\mathbf V\cdot\nabla\psi = 0$).</li>
+  <li>The volume flow rate (per unit depth) between two streamlines is $\psi_2 - \psi_1$.</li>
+  <li>Vorticity: $\omega_z = -\nabla^2\psi$. Irrotational flow means $\nabla^2\psi = 0$.</li>
+</ul>
+<div class="box trap"><b>Classic traps.</b>
+(1) Element angular velocity is $\omega/2$; vorticity is twice the spin.
+(2) Engineering shear rate $\dot\gamma_{xy} = \partial u/\partial y + \partial v/\partial x = 2S_{xy}$; mixing the two loses a factor 2 in $\tau$ and a factor 4 in $\Phi$.
+(3) Straight streamlines can be rotational (Couette: $\omega_z = -U/h$), and circular streamlines can be irrotational (free vortex). Streamline shape tells you nothing about $\omega$.
+(4) Sign convention of $\psi$: some books use $u = -\partial\psi/\partial y$. Check $u$ once before trusting a $\psi$ from elsewhere.</div>
+
+<h2>2. Reference solutions</h2>
+<p>The six fields used in the tracker, all 2D, steady and incompressible ($\nabla\cdot\mathbf V = 0$).</p>
+<table>
+<tr><th>Field</th><th>Velocity</th><th>Stream function $\psi$</th><th>Strain rate $S$</th><th>Vorticity $\omega_z$</th><th>Dissipation $\Phi$</th></tr>
+<tr><td>Couette (plates at $y=\pm h$ moving at $\pm U$)</td><td>$u = U y/h$</td><td>$\dfrac{U y^2}{2h}$</td><td>$S_{xy} = \dfrac{U}{2h}$</td><td>$-\dfrac{U}{h}$</td><td>$\mu\dfrac{U^2}{h^2}$</td></tr>
+<tr><td>Plane Poiseuille</td><td>$u = u_m\!\left(1-\dfrac{y^2}{h^2}\right)$</td><td>$u_m\!\left(y - \dfrac{y^3}{3h^2}\right)$</td><td>$S_{xy} = -\dfrac{u_m y}{h^2}$</td><td>$\dfrac{2u_m y}{h^2}$</td><td>$\dfrac{4\mu u_m^2 y^2}{h^4}$</td></tr>
+<tr><td>Plane stagnation</td><td>$u = kx,\ v = -ky$</td><td>$kxy$</td><td>$S_{xx} = k,\ S_{yy} = -k$</td><td>$0$</td><td>$4\mu k^2$</td></tr>
+<tr><td>Rigid rotation</td><td>$u_\theta = \Omega r$</td><td>$-\tfrac12\Omega r^2$</td><td>$0$</td><td>$2\Omega$</td><td>$0$</td></tr>
+<tr><td>Free vortex</td><td>$u_\theta = \dfrac{\Gamma}{2\pi r}$</td><td>$-\dfrac{\Gamma}{2\pi}\ln r$</td><td>$S_{r\theta} = -\dfrac{\Gamma}{2\pi r^2}$</td><td>$0$</td><td>$\dfrac{\mu\Gamma^2}{\pi^2 r^4}$</td></tr>
+<tr><td>Cylinder (P1)</td><td>$w = U\!\left(1-\dfrac{a^2}{z^2}\right)$</td><td>$U\!\left(r-\dfrac{a^2}{r}\right)\sin\theta$</td><td>$S_{xx} - iS_{xy} = \dfrac{dw}{dz}$</td><td>$0$</td><td>$\dfrac{16\mu U^2 a^4}{r^6}$</td></tr>
+</table>
+<p>Rigid rotation is the only one with zero dissipation: it is all spin, no deformation. The free vortex and the cylinder are the opposite: irrotational, yet they deform and dissipate. For potential flow $\mu\nabla^2\mathbf V = -\mu\nabla\times\boldsymbol\omega = 0$, so viscosity exerts no net force on any element, but the stresses still do work and $\Phi \neq 0$; the energy has to be fed in at the boundaries.</p>
+
+<h3>Worked check: oil in a Couette gap</h3>
+<p>Take oil with $\mu = 0.29$ Pa·s (roughly SAE 30 at 20 °C) sheared at a relative plate speed of 1 m/s across a 1 mm gap. Shear rate $\dot\gamma = 1/0.001 = 1000$ s$^{-1}$, so</p>
+$$\tau_{xy} = \mu\dot\gamma = 290\ \text{Pa}, \qquad \Phi = \mu\dot\gamma^2 = 2.9\times10^{5}\ \text{W/m}^3 .$$
+<p>With $\rho c_p \approx 890 \times 1900 \approx 1.7\times10^6$ J/(m³·K), an insulated gap would heat at $\Phi/\rho c_p \approx 0.17$ K/s, i.e. 10 K per minute. That's why journal bearings need oil flow for cooling, and it's the case P11 checks with OpenFOAM. The element itself spins at $|\omega|/2 = 500$ rad/s, which costs nothing.</p>
+
+<h2>3. Try it</h2>
+<p>Click (or tap) to drop a small square of fluid. It is made of material points tracked with RK4, so you see its real deformation. The orange and purple lines inside started along $x$ and $y$; their mean rotation should follow $\int \omega_z/2\,dt$. The red and blue bars are the principal strain-rate axes (stretching and compression). Grey curves are streamlines (contours of $\psi$, equally spaced, so closer lines mean faster flow).</p>
+
+<div class="play">
+  <div>
+    <canvas id="cv" width="900" height="600" aria-label="Kinematics playground"></canvas>
+    <div class="legend">
+      <span><i class="sw" style="background:#bc4c00"></i>line started along $x$</span>
+      <span><i class="sw" style="background:#8250df"></i>line started along $y$</span>
+      <span><i class="sw" style="background:var(--red)"></i>stretching axis</span>
+      <span><i class="sw" style="background:var(--blue)"></i>compression axis</span>
+      <span id="bglegend"></span>
+    </div>
+  </div>
+  <div class="panel">
+    <label for="field">Field</label>
+    <select id="field">
+      <option value="couette" selected>Couette</option>
+      <option value="pois">Plane Poiseuille</option>
+      <option value="stag">Plane stagnation</option>
+      <option value="rot">Rigid rotation</option>
+      <option value="vortex">Free vortex</option>
+      <option value="cyl">Cylinder (P1)</option>
+    </select>
+    <label for="bg">Background</label>
+    <select id="bg">
+      <option value="none">none</option>
+      <option value="omega" selected>vorticity ω_z</option>
+      <option value="phi">dissipation Φ/μ</option>
+    </select>
+    <label for="size">Element size: <span id="sizev">0.40</span></label>
+    <input id="size" type="range" min="0.05" max="0.8" step="0.05" value="0.4">
+    <label for="speed">Playback speed: <span id="speedv">1.0</span>×</label>
+    <input id="speed" type="range" min="0.1" max="3" step="0.1" value="1">
+    <div class="chk"><input id="showStream" type="checkbox" checked><label for="showStream">Streamlines</label></div>
+    <button id="seed">Seed elements</button><button id="pause">Pause</button><button id="clear">Clear</button>
+    <div class="readout" id="readout">Click in the field to drop an element.</div>
+  </div>
+</div>
+<p style="color:var(--muted);font-size:.9rem">Shrink the element to see the line rotation lock onto $\int\omega_z/2\,dt$. A big element in a curved field (Poiseuille, cylinder) averages over a region where $\nabla\mathbf V$ varies, so the two drift apart; that is exactly why $S$ and $\omega$ are defined at a point.</p>
+
+<h2>4. Verification</h2>
+<p>For each field, at 200 random points, the analytical $\nabla\mathbf V$, $\psi$ and $\omega_z$ are checked against independent numerical estimates:</p>
+<ul>
+  <li><b>Eulerian FD:</b> $\nabla\mathbf V$ from central differences of $\mathbf V$, step $10^{-4}$.</li>
+  <li><b>Material lines:</b> two short centred segments (length $\varepsilon = 10^{-3}$, along $x$ and $y$) are tracked with RK4 for $\pm h$ ($h = 10^{-3}$). Then $\big[\boldsymbol\ell(t+h) - \boldsymbol\ell(t-h)\big]/(2h\varepsilon) = (\nabla\mathbf V)\,\mathbf n$, one column of the gradient per segment. This uses only the velocity, never the formulas.</li>
+  <li><b>$\psi$:</b> $u = \partial_y\psi$, $v = -\partial_x\psi$ by central differences.</li>
+  <li><b>$\omega_z = -\nabla^2\psi$:</b> five-point Laplacian of $\psi$, step $10^{-3}$.</li>
+</ul>
+<p>Errors are relative to $|\nabla\mathbf V|$ (Frobenius norm) at the point; the $\psi$ column is relative to $|\mathbf V|$.</p>
+<table id="vtab"><tr><th>Field</th><th>$\nabla\mathbf V$, Eulerian FD</th><th>$\nabla\mathbf V$, material lines</th><th>$\mathbf V$ from $\psi$</th><th>$\omega_z = -\nabla^2\psi$</th><th>status</th></tr></table>
+<p style="color:var(--muted);font-size:.9rem">Linear fields (Couette, stagnation, rotation) come out at round-off level; curved ones show the $O(h^2)$ and $O(\varepsilon^2)$ truncation, $10^{-8}$ to $10^{-5}$, largest near the vortex core and the cylinder where $\nabla\mathbf V$ changes fastest. A missing factor of 2 in $\omega$ or $S$ would show up as an error of order 1.</p>
+
+<h2>5. Exercises</h2>
+<p>Try first, then open the hint, then the answer.</p>
+
+<div class="ex">
+<b>E1.</b> $u = 2xy$, $v = -y^2$ (coefficients in 1/(m·s), water with $\mu = 1.0\times10^{-3}$ Pa·s). At $(x,y) = (1,1)$ m find $S$, $\omega_z$, the principal strain rates and their direction, $\tau_{xy}$ and $\Phi$. Then find $\psi$.
+<details><summary>Hint</summary>Check $\nabla\cdot\mathbf V = 0$ first. For $\psi$: integrate $\partial_y\psi = u$ in $y$, then fix the function of $x$ with $-\partial_x\psi = v$.</details>
+<details><summary>Answer</summary>
+$\partial_x u = 2y = 2$, $\partial_y u = 2x = 2$, $\partial_x v = 0$, $\partial_y v = -2y = -2$ (all s$^{-1}$); divergence $2 - 2 = 0$ ✓.<br>
+$S_{xx} = 2$, $S_{yy} = -2$, $S_{xy} = \tfrac12(2 + 0) = 1$ s$^{-1}$; $\omega_z = 0 - 2 = -2$ s$^{-1}$ (clockwise spin at 1 rad/s).<br>
+$\lambda_{1,2} = \pm\sqrt{2^2 + 1^2} = \pm 2.24$ s$^{-1}$, $\tan 2\theta_p = 2/4$, $\theta_p = 13.3°$ from $x$ for the stretching axis.<br>
+$\tau_{xy} = 2\mu S_{xy} = 2.0\times10^{-3}$ Pa. $\Phi = \mu[2(2)^2 + 2(-2)^2 + (2+0)^2] = 20\mu = 0.020$ W/m³.<br>
+$\psi = xy^2 + f(x)$; $-\partial_x\psi = -y^2 - f'(x) = v = -y^2$, so $f$ = const and $\psi = xy^2$.
+</details>
+</div>
+
+<div class="ex">
+<b>E2.</b> Simple shear $u = \dot\gamma y$, $v = 0$. Split it into pure strain and rigid rotation. Which material line does not rotate at all, and how does that square with the element spinning at $\omega_z/2$? Where are the principal axes?
+<details><summary>Hint</summary>Write $S$ and $\Omega$ as $2\times2$ matrices. Rotation rate of a line along $x$ is $\partial v/\partial x$; along $y$ it is $-\partial u/\partial y$.</details>
+<details><summary>Answer</summary>
+$S = \begin{pmatrix}0 & \dot\gamma/2\\ \dot\gamma/2 & 0\end{pmatrix}$, $\omega_z = -\dot\gamma$. Pure strain with principal rates $\pm\dot\gamma/2$ at $45°$ (stretching) and $135°$ (compression), plus clockwise rotation at $\dot\gamma/2$.<br>
+The line along $x$ does not turn ($\partial v/\partial x = 0$); the line along $y$ turns at $-\dot\gamma$. The mean is $-\dot\gamma/2 = \omega_z/2$ ✓. Spin is an average over directions, not the rotation of every line. Try it in the tracker with Couette.
+</details>
+</div>
+
+<div class="ex">
+<b>E3.</b> Plane Poiseuille flow between $y = \pm h$ with $u = u_m(1 - y^2/h^2)$. Show that the total dissipation across the gap, $\int_{-h}^{h}\Phi\,dy$, equals the pumping power per unit area, $(-dp/dx)\,Q$, where $Q$ is the flow rate per unit width. Evaluate for water, $\mu = 1.0\times10^{-3}$ Pa·s, $h = 1$ mm, $u_m = 0.1$ m/s.
+<details><summary>Hint</summary>From the momentum balance, $-dp/dx = 2\mu u_m/h^2$. $Q = \int u\,dy$.</details>
+<details><summary>Answer</summary>
+$\Phi = \mu(\partial u/\partial y)^2 = 4\mu u_m^2 y^2/h^4$, so $\int_{-h}^{h}\Phi\,dy = \dfrac{4\mu u_m^2}{h^4}\cdot\dfrac{2h^3}{3} = \dfrac{8\mu u_m^2}{3h}$.<br>
+$Q = \tfrac43 u_m h$ and $(-dp/dx)\,Q = \dfrac{2\mu u_m}{h^2}\cdot\dfrac{4u_m h}{3} = \dfrac{8\mu u_m^2}{3h}$ ✓. All the pumping work ends up as heat.<br>
+Numbers: $-dp/dx = 200$ Pa/m, $Q = 1.33\times10^{-4}$ m²/s, total $= 0.0267$ W per m² of channel (per metre length and metre width). Peak $\Phi$ at the walls: $4\mu u_m^2/h^2 = 40$ W/m³; zero on the centreline.
+</details>
+</div>
+
+<h2>6. Takeaways</h2>
+<ul>
+  <li>$\nabla\mathbf V = S + \Omega$: $S$ stretches and shears the element, $\Omega$ spins it at $\omega/2$. The material-line tracker reproduces both to $10^{-5}$ or better, so they are measurable motions, not definitions on paper.</li>
+  <li>Only $S$ makes stress and heat: $\tau = 2\mu S$, $\Phi = 2\mu S_{ij}S_{ij}$. Rigid rotation is stress-free; irrotational flows (free vortex, cylinder) still dissipate.</li>
+  <li>In 2D incompressible flow $\psi$ does the bookkeeping: streamlines, flow rate between them, and $\omega_z = -\nabla^2\psi$. Streamline shape alone says nothing about rotationality.</li>
+</ul>
+
+<footer>P3 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page; MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---------- fields: V(x,y) -> [u,v]; G(x,y) -> [[ux,uy],[vx,vy]]; psi(x,y) ----------
+  const Uc = 1, H = 1.5, Um = 1, k = 0.6, Om = 0.8, Gam = 1, Ucyl = 1, A = 1;
+  const cmul = (a, b) => [a[0]*b[0] - a[1]*b[1], a[0]*b[1] + a[1]*b[0]];
+  const cdiv = (a, b) => { const d = b[0]*b[0] + b[1]*b[1]; return [(a[0]*b[0] + a[1]*b[1])/d, (a[1]*b[0] - a[0]*b[1])/d]; };
+  const chan = (x, y) => Math.abs(y) > H;
+  const FIELDS = {
+    couette: {
+      name: "Couette",
+      V: (x, y) => [Uc*y/H, 0],
+      G: (x, y) => [[0, Uc/H], [0, 0]],
+      psi: (x, y) => Uc*y*y/(2*H),
+      mask: chan, walls: true,
+      seed: () => [[-1.8, 0.9], [0, 0], [1.8, -0.9]]
+    },
+    pois: {
+      name: "Plane Poiseuille",
+      V: (x, y) => [Um*(1 - y*y/(H*H)), 0],
+      G: (x, y) => [[0, -2*Um*y/(H*H)], [0, 0]],
+      psi: (x, y) => Um*(y - y*y*y/(3*H*H)),
+      mask: chan, walls: true,
+      seed: () => [[-2.4, 1.0], [-2.4, 0], [-2.4, -0.6]]
+    },
+    stag: {
+      name: "Plane stagnation",
+      V: (x, y) => [k*x, -k*y],
+      G: (x, y) => [[k, 0], [0, -k]],
+      psi: (x, y) => k*x*y,
+      mask: () => false,
+      seed: () => [[-0.3, 1.7], [0.6, 1.7], [-1.2, -1.7]]
+    },
+    rot: {
+      name: "Rigid rotation",
+      V: (x, y) => [-Om*y, Om*x],
+      G: (x, y) => [[0, -Om], [Om, 0]],
+      psi: (x, y) => -0.5*Om*(x*x + y*y),
+      mask: () => false,
+      seed: () => [[0.6, 0], [1.5, 0], [-1.2, 0.6]]
+    },
+    vortex: {
+      name: "Free vortex",
+      V: (x, y) => { const r2 = x*x + y*y; return [-Gam*y/r2, Gam*x/r2]; },
+      G: (x, y) => { const r2 = x*x + y*y, r4 = r2*r2, d = (y*y - x*x)/r4;
+                     return [[2*Gam*x*y/r4, Gam*d], [Gam*d, -2*Gam*x*y/r4]]; },
+      psi: (x, y) => -0.5*Gam*Math.log(x*x + y*y),
+      mask: (x, y) => x*x + y*y < 0.3*0.3,
+      seed: () => [[0.8, 0], [1.4, 0], [-1.9, 0]]
+    },
+    cyl: {
+      name: "Cylinder (P1)",
+      // w = U(1 - a^2/z^2) = u - i v ; w' = 2 U a^2 / z^3 = u_x - i v_x
+      V: (x, y) => { const z2 = cmul([x, y], [x, y]); const q = cdiv([A*A, 0], z2); return [Ucyl*(1 - q[0]), Ucyl*q[1]]; },
+      G: (x, y) => { const z = [x, y], z3 = cmul(cmul(z, z), z); const wp = cdiv([2*Ucyl*A*A, 0], z3);
+                     const ux = wp[0], vx = -wp[1]; return [[ux, vx], [vx, -ux]]; },
+      psi: (x, y) => { const r2 = x*x + y*y; return Ucyl*y*(1 - A*A/r2); },
+      mask: (x, y) => x*x + y*y < A*A,
+      seed: () => [[-2.6, 0.25], [-2.6, 0.7], [-2.6, -1.2]]
+    }
+  };
+
+  // derived quantities from the gradient
+  function kin(g) {
+    const Sxx = g[0][0], Syy = g[1][1], Sxy = 0.5*(g[0][1] + g[1][0]);
+    const om = g[1][0] - g[0][1];
+    const m = 0.5*(Sxx + Syy), r = Math.hypot(0.5*(Sxx - Syy), Sxy);
+    const th = 0.5*Math.atan2(2*Sxy, Sxx - Syy);   // angle of the lambda1 (max) axis
+    const phi = 2*(Sxx*Sxx + Syy*Syy + 2*Sxy*Sxy);   // Phi/mu = 2 S:S (incompressible)
+    return { Sxx, Syy, Sxy, om, l1: m + r, l2: m - r, th, div: Sxx + Syy, phi };
+  }
+
+  // ---------- numerics ----------
+  function rk4(F, x, y, dt) {
+    const k1 = F.V(x, y);
+    const k2 = F.V(x + 0.5*dt*k1[0], y + 0.5*dt*k1[1]);
+    const k3 = F.V(x + 0.5*dt*k2[0], y + 0.5*dt*k2[1]);
+    const k4 = F.V(x + dt*k3[0], y + dt*k3[1]);
+    return [x + dt*(k1[0] + 2*k2[0] + 2*k3[0] + k4[0])/6, y + dt*(k1[1] + 2*k2[1] + 2*k3[1] + k4[1])/6];
+  }
+  const fro = (g) => Math.hypot(g[0][0], g[0][1], g[1][0], g[1][1]);
+  const gsub = (a, b) => [[a[0][0] - b[0][0], a[0][1] - b[0][1]], [a[1][0] - b[1][0], a[1][1] - b[1][1]]];
+  function gradFD(F, x, y, h) {
+    const px = F.V(x + h, y), mx = F.V(x - h, y), py = F.V(x, y + h), my = F.V(x, y - h);
+    return [[(px[0] - mx[0])/(2*h), (py[0] - my[0])/(2*h)], [(px[1] - mx[1])/(2*h), (py[1] - my[1])/(2*h)]];
+  }
+  function gradLines(F, x, y, eps, h) {
+    // centred material segment along n, tracked +-h with RK4: column (grad V) n
+    function col(nx, ny) {
+      const a = [x - 0.5*eps*nx, y - 0.5*eps*ny], b = [x + 0.5*eps*nx, y + 0.5*eps*ny];
+      const ap = rk4(F, a[0], a[1], h), bp = rk4(F, b[0], b[1], h);
+      const am = rk4(F, a[0], a[1], -h), bm = rk4(F, b[0], b[1], -h);
+      const lp = [bp[0] - ap[0], bp[1] - ap[1]], lm = [bm[0] - am[0], bm[1] - am[1]];
+      return [(lp[0] - lm[0])/(2*h*eps), (lp[1] - lm[1])/(2*h*eps)];
+    }
+    const c1 = col(1, 0), c2 = col(0, 1);
+    return [[c1[0], c2[0]], [c1[1], c2[1]]];
+  }
+  function velFromPsi(F, x, y, h) {
+    return [(F.psi(x, y + h) - F.psi(x, y - h))/(2*h), -(F.psi(x + h, y) - F.psi(x - h, y))/(2*h)];
+  }
+  function lapPsi(F, x, y, h) {
+    return (F.psi(x + h, y) + F.psi(x - h, y) + F.psi(x, y + h) + F.psi(x, y - h) - 4*F.psi(x, y))/(h*h);
+  }
+
+  // ---------- verification table ----------
+  (function verify() {
+    const tab = document.getElementById("vtab");
+    let sv = 12345; const rnd = () => (sv = (sv * 16807) % 2147483647) / 2147483647;
+    for (const key of Object.keys(FIELDS)) {
+      const F = FIELDS[key]; let e1 = 0, e2 = 0, e3 = 0, e4 = 0, n = 0;
+      while (n < 200) {
+        const x = -3 + 6*rnd(), y = -2 + 4*rnd();
+        if (F.mask(x, y) || x*x + y*y < 0.25 || (key === "cyl" && x*x + y*y < 1.1)) continue;
+        const g = F.G(x, y), s = Math.max(fro(g), 1e-12), V = F.V(x, y), sV = Math.max(Math.hypot(V[0], V[1]), 1e-12);
+        e1 = Math.max(e1, fro(gsub(gradFD(F, x, y, 1e-4), g))/s);
+        e2 = Math.max(e2, fro(gsub(gradLines(F, x, y, 1e-3, 1e-3), g))/s);
+        const Vp = velFromPsi(F, x, y, 1e-4);
+        e3 = Math.max(e3, Math.hypot(Vp[0] - V[0], Vp[1] - V[1])/sV);
+        e4 = Math.max(e4, Math.abs(-lapPsi(F, x, y, 1e-3) - kin(g).om)/s);
+        n++;
+      }
+      const ok = Math.max(e1, e2, e3, e4) < 1e-4;
+      const tr = document.createElement("tr");
+      [F.name, e1, e2, e3, e4].forEach((v, i) => {
+        const td = document.createElement("td"); td.textContent = i ? v.toExponential(2) : v; if (i) td.className = "num"; tr.appendChild(td);
+      });
+      const td = document.createElement("td"); td.textContent = ok ? "pass" : "check"; td.className = ok ? "ok" : "bad"; tr.appendChild(td);
+      tab.appendChild(tr);
+    }
+  })();
+
+  // ---------- playground ----------
+  const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+  const W = cv.width, Hc = cv.height, XL = 3, YL = 2;
+  const sx = (x) => (x + XL) / (2*XL) * W, sy = (y) => (YL - y) / (2*YL) * Hc;
+  const wx = (px) => px / W * 2*XL - XL, wy = (py) => YL - py / Hc * 2*YL;
+  const sel = document.getElementById("field"), bgSel = document.getElementById("bg");
+  const size = document.getElementById("size"), speed = document.getElementById("speed");
+  const showStream = document.getElementById("showStream"), readout = document.getElementById("readout");
+  const bglegend = document.getElementById("bglegend");
+  let F = FIELDS[sel.value], els = [], focus = null, paused = false, last = null;
+  let bgCanvas = null, streamPath = null;
+
+  // background heat map (fields are steady, so build once per field/option)
+  function buildBackground() {
+    const mode = bgSel.value; bgCanvas = null; bglegend.textContent = "";
+    if (mode === "none") return;
+    const NX = 240, NY = 160, vals = new Float64Array(NX*NY), mask = new Uint8Array(NX*NY), list = [];
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const x = -XL + (i + 0.5)*2*XL/NX, y = YL - (j + 0.5)*2*YL/NY, id = j*NX + i;
+      if (F.mask(x, y)) { mask[id] = 1; continue; }
+      const q = kin(F.G(x, y)), v = mode === "omega" ? q.om : q.phi;
+      vals[id] = v; list.push(Math.abs(v));
+    }
+    list.sort((a, b) => a - b);
+    let sc = list.length ? list[Math.floor(0.95*(list.length - 1))] : 0;
+    if (!(sc > 1e-12)) sc = list.length ? list[list.length - 1] : 0;
+    const off = document.createElement("canvas"); off.width = NX; off.height = NY;
+    const oc = off.getContext("2d"), img = oc.createImageData(NX, NY);
+    for (let id = 0; id < NX*NY; id++) {
+      let r = 255, g = 255, b = 255, a = 255;
+      if (mask[id]) { a = 0; }
+      else if (sc > 1e-12) {
+        let s = 0.6*Math.max(-1, Math.min(1, vals[id]/sc));
+        if (mode === "omega") {
+          if (s > 0) { r = 255; g = 255 - 120*s; b = 255 - 130*s; }      // counter-clockwise: red
+          else { s = -s; r = 255 - 140*s; g = 255 - 90*s; b = 255; }     // clockwise: blue
+        } else { r = 255; g = 255 - 110*s; b = 255 - 200*s; }             // dissipation: orange
+      }
+      img.data[4*id] = r; img.data[4*id + 1] = g; img.data[4*id + 2] = b; img.data[4*id + 3] = a;
+    }
+    oc.putImageData(img, 0, 0); bgCanvas = off;
+    if (mode === "omega") bglegend.textContent = sc > 1e-12 ? "background: ω_z, red > 0 (counter-clockwise), blue < 0, full colour at |ω_z| = " + sc.toPrecision(2) : "background: ω_z = 0 everywhere (irrotational)";
+    else bglegend.textContent = sc > 1e-12 ? "background: Φ/μ, full colour at " + sc.toPrecision(2) : "background: Φ = 0 everywhere (no deformation)";
+  }
+
+  // streamlines: marching squares on psi
+  function buildStreams() {
+    const NX = 180, NY = 120, ps = new Float64Array((NX + 1)*(NY + 1)), mk = new Uint8Array((NX + 1)*(NY + 1)), list = [];
+    const X = (i) => -XL + i*2*XL/NX, Y = (j) => -YL + j*2*YL/NY, id = (i, j) => j*(NX + 1) + i;
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+      const x = X(i), y = Y(j);
+      if (F.mask(x, y)) { mk[id(i, j)] = 1; continue; }
+      const p = F.psi(x, y); ps[id(i, j)] = p; list.push(p);
+    }
+    list.sort((a, b) => a - b);
+    const lo = list[Math.floor(0.02*(list.length - 1))], hi = list[Math.floor(0.98*(list.length - 1))];
+    const NL = 22, levels = []; for (let l = 0; l < NL; l++) levels.push(lo + (l + 0.5)*(hi - lo)/NL);
+    if (sel.value === "cyl") levels.push(0);
+    const path = new Path2D();
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const c = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
+      if (mk[c[0]] || mk[c[1]] || mk[c[2]] || mk[c[3]]) continue;
+      const v = c.map(q => ps[q]), xs = [X(i), X(i + 1), X(i + 1), X(i)], ys = [Y(j), Y(j), Y(j + 1), Y(j + 1)];
+      for (const L of levels) {
+        const pts = [];
+        for (let e = 0; e < 4; e++) {
+          const a = v[e] - L, b = v[(e + 1) % 4] - L;
+          if ((a < 0) !== (b < 0)) { const t = a/(a - b); pts.push([xs[e] + t*(xs[(e + 1) % 4] - xs[e]), ys[e] + t*(ys[(e + 1) % 4] - ys[e])]); }
+        }
+        for (let q = 0; q + 1 < pts.length; q += 2) { path.moveTo(sx(pts[q][0]), sy(pts[q][1])); path.lineTo(sx(pts[q + 1][0]), sy(pts[q + 1][1])); }
+      }
+    }
+    streamPath = path;
+  }
+
+  // material element: closed boundary + two material lines + centre point
+  function makeElement(cx, cy, s) {
+    const NB = 24, bnd = [];
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let c = 0; c < 4; c++) for (let q = 0; q < NB; q++) {
+      const a = corners[c], b = corners[(c + 1) % 4], t = q/NB;
+      bnd.push([cx + 0.5*s*(a[0] + t*(b[0] - a[0])), cy + 0.5*s*(a[1] + t*(b[1] - a[1]))]);
+    }
+    const NL = 12, lx = [], ly = [];
+    for (let q = 0; q <= NL; q++) { const t = -0.5 + q/NL; lx.push([cx + 0.4*s*2*t, cy]); ly.push([cx, cy + 0.4*s*2*t]); }
+    return { bnd, lx, ly, c: [cx, cy], age: 0, angX: 0, angY: 0, prevX: 0, prevY: Math.PI/2, intW: 0 };
+  }
+  const chord = (L) => Math.atan2(L[L.length - 1][1] - L[0][1], L[L.length - 1][0] - L[0][0]);
+  const wrap = (d) => { while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d; };
+
+  function step(dt) {
+    const nsub = 6, h = dt/nsub;
+    for (const e of els) {
+      const all = [e.bnd, e.lx, e.ly];
+      for (let s = 0; s < nsub; s++) {
+        e.intW += 0.5*kin(F.G(e.c[0], e.c[1])).om * h * 0.5;   // trapezoid, first half
+        for (const arr of all) for (const p of arr) { const q = rk4(F, p[0], p[1], h); p[0] = q[0]; p[1] = q[1]; }
+        const qc = rk4(F, e.c[0], e.c[1], h); e.c = qc;
+        e.intW += 0.5*kin(F.G(e.c[0], e.c[1])).om * h * 0.5;   // second half
+      }
+      const ax = chord(e.lx), ay = chord(e.ly);
+      e.angX += wrap(ax - e.prevX); e.angY += wrap(ay - e.prevY); e.prevX = ax; e.prevY = ay;
+      e.age += dt;
+    }
+    els = els.filter(e => Math.abs(e.c[0]) < XL + 0.6 && Math.abs(e.c[1]) < YL + 0.6 && e.age < 40);
+    if (focus && !els.includes(focus)) focus = els[els.length - 1] || null;
+  }
+
+  function polyline(pts, closed, color, width) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1])));
+    if (closed) ctx.closePath(); ctx.stroke();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, Hc);
+    if (bgCanvas) { ctx.imageSmoothingEnabled = true; ctx.drawImage(bgCanvas, 0, 0, W, Hc); }
+    if (showStream.checked && streamPath) { ctx.strokeStyle = "rgba(89,99,110,.45)"; ctx.lineWidth = 1; ctx.stroke(streamPath); }
+    ctx.fillStyle = "#d0d7de";
+    if (F.walls) { ctx.fillRect(0, 0, W, sy(H)); ctx.fillRect(0, sy(-H), W, Hc - sy(-H)); }
+    if (sel.value === "cyl") { ctx.beginPath(); ctx.arc(sx(0), sy(0), A/(2*XL)*W, 0, 2*Math.PI); ctx.fill(); }
+    if (sel.value === "vortex") { ctx.beginPath(); ctx.arc(sx(0), sy(0), 0.3/(2*XL)*W, 0, 2*Math.PI); ctx.fill(); }
+    for (const e of els) {
+      ctx.fillStyle = e === focus ? "rgba(31,111,235,.16)" : "rgba(31,111,235,.08)";
+      ctx.beginPath(); e.bnd.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1]))); ctx.closePath(); ctx.fill();
+      polyline(e.bnd, true, e === focus ? "#1f2328" : "#59636e", e === focus ? 1.8 : 1.2);
+      polyline(e.lx, false, "#bc4c00", 2.2);
+      polyline(e.ly, false, "#8250df", 2.2);
+      if (e === focus) {
+        const q = kin(F.G(e.c[0], e.c[1])), mx = Math.max(Math.abs(q.l1), Math.abs(q.l2));
+        if (mx > 1e-9) {
+          const L = 0.45*Math.max(0.25, parseFloat(size.value));
+          const bar = (ang, lam, col) => {
+            const f = L*Math.abs(lam)/mx, dx = f*Math.cos(ang), dy = f*Math.sin(ang);
+            ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath();
+            ctx.moveTo(sx(e.c[0] - dx), sy(e.c[1] - dy)); ctx.lineTo(sx(e.c[0] + dx), sy(e.c[1] + dy)); ctx.stroke();
+          };
+          bar(q.th, q.l1, "#cf222e"); bar(q.th + Math.PI/2, q.l2, "#1f6feb");
+        }
+      }
+    }
+  }
+
+  const f3 = (v) => (Math.abs(v) < 5e-13 ? 0 : v).toFixed(3).padStart(8);
+  function updateReadout() {
+    if (!focus) { readout.textContent = "Click in the field to drop an element."; return; }
+    const e = focus, g = F.G(e.c[0], e.c[1]), q = kin(g), deg = 180/Math.PI;
+    const mean = 0.5*(e.angX + e.angY);
+    readout.textContent =
+      "centre     " + f3(e.c[0]) + f3(e.c[1]) + "\n" +
+      "grad V    [" + f3(g[0][0]) + f3(g[0][1]) + " ]\n" +
+      "          [" + f3(g[1][0]) + f3(g[1][1]) + " ]\n" +
+      "S         [" + f3(q.Sxx) + f3(q.Sxy) + " ]\n" +
+      "          [" + f3(q.Sxy) + f3(q.Syy) + " ]\n" +
+      "omega_z    " + f3(q.om) + "\n" +
+      "lambda1,2  " + f3(q.l1) + f3(q.l2) + "\n" +
+      "theta_p    " + f3(q.th*deg) + " deg\n" +
+      "div V      " + f3(q.div) + "\n" +
+      "Phi/mu     " + f3(q.phi) + "\n" +
+      "psi        " + f3(F.psi(e.c[0], e.c[1])) + "\n" +
+      "--- since release, t = " + e.age.toFixed(2) + "\n" +
+      "x-line turned " + f3(e.angX*deg) + " deg\n" +
+      "y-line turned " + f3(e.angY*deg) + " deg\n" +
+      "mean          " + f3(mean*deg) + " deg\n" +
+      "int w/2 dt    " + f3(e.intW*deg) + " deg";
+  }
+
+  function frame(ts) {
+    const dt = last === null ? 0 : Math.min(0.05, (ts - last)/1000);
+    last = ts;
+    if (!paused && dt > 0) step(dt*parseFloat(speed.value)*0.6);
+    draw(); updateReadout();
+    requestAnimationFrame(frame);
+  }
+
+  function addElement(x, y) {
+    if (F.mask(x, y)) return;
+    const e = makeElement(x, y, parseFloat(size.value)); els.push(e); focus = e;
+    if (els.length > 10) els.shift();
+  }
+  function reset() { F = FIELDS[sel.value]; els = []; focus = null; buildBackground(); buildStreams(); F.seed().forEach(q => addElement(q[0], q[1])); }
+
+  cv.addEventListener("pointerdown", (ev) => {
+    const r = cv.getBoundingClientRect();
+    addElement(wx((ev.clientX - r.left)/r.width*W), wy((ev.clientY - r.top)/r.height*Hc));
+  });
+  sel.addEventListener("change", reset);
+  bgSel.addEventListener("change", buildBackground);
+  size.addEventListener("input", () => { document.getElementById("sizev").textContent = parseFloat(size.value).toFixed(2); });
+  speed.addEventListener("input", () => { document.getElementById("speedv").textContent = parseFloat(speed.value).toFixed(1); });
+  document.getElementById("seed").addEventListener("click", () => F.seed().forEach(q => addElement(q[0], q[1])));
+  document.getElementById("clear").addEventListener("click", () => { els = []; focus = null; });
+  const pb = document.getElementById("pause");
+  pb.addEventListener("click", () => { paused = !paused; pb.textContent = paused ? "Play" : "Pause"; });
+
+  reset();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
