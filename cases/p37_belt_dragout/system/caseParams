@@ -1,0 +1,15 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P37: film dragged up by a moving belt (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Overwritten by Allrun for each run (SI units)
+h       1e-3;    // film thickness [m]
+nx      16;      // cells across the film
+V       0.1;     // belt speed, upward (+y) [m/s]

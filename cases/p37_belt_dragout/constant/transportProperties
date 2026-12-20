@@ -1,0 +1,13 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P37: film dragged up by a moving belt (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+transportModel  Newtonian;
+nu              1e-4;    // [m^2/s], a light machine oil (~100 cSt)

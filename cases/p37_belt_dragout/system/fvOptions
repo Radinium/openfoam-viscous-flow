@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P37: film dragged up by a moving belt (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// Gravity as a body force per unit mass on the film. (The fluid has no
+// hydrostatic pressure gradient to balance it: the film is open to air.)
+gravity
+{
+    type            vectorSemiImplicitSource;
+    selectionMode   all;
+    volumeMode      specific;            // per unit volume -> acceleration [m/s^2]
+    sources
+    {
+        U { explicit (0 -9.81 0); implicit 0; }
+    }
+}
