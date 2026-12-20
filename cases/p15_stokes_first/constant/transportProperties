@@ -1,0 +1,13 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P15: Stokes' first problem, suddenly moved plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+#include "../system/caseParams"
+nu      [0 2 -1 0 0 0 0] $nu;

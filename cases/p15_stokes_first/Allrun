@@ -1,0 +1,23 @@
+#!/bin/sh
+# P15 grid/time-step study: icoFoam on nested-ratio 1D meshes, dt ~ h.
+# Usage: ./Allrun [nY ...]     (default: 25 50 100 200 400)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+levels="${*:-25 50 100 200 400}"
+for N in $levels
+do
+    dt=$(awk -v n="$N" 'BEGIN{printf "%.10g", 0.25/n}')   # 0.01 s at nY = 25
+    run=runs/N$(printf '%04d' "$N")
+    echo "== nY=$N  dt=$dt  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nY .*/nY      $N;/" "$run"/system/meshParams
+    sed -i "s/^deltaT .*/deltaT          $dt;/" "$run"/system/controlDict
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && icoFoam > log.icoFoam 2>&1 \
+               && postProcess -time 0 -func writeCellCentres > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

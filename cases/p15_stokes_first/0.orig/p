@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P15: Stokes' first problem, suddenly moved plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+dimensions      [0 2 -2 0 0 0 0];
+
+internalField   uniform 0;
+
+boundaryField
+{
+    plate        { type zeroGradient; }
+    top          { type zeroGradient; }
+    left         { type cyclic; }
+    right        { type cyclic; }
+    frontAndBack { type empty; }
+}

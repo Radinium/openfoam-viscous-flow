@@ -1,0 +1,23 @@
+{
+  "solver": "icoFoam (OpenFOAM ESI v2412), backward (BDF2) in time",
+  "Uw_m_s": 1.0,
+  "nu_m2_s": 0.01,
+  "H_m": 1.0,
+  "t_end_s": 1.0,
+  "H_over_sqrt_nu_t_end": 10.0,
+  "levels_nY": [
+    25,
+    50,
+    100,
+    200,
+    400
+  ],
+  "finest_nY": 400,
+  "finest_dt_s": 0.000625,
+  "finest_L2_u_t1_m_s": 8.464859688600507e-07,
+  "finest_Linf_u_t1_m_s": 2.20207936482697e-06,
+  "finest_tau_w_rel_err_t1": -2.5871401510002556e-06,
+  "observed_order_L2_u_t1_last": 1.9983050037674546,
+  "observed_order_tau_w_t1_last": 2.0156651976497706,
+  "delta99_t1_m": 0.36427727354369
+}
