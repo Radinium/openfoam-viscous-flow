@@ -22,7 +22,9 @@ import ofio  # noqa: E402
 import p09_stokes_sphere as ref  # noqa: E402
 
 A, ROUT, U0, NU, WEDGE = 0.5, 10.0, 1.0, 1e5, 5.0   # must match system/caseParams
-NSECT = 360.0 / WEDGE                               # wedge -> full sphere
+# wedge -> full sphere: a wedge face at mid-plane radius r is 2 r tan(w/2) wide,
+# the full ring 2 pi r, so the factor is pi/tan(w/2) = 71.952, not 360/w = 72
+NSECT = np.pi / np.tan(np.radians(WEDGE / 2))
 D_EX, DP_EX, DV_EX = ref.drag(A, U0, NU)
 SCALE_P = 1.5 * NU * U0 / A                         # surface pressure / shear scale
 
