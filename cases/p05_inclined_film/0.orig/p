@@ -1,0 +1,26 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P5: gravity-driven film on an inclined plane (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+// kinematic pressure minus hydrostatic part, (p - p_hyd)/rho [m^2/s^2].
+// Exact solution: 0 everywhere. p_hyd = rho g cos(beta) (h - y) is added in post.
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+
+boundaryField
+{
+    wall          { type zeroGradient; }
+    // NOT fixedValue: with a slip U, a fixed pressure lets the pressure
+    // equation push flux through the surface and the run blows up (error-log).
+    freeSurface   { type zeroGradient; }
+    left          { type cyclic; }
+    right         { type cyclic; }
+    frontAndBack  { type empty; }
+}
