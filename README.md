@@ -32,6 +32,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
+| P41 | Thermal boundary layer on an isothermal flat plate, Pohlhausen ([page](https://radinium.github.io/openfoam-viscous-flow/p41_thermal_bl.html)) | `simpleFoam` + 2 `scalarTransport` | $Nu_x/\sqrt{Re_x} = -\theta'(0)$: 0.2927 (Pr 0.7), 0.6459 (Pr 7) | done: $Nu$ within 0.03% (Pr 0.7) and 0.11% (Pr 7), order 1.86-1.98 |
 
 ## Quick start
 
