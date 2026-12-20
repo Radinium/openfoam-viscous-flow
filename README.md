@@ -24,6 +24,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P1 | Inviscid flow past a cylinder: $C_p$, d'Alembert ([page](https://radinium.github.io/openfoam-viscous-flow/p01_inviscid_cylinder.html)) | `potentialFoam` | $C_p = 1 - 4\sin^2\theta$, $C_D = 0$ | done: $L_2(C_p) = 8.0\times10^{-6}$ on 512 cells around, order 2.00 |
 | P2 | Material derivative, Eulerian vs Lagrangian ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p02_material_derivative.html)) | none (browser only) | $\frac{D}{Dt} = \partial_t + \mathbf{u}\cdot\nabla$ | done: particle playground, finite-difference check |
 | P3 | Kinematics: strain rate, vorticity, stresses, dissipation, stream function ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p03_kinematics.html)) | none (browser only) | $\nabla\mathbf{u} = S + \Omega$, $\Phi = 2\mu S_{ij}S_{ij}$, $\omega_z = -\nabla^2\psi$ | done: material-element tracker, finite-difference and material-line check |
+| P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P15 | Stokes' first problem (erfc) | | | next |
 | P11 | Couette flow with viscous heating | | | planned |
 | P21 | Blasius flat plate | | | planned |
