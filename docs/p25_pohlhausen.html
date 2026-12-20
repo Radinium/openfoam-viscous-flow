@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P25: Pohlhausen profile and separation at Lambda = -12</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .ex { margin: 18px 0; }
+  /* playground */
+  .play { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: crosshair; touch-action: none; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 12px; font-size: .88rem; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .chk { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .chk label { margin: 0; color: var(--fg); }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+  canvas.plot { cursor: default; }
+  .panel input[type=number] { width: 100%; font: inherit; padding: 2px 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .flag { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P25: Pohlhausen profile, the shape factor $\Lambda$, and separation at $\Lambda = -12$</h1>
+<p class="goal">Goal: use a quartic velocity profile with one free shape parameter in von Kármán's momentum integral, march it along any outer velocity $U(x)$, and predict where the layer separates. Check the method against exact results (Blasius, Hiemenz, Howarth) and against Thwaites' method. No OpenFOAM here: the integral method runs in your browser.</p>
+
+<h2>1. Notes</h2>
+
+<h3>The profile</h3>
+<p>Let $\eta = y/\delta$ with a finite thickness $\delta(x)$. Take $u/U = f(\eta)$ as a quartic and fix its five coefficients with five conditions:</p>
+<ul>
+<li>$f(0) = 0$ (no slip), $f(1) = 1$, $f'(1) = 0$, $f''(1) = 0$ (smooth join to the outer flow);</li>
+<li>at the wall the momentum equation reduces to $\nu\,\partial^2 u/\partial y^2 = -U\,dU/dx$, i.e. $f''(0) = -\Lambda$ with</li>
+</ul>
+$$\Lambda = \frac{\delta^2}{\nu}\frac{dU}{dx}.$$
+<p>Solving the five linear conditions gives</p>
+$$f(\eta) = \big(2\eta - 2\eta^3 + \eta^4\big) + \frac{\Lambda}{6}\,\eta(1 - \eta)^3 .$$
+<p>The first bracket is the flat-plate shape ($\Lambda = 0$); the second adds fullness for favourable gradients ($\Lambda &gt; 0$) and removes it for adverse ones. Integrating:</p>
+$$\frac{\delta^*}{\delta} = \frac{3}{10} - \frac{\Lambda}{120}, \qquad \frac{\theta}{\delta} = \frac{37}{315} - \frac{\Lambda}{945} - \frac{\Lambda^2}{9072}, \qquad \frac{\tau_w\,\delta}{\mu U} = f'(0) = 2 + \frac{\Lambda}{6}.$$
+<p><b>Separation</b> means zero wall shear: $2 + \Lambda/6 = 0$, so $\Lambda = -12$. For $\Lambda &lt; -12$ the profile has backflow; for $\Lambda &gt; 12$ it overshoots $u &gt; U$, so the family is only meaningful for $-12 \le \Lambda \le 12$.</p>
+
+<h3>Closing it with the momentum integral (Holstein-Bohlen form)</h3>
+<p>Von Kármán's equation (P23) is $\dfrac{d\theta}{dx} + (2 + H)\dfrac{\theta}{U}\dfrac{dU}{dx} = \dfrac{\tau_w}{\rho U^2}$, with $H = \delta^*/\theta$. Using $\theta$ rather than $\delta$ as the unknown works better. Define</p>
+$$Z = \frac{\theta^2}{\nu}, \qquad K = Z\,\frac{dU}{dx} = \left(\frac{\theta}{\delta}\right)^2\Lambda .$$
+<p>Multiply the momentum equation by $2\theta U/\nu$:</p>
+$$U\frac{dZ}{dx} = F(K) = 2f_2 - 4K - 2Kf_1, \qquad f_1 = H = \frac{\delta^*}{\theta}, \quad f_2 = \frac{\tau_w\,\theta}{\mu U} = \left(2 + \frac{\Lambda}{6}\right)\frac{\theta}{\delta}.$$
+<p>Everything on the right is a function of $\Lambda$, and $K(\Lambda)$ is monotonic on $[-12, 12]$, so at each step: $Z \to K = Z U' \to \Lambda \to F \to$ next $Z$. That's a single first-order ODE for any $U(x)$.</p>
+<ul>
+<li><b>Start:</b> on a sharp flat plate $Z(0) = 0$. At a stagnation point $U(0) = 0$, so $F(K_0) = 0$ must hold for $dZ/dx$ to stay finite: $K_0 = 0.0770$, $\Lambda_0 = 7.052$.</li>
+<li><b>Stop:</b> when $K$ reaches $K(-12) = -0.1567$, the predicted separation point.</li>
+</ul>
+
+<h3>Thwaites, for comparison</h3>
+<p>Thwaites fitted $F(K) \approx 0.45 - 6K$ from exact solutions (his $\lambda$ is our $K$). Then the ODE integrates in closed form,</p>
+$$\theta^2 = \frac{0.45\,\nu}{U^6}\int_0^x U^5\,dx, \qquad \text{separation at } K = -0.09 .$$
+<p>The Pohlhausen $F(K)$ is close to that line for favourable gradients but bends away in adverse ones, which is why it predicts separation late.</p>
+<div class="box trap"><b>Trap.</b> $\Lambda = -12$ is a property of the assumed quartic, not of real boundary layers. Exact solutions (Falkner-Skan, P22) separate at a much smaller adverse gradient: $\beta = -0.199$, where Pohlhausen's equivalent is still attached. Use the method for trends and for $\delta^*, \theta, C_f$ in favourable or mild adverse gradients; trust its separation point only to about 10-30%.</div>
+
+<h2>2. Reference values</h2>
+<table id="rtab">
+<tr><th>Case</th><th>Quantity</th><th>Exact</th><th>Pohlhausen</th><th>Thwaites</th></tr>
+<tr><td>Flat plate</td><td>$\theta\sqrt{Re_x}/x$</td><td>0.664</td><td>0.685</td><td>0.671</td></tr>
+<tr><td>Flat plate</td><td>$C_f\sqrt{Re_x}$</td><td>0.664</td><td>0.685</td><td>0.656 (with $S = 0.22$)</td></tr>
+<tr><td>Flat plate</td><td>$H$</td><td>2.59</td><td>2.55</td><td>2.61</td></tr>
+<tr><td>Plane stagnation $U = ax$</td><td>$\theta\sqrt{a/\nu}$</td><td>0.292</td><td>0.278</td><td>0.254</td></tr>
+<tr><td>Plane stagnation</td><td>$\delta^*\sqrt{a/\nu}$</td><td>0.648</td><td>0.641</td><td>0.61</td></tr>
+<tr><td>Plane stagnation</td><td>$\tau_w/(\mu a\sqrt{a/\nu})$, i.e. $f''(0)$</td><td>1.233</td><td>1.196</td><td>1.24</td></tr>
+<tr><td>Howarth $U = U_0(1 - x/L)$</td><td>separation $x/L$</td><td>0.120</td><td>0.157</td><td>0.123</td></tr>
+<tr><td>Cylinder, $U = 2U_\infty\sin(x/R)$</td><td>separation angle</td><td>104.5°</td><td>107.4°</td><td>103.1°</td></tr>
+</table>
+<p>"Exact" means numerical solutions of the boundary-layer equations: Blasius, Hiemenz, Howarth's retarded flow, and the cylinder with the potential-flow $U(x)$ (the real cylinder separates earlier, near 80°, because separation changes the pressure field). Pohlhausen numbers are computed by this page (section 4); Thwaites $H$ and $S$ use the usual curve fits $H = 2.61 - 3.75K + 5.24K^2$, $S = 0.22 + 1.57K - 1.8K^2$ for $K \ge 0$.</p>
+
+<h3>Worked check: flat plate</h3>
+<p>With $\Lambda = 0$: $\theta/\delta = 37/315$, $f_2 = 2\cdot37/315 = 0.2349$, $K = 0$, so $U\,dZ/dx = 2f_2$ and $\theta^2 = 0.4698\,\nu x/U$, i.e. $\theta = 0.685\,x/\sqrt{Re_x}$ (3% above Blasius). Then $\delta = \theta/(37/315) = 5.84\,x/\sqrt{Re_x}$ and $C_f = 2\tau_w/(\rho U^2) = 4\nu/(U\delta) = 0.685/\sqrt{Re_x}$. For air ($\nu = 1.5\times10^{-5}$ m²/s) at 5 m/s, 0.5 m from the edge: $Re_x = 1.67\times10^5$, $\theta = 0.84$ mm, $\delta = 7.1$ mm, $C_f = 1.68\times10^{-3}$.</p>
+
+<h2>3. Try it</h2>
+<h3>A. The profile family</h3>
+<p>Move $\Lambda$ and watch the wall slope go to zero at $-12$, backflow appear below it, and the overshoot above $+12$.</p>
+<div class="play">
+  <div>
+    <canvas id="pf" class="plot" width="900" height="460" aria-label="Pohlhausen profiles"></canvas>
+    <div class="legend">
+      <span><i class="sw" style="background:#1f6feb"></i>$f(\eta)$ at your $\Lambda$</span>
+      <span><i class="sw" style="background:#8c959f"></i>$\Lambda = -12, 0, 12$</span>
+      <span><i class="sw" style="background:#cf222e"></i>wall tangent</span>
+    </div>
+  </div>
+  <div class="panel">
+    <label for="lam">$\Lambda$: <span id="lamv"></span></label>
+    <input id="lam" type="range" min="-24" max="24" step="0.1" value="-6">
+    <div class="readout" id="ro1"></div>
+  </div>
+</div>
+
+<h3>B. March along $U(x)$</h3>
+<p>Pick an outer velocity. The page integrates the Holstein-Bohlen ODE (RK4) and Thwaites' integral side by side and stops at separation. $x$, $U$ are scaled by $L$ and $U_0$ (for the cylinder, $R$ and $U_\infty$; for stagnation, $U = x$), so $\theta\sqrt{Re}/L$ is what's plotted, with $Re = U_0 L/\nu$.</p>
+<div class="play">
+  <div>
+    <canvas id="mc" class="plot" width="900" height="460" aria-label="Integral method march"></canvas>
+    <div class="legend">
+      <span><i class="sw" style="background:#1f6feb"></i>$\Lambda(x)$, Pohlhausen (left axis)</span>
+      <span><i class="sw" style="background:#bc4c00"></i>$\theta\sqrt{Re}$, Pohlhausen</span>
+      <span><i class="sw" style="background:#8250df"></i>$\theta\sqrt{Re}$, Thwaites</span>
+      <span><i class="sw" style="background:#59636e"></i>$U(x)$</span>
+    </div>
+  </div>
+  <div class="panel">
+    <label for="flow">Outer flow $U(x)$</label>
+    <select id="flow">
+      <option value="howarth" selected>Howarth: U = 1 − x</option>
+      <option value="flat">Flat plate: U = 1</option>
+      <option value="stag">Stagnation: U = x</option>
+      <option value="cyl">Cylinder: U = 2 sin x</option>
+      <option value="diff">Diffuser: U = 1/(1 + a x)</option>
+      <option value="power">Wedge: U = x^m</option>
+    </select>
+    <div id="parbox"><label for="par">Parameter: <span id="parv"></span></label>
+    <input id="par" type="range" min="0" max="1" step="0.01" value="0.3"></div>
+    <div class="readout" id="ro2"></div>
+  </div>
+</div>
+<p style="color:var(--muted);font-size:.9rem">The parameter slider appears for the diffuser ($a$ from 0 to 4) and the wedge ($m$ from −0.09 to 1). Try the wedge at small negative $m$: exact Falkner-Skan solutions separate at $m = -0.0904$, while both integral methods keep going.</p>
+
+<h2>4. Verification</h2>
+<p>Run in your browser on page load.</p>
+<ul>
+<li><b>Profile algebra:</b> the five conditions hold for random $\Lambda$ (exact derivative formulas), and the closed forms for $\delta^*/\delta$, $\theta/\delta$ match Simpson quadrature of $f$ with 2000 intervals.</li>
+<li><b>Key constants:</b> $K(-12)$, $K_0$ and $\Lambda_0$ at a stagnation point (root of $F$), monotonic $K(\Lambda)$.</li>
+<li><b>Marches:</b> flat plate and stagnation against their closed forms; Howarth and cylinder separation with two step sizes (the result must not move).</li>
+</ul>
+<table id="vtab"><tr><th>Check</th><th>Expected</th><th>Computed</th><th>status</th></tr></table>
+
+<h2>5. Exercises</h2>
+<p>Try first, then open the hint, then the answer.</p>
+
+<div class="ex">
+<b>E1.</b> Derive $f(\eta)$ yourself: write $f = a\eta + b\eta^2 + c\eta^3 + d\eta^4$ and apply the four conditions other than $f(0) = 0$. Then show $f'(0) = 2 + \Lambda/6$.
+<details><summary>Hint</summary>$f''(0) = 2b = -\Lambda$ fixes $b$ at once. Three linear equations remain for $a, c, d$.</details>
+<details><summary>Answer</summary>
+$b = -\Lambda/2$. $f(1) = 1$: $a + b + c + d = 1$. $f'(1) = 0$: $a + 2b + 3c + 4d = 0$. $f''(1) = 0$: $2b + 6c + 12d = 0$. Solving: $a = 2 + \Lambda/6$, $c = -2 + \Lambda/2$, $d = 1 - \Lambda/6$. Grouping the $\Lambda$ terms: $\frac{\Lambda}{6}(\eta - 3\eta^2 + 3\eta^3 - \eta^4) = \frac{\Lambda}{6}\eta(1-\eta)^3$ ✓, and $f'(0) = a = 2 + \Lambda/6$.
+</details>
+</div>
+
+<div class="ex">
+<b>E2.</b> Plane stagnation flow of water ($\nu = 1.0\times10^{-6}$ m²/s) with $U = ax$, $a = 50$ s⁻¹. Use Pohlhausen to find $\delta$, $\theta$ and $\tau_w$ at $x = 2$ cm ($\mu = 1.0\times10^{-3}$ Pa·s). Compare $\tau_w$ with the exact Hiemenz value.
+<details><summary>Hint</summary>$K = K_0$ is constant, so $\theta$ is constant. $\Lambda_0 = \delta^2 a/\nu$.</details>
+<details><summary>Answer</summary>
+$\sqrt{\nu/a} = 1.41\times10^{-4}$ m. $\delta = \sqrt{7.052}\sqrt{\nu/a} = 2.656 \times 0.141 = 0.376$ mm, constant along the wall. $\theta = 0.2776\times0.141 = 39$ μm. $\tau_w = \mu U f'(0)/\delta = 10^{-3}\times(50\times0.02)\times(2 + 7.052/6)/(3.76\times10^{-4}) = 8.45$ Pa. Exact: $\tau_w = 1.2326\,\mu U\sqrt{a/\nu} = 1.2326\times10^{-3}\times1.0\times7071 = 8.72$ Pa; Pohlhausen is 3% low.
+</details>
+</div>
+
+<div class="ex">
+<b>E3.</b> Explain in two lines why the Pohlhausen march for Howarth's flow ends at $x/L = 0.157$ while the exact solution separates at $0.120$. Then run demo B with the diffuser at $a = 2$: where does it separate, and does Thwaites agree?
+<details><summary>Hint</summary>Compare $F(K)$ with Thwaites' line $0.45 - 6K$ for $K &lt; 0$, and think about how far $\Lambda = -12$ is from the real separation profile.</details>
+<details><summary>Answer</summary>
+In adverse gradients the quartic profile stays too full, so it needs a much stronger cumulative deceleration to reach zero wall shear, and $F(K)$ lies above Thwaites' fit, so $\theta$ grows more slowly and $K$ falls more slowly. Both make the prediction late. The diffuser at $a = 2$: the page gives $x/L \approx 0.107$ (Pohlhausen) vs $0.079$ (Thwaites); same story, Pohlhausen about 35% later.
+</details>
+</div>
+
+<h2>6. Takeaways</h2>
+<ul>
+<li>One shape parameter, $\Lambda = (\delta^2/\nu)\,dU/dx$, turns the momentum integral into a single ODE for $Z = \theta^2/\nu$ that you can march along any $U(x)$.</li>
+<li>Flat plate and stagnation come out within 3-5% of the exact solutions; separation comes out late (0.157 vs 0.120 for Howarth). Thwaites' one-line fit does better.</li>
+<li>$\Lambda = -12$ is where the quartic has zero wall slope; it is a feature of the model, not a universal separation criterion.</li>
+</ul>
+
+<footer>P25 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page; MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---------- Pohlhausen relations ----------
+  const f   = (e, L) => 2*e - 2*e**3 + e**4 + L/6*e*(1 - e)**3;
+  const fp  = (e, L) => 2 - 6*e*e + 4*e**3 + L/6*(1 - e)**2*(1 - 4*e);
+  const fpp = (e, L) => -12*e + 12*e*e + L/6*(-6 + 18*e - 12*e*e);
+  const dsd = (L) => 0.3 - L/120;
+  const thd = (L) => 37/315 - L/945 - L*L/9072;
+  const Kof = (L) => thd(L)**2*L;
+  const f1  = (L) => dsd(L)/thd(L);
+  const f2  = (L) => (2 + L/6)*thd(L);
+  const Fof = (L) => 2*f2(L) - 4*Kof(L) - 2*Kof(L)*f1(L);
+  const KMIN = Kof(-12), KMAX = Kof(12);
+  function bisect(g, a, b) { let fa = g(a); for (let i = 0; i < 100; i++) { const m = 0.5*(a + b), fm = g(m); if ((fm < 0) === (fa < 0)) { a = m; fa = fm; } else b = m; } return 0.5*(a + b); }
+  const lamOfK = (K) => bisect(L => Kof(L) - K, -12, 12);
+  const L0 = bisect(Fof, 0, 12), K0 = Kof(L0);
+
+  // ---------- outer flows (scaled) ----------
+  function flowDef(key, par) {
+    switch (key) {
+      case "flat": return { U: x => 1, dU: x => 0, x0: 0, stag: false, xmax: 1, name: "flat plate" };
+      case "stag": return { U: x => x, dU: x => 1, x0: 0, stag: true, xmax: 1, name: "stagnation" };
+      case "cyl": return { U: x => 2*Math.sin(x), dU: x => 2*Math.cos(x), x0: 0, stag: true, xmax: Math.PI, name: "cylinder", deg: true };
+      case "diff": { const a = 4*par; return { U: x => 1/(1 + a*x), dU: x => -a/((1 + a*x)**2), x0: 0, stag: false, xmax: 1, name: "diffuser a = " + a.toFixed(2) }; }
+      case "power": { const m = -0.09 + 1.09*par; return { U: x => Math.pow(x, m), dU: x => m*Math.pow(x, m - 1), x0: 0, stag: false, xmax: 1, name: "wedge m = " + m.toFixed(3), m }; }
+      default: return { U: x => 1 - x, dU: x => -1, x0: 0, stag: false, xmax: 1, name: "Howarth" };
+    }
+  }
+  // Pohlhausen march, RK4 in x for Z (scaled theta^2 * Re / L^2)
+  function marchHB(D, n) {
+    const h = D.xmax/n, out = [];
+    // start: stagnation -> Z = K0/U'(0); plate edge -> Z = 0, but the power-law wedge starts with its similarity value
+    let x = D.stag ? 1e-6 : 1e-9, Z;
+    if (D.stag) Z = K0/D.dU(0);
+    else if (D.m !== undefined && Math.abs(D.m) > 1e-12) { // similarity: Z = c x^{1-m}, U dZ/dx = F(K) with K = c m -> c(1-m) = F(cm)
+      const m = D.m, Kst = bisect(K => K/m*(1 - m) - Fof(lamOfK(K)), m > 0 ? 1e-12 : KMIN + 1e-9, m > 0 ? KMAX - 1e-9 : -1e-12);
+      Z = Kst/m*Math.pow(x, 1 - m);
+    } else Z = 0;
+    const rhs = (x, Z) => { const K = Math.max(KMIN, Math.min(KMAX, Z*D.dU(x))); return Fof(lamOfK(K))/D.U(x); };
+    let sep = null;
+    for (let i = 0; i < n; i++) {
+      const K = Z*D.dU(x); out.push([x, Z, lamOfK(Math.max(KMIN, Math.min(KMAX, K)))]);
+      if (K <= KMIN) { sep = x; break; }
+      const xs = (i === 0 && !D.stag) ? Math.max(x, 1e-9) : x;
+      const k1 = rhs(xs, Z), k2 = rhs(xs + h/2, Z + h/2*k1), k3 = rhs(xs + h/2, Z + h/2*k2), k4 = rhs(xs + h, Z + h*k3);
+      const Zn = Z + h/6*(k1 + 2*k2 + 2*k3 + k4), Kn = Zn*D.dU(x + h);
+      if (Kn <= KMIN) { // locate separation by linear interpolation in K
+        const t = (K - KMIN)/(K - Kn); sep = x + t*h; out.push([sep, Z + t*(Zn - Z), -12]); break;
+      }
+      x += h; Z = Zn;
+      if (D.U(x) <= 0) break;
+    }
+    return { out, sep };
+  }
+  // Thwaites: Z = 0.45/U^6 * int_0^x U^5 (trapezoid with n steps), separation at K = -0.09
+  function marchTh(D, n) {
+    const h = D.xmax/n, out = []; let I = 0, sep = null, x = 0, prevK = null;
+    for (let i = 1; i <= n; i++) {
+      const xa = x, xb = x + h; I += 0.5*h*(Math.pow(D.U(xa), 5) + Math.pow(D.U(xb), 5)); x = xb;
+      const U = D.U(x); if (U <= 0) break;
+      const Z = 0.45*I/Math.pow(U, 6), K = Z*D.dU(x); out.push([x, Z, K]);
+      if (K <= -0.09) { sep = prevK === null ? x : x - h*(K + 0.09)/(K - prevK); break; }
+      prevK = K;
+    }
+    return { out, sep };
+  }
+
+  // ---------- verification ----------
+  const rows = [];
+  {
+    let sv = 99, e = 0; const rnd = () => (sv = (sv*16807) % 2147483647)/2147483647;
+    for (let n = 0; n < 200; n++) { const L = -20 + 40*rnd();
+      e = Math.max(e, Math.abs(f(0, L)), Math.abs(f(1, L) - 1), Math.abs(fp(1, L)), Math.abs(fpp(1, L)), Math.abs(fpp(0, L) + L), Math.abs(fp(0, L) - 2 - L/6)); }
+    rows.push(["profile conditions f(0)=0, f(1)=1, f'(1)=f''(1)=0, f''(0)=−Λ, 200 random Λ", "0", e.toExponential(1), e < 1e-12]);
+    let e2 = 0;
+    for (const L of [-12, -5, 0, 4, 7.052, 12]) {
+      const N = 2000; let s1 = 0, s2 = 0;
+      for (let i = 0; i <= N; i++) { const t = i/N, w = (i === 0 || i === N) ? 1 : (i % 2 ? 4 : 2), u = f(t, L); s1 += w*(1 - u); s2 += w*u*(1 - u); }
+      s1 /= 3*N; s2 /= 3*N; e2 = Math.max(e2, Math.abs(s1 - dsd(L)), Math.abs(s2 - thd(L)));
+    }
+    rows.push(["δ*/δ and θ/δ closed forms vs Simpson quadrature, 6 values of Λ", "0", e2.toExponential(1), e2 < 1e-12]);
+    let mono = true; for (let i = -1200; i < 1200; i++) if (Kof((i + 1)/100) <= Kof(i/100)) mono = false;
+    rows.push(["K(Λ) monotonic on [−12, 12]", "yes", mono ? "yes" : "no", mono]);
+    rows.push(["K at separation, K(−12)", "−0.1567", KMIN.toFixed(4), Math.abs(KMIN + 0.15673) < 1e-4]);
+    rows.push(["stagnation point: F(K0) = 0", "K0 = 0.0770, Λ0 = 7.052", "K0 = " + K0.toFixed(4) + ", Λ0 = " + L0.toFixed(3), Math.abs(K0 - 0.0770) < 1e-4 && Math.abs(L0 - 7.052) < 1e-3]);
+  }
+  {
+    const r = marchHB(flowDef("flat"), 400), last = r.out[r.out.length - 1], th = Math.sqrt(last[1]/last[0]);
+    rows.push(["flat plate march: θ√Re_x/x at x = 1", "√(2 f2(0)) = 0.6854", th.toFixed(4), Math.abs(th - Math.sqrt(2*f2(0))) < 1e-4]);
+    const s = marchHB(flowDef("stag"), 400), z = s.out.map(q => q[1]); const zs = Math.max(...z) - Math.min(...z);
+    rows.push(["stagnation march: θ√(a/ν) stays constant", "0.2776", Math.sqrt(z[z.length - 1]).toFixed(4) + " (spread " + zs.toExponential(1) + ")", Math.abs(Math.sqrt(z[z.length - 1]) - 0.2776) < 1e-3 && zs < 1e-6]);
+    const t = marchTh(flowDef("flat"), 400), tl = t.out[t.out.length - 1];
+    rows.push(["Thwaites flat plate: θ√Re_x/x", "√0.45 = 0.6708", Math.sqrt(tl[1]/tl[0]).toFixed(4), Math.abs(Math.sqrt(tl[1]/tl[0]) - 0.6708) < 1e-3]);
+  }
+  {
+    const a = marchHB(flowDef("howarth"), 4000).sep, b = marchHB(flowDef("howarth"), 16000).sep;
+    rows.push(["Howarth: Pohlhausen separation x/L, 4000 → 16000 steps", "0.157 (exact 0.120)", a.toFixed(4) + " → " + b.toFixed(4), Math.abs(a - b) < 1e-3 && Math.abs(b - 0.1565) < 2e-3]);
+    const c = marchTh(flowDef("howarth"), 20000).sep;
+    rows.push(["Howarth: Thwaites separation x/L", "0.123", c.toFixed(4), Math.abs(c - 0.1231) < 1e-3]);
+    const d = marchHB(flowDef("cyl"), 4000).sep*180/Math.PI, e = marchHB(flowDef("cyl"), 16000).sep*180/Math.PI;
+    rows.push(["cylinder: Pohlhausen separation angle, 4000 → 16000 steps", "≈ 107.4° (exact 104.5°)", d.toFixed(2) + "° → " + e.toFixed(2) + "°", Math.abs(d - e) < 0.1 && Math.abs(e - 107.4) < 0.3]);
+    const g = marchTh(flowDef("cyl"), 20000).sep*180/Math.PI;
+    rows.push(["cylinder: Thwaites separation angle", "≈ 103.1°", g.toFixed(2) + "°", Math.abs(g - 103.1) < 0.3]);
+  }
+  const vt = document.getElementById("vtab");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    r.slice(0, 3).forEach((v, i) => { const td = document.createElement("td"); td.textContent = v; if (i) td.className = "num"; tr.appendChild(td); });
+    const td = document.createElement("td"); td.textContent = r[3] ? "pass" : "check"; td.className = r[3] ? "ok" : "bad"; tr.appendChild(td);
+    vt.appendChild(tr);
+  }
+
+  // ---------- plotting helpers ----------
+  const $ = (id) => document.getElementById(id);
+  function axes(ctx, W, H, xr, yr, xl, yl, m) {
+    const X = (x) => m.l + (W - m.l - m.r)*(x - xr[0])/(xr[1] - xr[0]), Y = (y) => H - m.b - (H - m.t - m.b)*(y - yr[0])/(yr[1] - yr[0]);
+    ctx.clearRect(0, 0, W, H); ctx.font = "17px sans-serif"; ctx.lineWidth = 1;
+    const tick = (a, b) => { const s = (b - a)/5, p = Math.pow(10, Math.floor(Math.log10(s))), q = s/p; return (q < 1.5 ? 1 : q < 3.5 ? 2 : q < 7.5 ? 5 : 10)*p; };
+    const tx = tick(xr[0], xr[1]), ty = tick(yr[0], yr[1]);
+    for (let x = Math.ceil(xr[0]/tx)*tx; x <= xr[1] + 1e-9; x += tx) { ctx.strokeStyle = "#eaeef2"; ctx.beginPath(); ctx.moveTo(X(x), Y(yr[0])); ctx.lineTo(X(x), Y(yr[1])); ctx.stroke(); ctx.fillStyle = "#59636e"; ctx.fillText(+x.toFixed(6) + "", X(x) - 12, H - m.b + 20); }
+    for (let y = Math.ceil(yr[0]/ty)*ty; y <= yr[1] + 1e-9; y += ty) { ctx.strokeStyle = "#eaeef2"; ctx.beginPath(); ctx.moveTo(X(xr[0]), Y(y)); ctx.lineTo(X(xr[1]), Y(y)); ctx.stroke(); ctx.fillStyle = "#59636e"; ctx.fillText(+y.toFixed(6) + "", 6, Y(y) + 5); }
+    ctx.strokeStyle = "#8c959f"; ctx.strokeRect(X(xr[0]), Y(yr[1]), X(xr[1]) - X(xr[0]), Y(yr[0]) - Y(yr[1]));
+    ctx.fillStyle = "#1f2328"; ctx.fillText(xl, W - m.r - 10*xl.length, H - m.b - 8); ctx.fillText(yl, m.l + 8, m.t + 18);
+    return { X, Y };
+  }
+  function line(ctx, pts, X, Y, col, w, dash) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.stroke(); ctx.restore(); }
+
+  // ---------- demo A ----------
+  const pf = $("pf"), pc = pf.getContext("2d");
+  function drawA() {
+    const L = +$("lam").value; $("lamv").textContent = L.toFixed(1);
+    const { X, Y } = axes(pc, pf.width, pf.height, [-0.3, 1.3], [0, 1], "u/U", "η = y/δ", { l: 50, r: 20, t: 10, b: 30 });
+    pc.strokeStyle = "#d0d7de"; pc.beginPath(); pc.moveTo(X(0), Y(0)); pc.lineTo(X(0), Y(1)); pc.stroke();
+    const prof = (LL) => { const p = []; for (let i = 0; i <= 200; i++) { const e = i/200; p.push([f(e, LL), e]); } return p; };
+    for (const LL of [-12, 0, 12]) line(pc, prof(LL), X, Y, "#8c959f", 1.5, [6, 4]);
+    line(pc, prof(L), X, Y, "#1f6feb", 3);
+    const s = fp(0, L); line(pc, [[0, 0], [Math.min(1.3, 0.25*s), 0.25]], X, Y, "#cf222e", 2);
+    const H = dsd(L)/thd(L); let umin = 1e9, umax = -1e9; for (let i = 0; i <= 400; i++) { const u = f(i/400, L); umin = Math.min(umin, u); umax = Math.max(umax, u); }
+    $("ro1").textContent = "f'(0) = τwδ/μU = " + s.toFixed(3) + "\nδ*/δ = " + dsd(L).toFixed(4) + "\nθ/δ  = " + thd(L).toFixed(4) + "\nH    = " + H.toFixed(3) + "\nK    = " + Kof(L).toFixed(4) +
+      "\n" + (L < -12 ? "BACKFLOW: min u/U = " + umin.toFixed(3) : L > 12 ? "OVERSHOOT: max u/U = " + umax.toFixed(3) : L === -12 ? "separation profile" : "valid range");
+  }
+  $("lam").addEventListener("input", drawA); drawA();
+
+  // ---------- demo B ----------
+  const mc = $("mc"), mx = mc.getContext("2d");
+  function drawB() {
+    const key = $("flow").value, par = +$("par").value, D = flowDef(key, par);
+    $("parv").textContent = key === "diff" ? "a = " + (4*par).toFixed(2) : key === "power" ? "m = " + (-0.09 + 1.09*par).toFixed(3) : "";
+    $("parbox").style.display = (key === "diff" || key === "power") ? "" : "none";
+    const hb = marchHB(D, 3000), th = marchTh(D, 3000);
+    const thH = hb.out.map(q => [q[0], Math.sqrt(Math.max(q[1], 0))]), thT = th.out.map(q => [q[0], Math.sqrt(Math.max(q[1], 0))]);
+    const ymax = Math.max(1.2, ...thH.map(p => p[1]), ...thT.map(p => p[1])) * 1.05;
+    const seps = [hb.sep, th.sep].filter(v => v !== null), xr = seps.length ? Math.min(D.xmax, 1.6*Math.max(...seps)) : D.xmax;
+    const { X, Y } = axes(mx, mc.width, mc.height, [0, xr], [-12, 12], D.deg ? "x = φ (rad)" : "x/L", "Λ", { l: 50, r: 60, t: 10, b: 30 });
+    mx.strokeStyle = "#cf222e"; mx.setLineDash([4, 4]); mx.beginPath(); mx.moveTo(X(0), Y(-12)); mx.lineTo(X(xr), Y(-12)); mx.stroke(); mx.setLineDash([]);
+    line(mx, hb.out.map(q => [q[0], q[2]]), X, Y, "#1f6feb", 3);
+    const Y2 = (v) => Y(-12 + 24*v/ymax);
+    const l2 = (pts, col, w, dash) => { mx.save(); mx.strokeStyle = col; mx.lineWidth = w; mx.setLineDash(dash || []); mx.beginPath(); pts.forEach((p, i) => i ? mx.lineTo(X(p[0]), Y2(p[1])) : mx.moveTo(X(p[0]), Y2(p[1]))); mx.stroke(); mx.restore(); };
+    const Upts = []; for (let i = 0; i <= 200; i++) { const x = xr*i/200; Upts.push([x, Math.max(0, Math.min(ymax, D.U(x)))]); }
+    l2(Upts, "#59636e", 1.5, [6, 4]); l2(thH, "#bc4c00", 2.5); l2(thT, "#8250df", 2, [3, 3]);
+    mx.fillStyle = "#59636e"; mx.font = "16px sans-serif";
+    for (let k = 0; k <= 4; k++) { const v = ymax*k/4; mx.fillText(v.toFixed(2), mc.width - 55, Y2(v) + 5); }
+    mx.fillText("θ√Re, U", mc.width - 70, 24);
+    const mark = (x, col, txt, dy) => { if (x === null) return; mx.strokeStyle = col; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(X(x), Y(-12)); mx.lineTo(X(x), Y(12)); mx.stroke(); mx.fillStyle = col; mx.fillText(txt, X(x) + 5, Y(12) + dy); };
+    const fmtx = (x) => x === null ? "none" : D.deg ? (x*180/Math.PI).toFixed(1) + "°" : x.toFixed(4);
+    mark(hb.sep, "#1f6feb", "Pohlhausen sep. " + fmtx(hb.sep), 40); mark(th.sep, "#8250df", "Thwaites sep. " + fmtx(th.sep), 62);
+    const lastH = hb.out[hb.out.length - 1];
+    $("ro2").textContent = D.name + "\nseparation:\n  Pohlhausen " + fmtx(hb.sep) + "\n  Thwaites   " + fmtx(th.sep) +
+      (key === "howarth" ? "\n  exact      0.1199" : key === "cyl" ? "\n  exact      104.5°" : "") +
+      "\nend of march x = " + (D.deg ? (lastH[0]*180/Math.PI).toFixed(1) + "°" : lastH[0].toFixed(3)) + "\nΛ there = " + lastH[2].toFixed(2);
+  }
+  ["flow", "par"].forEach(id => $(id).addEventListener("input", drawB)); drawB();
+})();
+</script>
+</body>
+</html>
