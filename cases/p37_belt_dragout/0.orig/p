@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P37: film dragged up by a moving belt (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+// kinematic pressure; with the free surface at atmospheric pressure and no
+// streamwise pressure gradient, p is uniform (zero)
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    belt         { type zeroGradient; }
+    surface      { type zeroGradient; }
+    bottom       { type cyclic; }
+    top          { type cyclic; }
+    frontAndBack { type empty; }
+}

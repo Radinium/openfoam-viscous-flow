@@ -32,6 +32,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
+| P37 | Belt drag-out: film carried up by a moving belt ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p37_belt_dragout.html)) | `simpleFoam` + gravity fvOption | $u = V - \frac{g}{\nu}(hx - \frac{x^2}{2})$, $Q = Vh - \frac{gh^3}{3\nu}$, max at $h^* = \sqrt{\nu V/g}$ | done: max $|u - u_{ex}| = 7.6\times10^{-7}$ m/s on 128 cells, order 2.00; $Q(h)$ at 6 thicknesses; wall shear $= -\rho g h$ to round-off |
 
 ## Quick start
 
