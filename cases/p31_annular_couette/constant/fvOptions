@@ -1,0 +1,21 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P31: axial annular Couette flow (pimpleFoam, axisymmetric wedge, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// Mean pressure gradient -dp/dx = rho K as a uniform body force (K = 0: none).
+#include "$FOAM_CASE/system/caseParams"
+
+pressureGradient
+{
+    type            vectorSemiImplicitSource;
+    selectionMode   all;
+    volumeMode      specific;
+    sources { U (($K 0 0) 0); }
+}

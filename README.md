@@ -32,6 +32,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
+| P31 | Axial annular Couette flow: rod pulled through a tube ([page](https://radinium.github.io/openfoam-viscous-flow/p31_annular_couette.html)) | `pimpleFoam` (axisymmetric wedge) | $u = U\ln(r/R)/\ln k$, closed-tube $Q = 0$ variant | done: $L_2(u) = 1.6\times10^{-6}\,U$ on 256 cells, order 2.00; rod force 2nd order via face balance (wall gradient only 1st) |
 
 ## Quick start
 
