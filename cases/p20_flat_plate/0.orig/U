@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P20: laminar flat plate, full Navier-Stokes vs boundary-layer theory
+  (simpleFoam, OpenFOAM ESI v2412). Also used by P23 and P24.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (1 0 0);
+
+boundaryField
+{
+    inlet   { type fixedValue; value uniform (1 0 0); }
+    outlet  { type zeroGradient; }
+    top                                  // fluid leaves through the top (displacement)
+    {
+        type        inletOutlet;
+        inletValue  uniform (1 0 0);
+        value       uniform (1 0 0);
+    }
+    front   { type symmetryPlane; }
+    plate   { type noSlip; }
+    wake    { type symmetryPlane; }
+    frontAndBack { type empty; }
+}
