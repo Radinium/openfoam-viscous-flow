@@ -25,6 +25,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P2 | Material derivative, Eulerian vs Lagrangian ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p02_material_derivative.html)) | none (browser only) | $\frac{D}{Dt} = \partial_t + \mathbf{u}\cdot\nabla$ | done: particle playground, finite-difference check |
 | P3 | Kinematics: strain rate, vorticity, stresses, dissipation, stream function ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p03_kinematics.html)) | none (browser only) | $\nabla\mathbf{u} = S + \Omega$, $\Phi = 2\mu S_{ij}S_{ij}$, $\omega_z = -\nabla^2\psi$ | done: material-element tracker, finite-difference and material-line check |
 | P4 | Continuity: missing velocity component, converging channel ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p04_continuity.html)) | none (browser only) | $\nabla\cdot\mathbf{V} = 0$, $v = \frac{3Qh'}{4h}\eta(1-\eta^2)$ | done: element tracker, divergence, quadrature, flux and area check |
+| P25 | Pohlhausen profile, $\Lambda$, separation at $\Lambda = -12$ ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p25_pohlhausen.html)) | none (browser only) | quartic profile + Holstein-Bohlen $U\,dZ/dx = F(K)$ | done: profile and $K(\Lambda)$ checks, Howarth separation 0.157 (Thwaites 0.123, exact 0.120) |
 | P15 | Stokes' first problem (erfc) | | | next |
 | P11 | Couette flow with viscous heating | | | planned |
 | P21 | Blasius flat plate | | | planned |
