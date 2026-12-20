@@ -1,0 +1,61 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<p style="margin:.2em 0"><b>Interactive:</b> the Pohlhausen temperature profile for any Prandtl number, solved in your browser from the Blasius table.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 18px">
+ <label>log<sub>10</sub> Pr <input id="p41-pr" type="range" min="-2" max="2" step="0.01" value="-0.15"> <span id="p41-pr-v"></span></label>
+ <label>free stream U [m/s] <input id="p41-U" type="range" min="0.5" max="20" step="0.5" value="5"> <span id="p41-U-v"></span></label>
+ <label>station x [m] <input id="p41-x" type="range" min="0.02" max="1" step="0.01" value="0.5"> <span id="p41-x-v"></span></label>
+ <label>log<sub>10</sub> &nu; [m²/s] <input id="p41-nu" type="range" min="-6.5" max="-4" step="0.05" value="-4.8"> <span id="p41-nu-v"></span></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+<canvas id="p41-c1" style="width:50%;min-width:300px;height:300px"></canvas>
+<canvas id="p41-c2" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p41-out" style="font-family:monospace;white-space:pre;font-size:13px"></div>
+<script>
+(function () {
+  const B = /*@include results/p41/blasius.json@*/;
+  const $ = id => document.getElementById(id), mp = window.miniplot, D = B.d, N = B.f.length;
+  // f beyond the table: f = eta - 1.7208, f' = 1
+  const ETA = [], F = [], FP = [];
+  for (let i = 0; i < N; i++) { ETA.push(i * D); F.push(B.f[i]); FP.push(B.fp[i]); }
+  for (let e = N * D; e <= 60 + 1e-9; e += D) { ETA.push(e); F.push(e - 1.720787657); FP.push(1); }
+  const IF = [0]; for (let i = 1; i < ETA.length; i++) IF.push(IF[i - 1] + 0.5 * D * (F[i] + F[i - 1]));
+  function solve(Pr) {   // theta(eta) and -theta'(0) by quadrature
+    const g = IF.map(v => Math.exp(-0.5 * Pr * v)), I = [0];
+    for (let i = 1; i < g.length; i++) I.push(I[i - 1] + 0.5 * D * (g[i] + g[i - 1]));
+    const Iinf = I[I.length - 1];
+    return { theta: I.map(v => 1 - v / Iinf), c: 1 / Iinf };
+  }
+  const prs = []; for (let a = -2; a <= 2.0001; a += 0.05) prs.push(Math.pow(10, a));
+  const cs = prs.map(p => solve(p).c);
+  function draw() {
+    const Pr = Math.pow(10, +$("p41-pr").value), U = +$("p41-U").value, x = +$("p41-x").value, nu = Math.pow(10, +$("p41-nu").value);
+    $("p41-pr-v").textContent = Pr.toPrecision(3); $("p41-U-v").textContent = U.toFixed(1);
+    $("p41-x-v").textContent = x.toFixed(2); $("p41-nu-v").textContent = nu.toExponential(2);
+    const S = solve(Pr), sc = Math.sqrt(nu * x / U) * 1e3;      // eta -> y in mm
+    const findEta = (arr, lvl, dec) => { for (let i = 1; i < arr.length; i++) if (dec ? arr[i] <= lvl : arr[i] >= lvl) return ETA[i - 1] + D * (lvl - arr[i - 1]) / (arr[i] - arr[i - 1]); return ETA[ETA.length - 1]; };
+    const eT = findEta(S.theta, 0.01, true), eU = 4.91;
+    const ym = 1.3 * Math.max(eT, eU), n = Math.min(ETA.length, Math.ceil(ym / D) + 1);
+    const ys = ETA.slice(0, n).map(e => e * sc);
+    mp.plot($("p41-c1"), {xlabel: "u/U,  theta = (T - T_inf)/(T_w - T_inf)", ylabel: "y [mm]", xlim: [0, 1.02], ylim: [0, ym * sc],
+      series: [{x: FP.slice(0, n), y: ys, color: "#222", label: "u/U (Blasius)"},
+               {x: S.theta.slice(0, n), y: ys, color: "#d62728", width: 2.4, label: "theta, Pr = " + Pr.toPrecision(3)},
+               {x: [0, 1.02], y: [eU * sc, eU * sc], color: "#222", dash: [4, 4], width: 1, label: "delta_99"},
+               {x: [0, 1.02], y: [eT * sc, eT * sc], color: "#d62728", dash: [4, 4], width: 1, label: "delta_T99"}]});
+    mp.plot($("p41-c2"), {xlabel: "Pr", ylabel: "Nu_x / sqrt(Re_x)", logx: true, logy: true, xlim: [0.01, 100], ylim: [0.03, 3],
+      series: [{x: prs, y: cs, color: "#222", label: "Pohlhausen (exact quadrature)"},
+               {x: prs, y: prs.map(p => 0.332 * Math.cbrt(p)), color: "#1f77b4", dash: [6, 4], label: "0.332 Pr^(1/3)"},
+               {x: prs, y: prs.map(p => 0.564 * Math.sqrt(p)), color: "#2ca02c", dash: [6, 4], label: "0.564 Pr^(1/2) (small Pr)"},
+               {x: [Pr], y: [S.c], mode: "dots", r: 5, color: "#d62728"}]});
+    const Re = U * x / nu;
+    $("p41-out").textContent =
+      `Re_x = ${Re.toExponential(3)}${Re > 5e5 ? "  (> 5e5: transition likely, laminar theory doubtful)" : ""}\n` +
+      `Nu_x/sqrt(Re_x) = -theta'(0) = ${S.c.toFixed(5)}   0.332 Pr^(1/3) = ${(0.332 * Math.cbrt(Pr)).toFixed(5)} (${(100 * (0.332 * Math.cbrt(Pr) / S.c - 1)).toFixed(2)} %)\n` +
+      `Nu_x = ${(S.c * Math.sqrt(Re)).toPrecision(4)}   delta_99 = ${(eU * sc).toPrecision(3)} mm   delta_T99 = ${(eT * sc).toPrecision(3)} mm   ratio = ${(eT / eU).toFixed(3)} (Pr^(-1/3) = ${Math.pow(Pr, -1 / 3).toFixed(3)})`;
+  }
+  ["p41-pr", "p41-U", "p41-x", "p41-nu"].forEach(id => $(id).addEventListener("input", draw));
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
