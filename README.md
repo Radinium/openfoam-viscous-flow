@@ -32,6 +32,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
+| P35 | Laminar plane jet and far wake (similarity) ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p35_jet_wake.html)) | `simpleFoam` | jet: $u_c \propto x^{-1/3}$, width $\propto x^{2/3}$, $\int u^2 dy$ fixed; wake: defect $\propto x^{-1/2}$ | done: jet exponents hmBc0.3331$ / /bin/bash.6670$ (exact hmBc1/3$, /3$), profiles within \times10^{-4}u_c$; wake hmBc0.506$ / /bin/bash.501$, 2% gap to linear theory that scales with the defect; mesh order 2.0-2.4 |
 
 ## Quick start
 
