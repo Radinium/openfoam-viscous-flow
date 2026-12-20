@@ -361,6 +361,7 @@ $\lambda = \sqrt{1.25} = 1.118$, so it arrives at $\Delta x = \lambda y = 0.56$ 
     let field = null, note = "", Sres = null;
     const near1 = Math.abs(M - 1) < 0.02;
     if (!near1 && solver === "sor" && M < 1) { Sres = sor(M, NX, NY, YL, ek, 1e-10); note = "SOR iterations: " + Sres.it; }
+    if (!near1 && solver === "sor" && M > 1) note = "SOR is for elliptic problems:\nat M > 1 relaxation diverges,\nso the exact field is shown.\nPick \"march in y\" instead.";
     if (!near1 && solver === "march") {
       // leapfrog at Courant number 0.8 (if hyperbolic), else same dy as the grid
       const l = Math.sqrt(Math.abs(M*M - 1)), dx = XL/NX, dy = M > 1 ? Math.min(0.8*dx/l, YL/NY) : YL/NY, ny = Math.ceil(YL/dy);
