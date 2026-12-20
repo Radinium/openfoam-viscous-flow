@@ -27,6 +27,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P4 | Continuity: missing velocity component, converging channel ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p04_continuity.html)) | none (browser only) | $\nabla\cdot\mathbf{V} = 0$, $v = \frac{3Qh'}{4h}\eta(1-\eta^2)$ | done: element tracker, divergence, quadrature, flux and area check |
 | P19 | Flow between porous plates: injection, suction and $dp/dx$ ([page](https://radinium.github.io/openfoam-viscous-flow/p19_porous_channel.html)) | `pimpleFoam` to steady state | $V u' = K + \nu u''$, exponential + linear profile | done: $L_2(u) = 4.7\times10^{-5}\,u_0$ on 256 cells, order 2.00; wall shear to $6\times10^{-8}$ |
 | P25 | Pohlhausen profile, $\Lambda$, separation at $\Lambda = -12$ ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p25_pohlhausen.html)) | none (browser only) | quartic profile + Holstein-Bohlen $U\,dZ/dx = F(K)$ | done: profile and $K(\Lambda)$ checks, Howarth separation 0.157 (Thwaites 0.123, exact 0.120) |
+| P7 | PDE classification: elliptic, parabolic, hyperbolic ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p07_pde_classification.html)) | none (browser only) | $B^2 - 4AC$; wavy wall $(1-M^2)\phi_{xx} + \phi_{yy} = 0$ | done: SOR and leapfrog vs exact (order 2.0), Hadamard blow-up, FTCS stability check |
 | P15 | Stokes' first problem (erfc) | | | next |
 | P11 | Couette flow with viscous heating | | | planned |
 | P21 | Blasius flat plate | | | planned |
