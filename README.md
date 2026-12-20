@@ -32,6 +32,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
+| P32 | Non-circular duct: Poisson equation, equilateral triangle ([page](https://radinium.github.io/openfoam-viscous-flow/p32_triangle_duct.html)) | `laplacianFoam` (steady, source term) | $u = G d_1 d_2 d_3/(\mu h)$, $Q = \sqrt3 G a^4/320\mu$, $f Re = 160/3$ | done: $L_2(u) = 1.5\times10^{-5}\,u_{max}$ on 49k cells, order 2.02; $f Re = 53.331$; Gauss-linear gradient only 1st order at the irregular centre node |
 
 ## Quick start
 
