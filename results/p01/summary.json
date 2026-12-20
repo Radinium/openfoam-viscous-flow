@@ -1,0 +1,13 @@
+{
+  "solver": "potentialFoam (OpenFOAM ESI v2412)",
+  "a_m": 0.5,
+  "Uinf_m_s": 1.0,
+  "R_over_a": 20,
+  "finest_N_theta": 512,
+  "finest_L2_cp": 7.968756940033176e-06,
+  "finest_Linf_cp": 1.3012598884643012e-05,
+  "finest_Cd": 1.4351367316756125e-13,
+  "finest_Cl": 9.597894310917066e-13,
+  "observed_order_L2_cp_last": 1.9979641782500934,
+  "observed_order_L2_U_field_last": 1.999773745202406
+}

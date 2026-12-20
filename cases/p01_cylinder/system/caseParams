@@ -1,0 +1,15 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P1: inviscid flow past a cylinder (potentialFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared geometry/flow parameters (SI units)
+a       0.5;     // cylinder radius [m] (D = 1 m)
+Rout    10;      // outer radius [m] (R/a = 20)
+Uinf    1;       // free-stream speed [m/s]

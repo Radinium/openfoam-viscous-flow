@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P1: inviscid flow past a cylinder (potentialFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      Phi;
+}
+
+// Velocity potential (potentialFoam reads it if present). Pure Neumann on
+// both walls: the far-field flux is then exactly the one set by U, instead of
+// potentialFoam's default Phi = fixedValue wherever p is fixedValue.
+dimensions      [0 2 -1 0 0 0 0];
+internalField   uniform 0;
+
+boundaryField
+{
+    cylinder        { type zeroGradient; }
+    farfield        { type zeroGradient; }
+    frontAndBack    { type empty; }
+}
