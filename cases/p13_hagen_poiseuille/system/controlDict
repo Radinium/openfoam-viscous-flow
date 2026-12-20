@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P13: Hagen-Poiseuille flow in a round pipe (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+#include "caseParams"
+
+application     pimpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         5;      // [s]; slowest decay time R^2/(j01^2 nu) = 0.17 s
+deltaT          0.005;
+writeControl    timeStep;
+writeInterval   1000;
+purgeWrite      1;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;
+
+functions
+{
+    // Start-up profiles every 10 time steps (0.05 s) up to t = 0.5 s (cell centres, axis to wall)
+    startup
+    {
+        type            sets;
+        libs            (sampling);
+        writeControl    timeStep;
+        writeInterval   10;
+        timeEnd         0.505;
+        interpolationScheme cell;
+        setFormat       raw;
+        fields          (U);
+        sets
+        {
+            profile
+            {
+                type    midPoint;
+                axis    y;
+                start   (#eval{0.5*$R} 0 0);
+                end     (#eval{0.5*$R} $R 0);
+            }
+        }
+    }
+
+    wallShearStress
+    {
+        type            wallShearStress;
+        libs            (fieldFunctionObjects);
+        patches         (wall);
+        writeControl    writeTime;
+    }
+}
