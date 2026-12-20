@@ -7,7 +7,7 @@
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p15 p19
+PROBLEMS = p01 p15 p19 p31
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -41,3 +41,10 @@ lab:
 
 clean:
 	for c in cases/*/Allclean; do $$c; done
+
+p31:
+	cases/p31_annular_couette/Allrun
+	$(MAKE) p31-post
+
+p31-post:
+	$(PY) post/p31_post.py

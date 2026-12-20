@@ -1,0 +1,25 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P31: axial annular Couette flow (pimpleFoam, axisymmetric wedge, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "$FOAM_CASE/system/caseParams"
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    rod    { type fixedValue; value uniform ($U 0 0); }   // pulled along its axis
+    tube   { type noSlip; }
+    inlet  { type cyclic; }
+    outlet { type cyclic; }
+    front  { type wedge; }
+    back   { type wedge; }
+}
