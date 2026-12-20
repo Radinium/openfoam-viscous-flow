@@ -1,0 +1,27 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P19: channel between porous plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+
+solvers
+{
+    p     { solver PCG; preconditioner DIC; tolerance 1e-15; relTol 0; }
+    pFinal { $p; }
+    "(U|UFinal)" { solver PBiCGStab; preconditioner DILU; tolerance 1e-15; relTol 0; }
+}
+
+PIMPLE
+{
+    nOuterCorrectors 1;
+    nCorrectors     2;
+    nNonOrthogonalCorrectors 0;
+    pRefCell        0;
+    pRefValue       0;
+}

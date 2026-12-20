@@ -1,0 +1,33 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P19: channel between porous plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// 1D slab: one cell along x (cyclic) and z (empty), N cells across the gap.
+// x cannot be empty: OpenFOAM would then not solve for U_x at all.
+#include "caseParams"
+
+scale 1;
+
+vertices
+(
+    (0   #eval{-$h} 0  ) (0.1 #eval{-$h} 0  ) (0.1 $h 0  ) (0   $h 0  )
+    (0   #eval{-$h} 0.1) (0.1 #eval{-$h} 0.1) (0.1 $h 0.1) (0   $h 0.1)
+);
+
+blocks ( hex (0 1 2 3 4 5 6 7) (1 $N 1) simpleGrading (1 1 1) );
+
+boundary
+(
+    lowerWall { type wall; faces ((0 1 5 4)); }      // injection, v = +V
+    upperWall { type wall; faces ((3 7 6 2)); }      // suction,   v = +V
+    inlet  { type cyclic; neighbourPatch outlet; faces ((0 4 7 3)); }
+    outlet { type cyclic; neighbourPatch inlet;  faces ((1 2 6 5)); }
+    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7)); }
+);

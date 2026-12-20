@@ -1,0 +1,17 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P19: channel between porous plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Allrun overwrites N and V per run.
+h       1;       // half gap [m]: plates at y = -h (injection) and y = +h (suction)
+nu      0.01;    // kinematic viscosity [m^2/s]
+K       0.02;    // -(1/rho) dp/dx [m/s^2], applied as a uniform body force
+V       0.05;    // wall-normal through-flow [m/s] (Re_w = V h/nu = 5)
+N       64;      // cells across the gap
