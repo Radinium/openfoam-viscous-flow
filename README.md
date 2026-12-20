@@ -24,6 +24,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P1 | Inviscid flow past a cylinder: $C_p$, d'Alembert ([page](https://radinium.github.io/openfoam-viscous-flow/p01_inviscid_cylinder.html)) | `potentialFoam` | $C_p = 1 - 4\sin^2\theta$, $C_D = 0$ | done: $L_2(C_p) = 8.0\times10^{-6}$ on 512 cells around, order 2.00 |
 | P2 | Material derivative, Eulerian vs Lagrangian ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p02_material_derivative.html)) | none (browser only) | $\frac{D}{Dt} = \partial_t + \mathbf{u}\cdot\nabla$ | done: particle playground, finite-difference check |
 | P3 | Kinematics: strain rate, vorticity, stresses, dissipation, stream function ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p03_kinematics.html)) | none (browser only) | $\nabla\mathbf{u} = S + \Omega$, $\Phi = 2\mu S_{ij}S_{ij}$, $\omega_z = -\nabla^2\psi$ | done: material-element tracker, finite-difference and material-line check |
+| P4 | Continuity: missing velocity component, converging channel ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p04_continuity.html)) | none (browser only) | $\nabla\cdot\mathbf{V} = 0$, $v = \frac{3Qh'}{4h}\eta(1-\eta^2)$ | done: element tracker, divergence, quadrature, flux and area check |
 | P15 | Stokes' first problem (erfc) | | | next |
 | P11 | Couette flow with viscous heating | | | planned |
 | P21 | Blasius flat plate | | | planned |
