@@ -29,7 +29,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P25 | Pohlhausen profile, $\Lambda$, separation at $\Lambda = -12$ ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p25_pohlhausen.html)) | none (browser only) | quartic profile + Holstein-Bohlen $U\,dZ/dx = F(K)$ | done: profile and $K(\Lambda)$ checks, Howarth separation 0.157 (Thwaites 0.123, exact 0.120) |
 | P7 | PDE classification: elliptic, parabolic, hyperbolic ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p07_pde_classification.html)) | none (browser only) | $B^2 - 4AC$; wavy wall $(1-M^2)\phi_{xx} + \phi_{yy} = 0$ | done: SOR and leapfrog vs exact (order 2.0), Hadamard blow-up, FTCS stability check |
 | P15 | Stokes' first problem: suddenly moved plate ([page](https://radinium.github.io/openfoam-viscous-flow/p15_stokes_first.html)) | `icoFoam` | $u/U_w = \mathrm{erfc}\big(y/2\sqrt{\nu t}\big)$, $\tau_w = \mu U_w/\sqrt{\pi\nu t}$ | done: $L_2(u) = 8.5\times10^{-7}$ m/s on 400 cells, order 2.00 in space and time |
-| P11 | Couette flow with viscous heating | | | next |
+| P11 | Couette flow with viscous heating ([page](https://radinium.github.io/openfoam-viscous-flow/p11_couette_heating.html)) | `icoFoam` + `laplacianFoam` with a coded dissipation source | $\theta = \eta + \tfrac{Br}{2}\eta(1-\eta)$ | done: $L_2(T) = 7.6\times10^{-6}$ K on 256 uniform cells at $Br = 4$, order 2.00; wall heat flux exact |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
 
@@ -49,6 +49,7 @@ make p01                 # run the grid study and post-process
 make p01-post            # post-process existing runs only
 make p19                 # P19 porous channel (same pattern for every problem)
 make p15                 # P15 Stokes' first problem (same pattern for every problem)
+make p11                 # P11 Couette heating (needs a non-root user: coded fvOption)
 ```
 
 ## Layout

@@ -1,0 +1,38 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>Brinkman number Br <input id="p11-br" type="range" min="0" max="20" step="0.25" value="4"> <span id="p11-br-v"></span></label>
+ <label><input id="p11-ad" type="checkbox"> lower wall adiabatic (exercise E2)</label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p11-a" style="width:50%;min-width:300px;height:300px"></canvas>
+ <canvas id="p11-b" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p11-out" style="font-family:monospace;white-space:pre"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  function draw() {
+    const Br = +$("p11-br").value, ad = $("p11-ad").checked, eta = mp.linspace(0, 1, 201);
+    $("p11-br-v").textContent = Br.toFixed(2);
+    // isothermal walls: theta = eta + Br/2 eta(1-eta); adiabatic y=0: theta = 1 + Br/2 (1 - eta^2)
+    const th = eta.map(e => ad ? 1 + 0.5 * Br * (1 - e * e) : e + 0.5 * Br * e * (1 - e));
+    const k = th.indexOf(Math.max(...th));
+    mp.plot($("p11-a"), {legend: "left", xlabel: "theta = (T - T0)/(T1 - T0) [-]", ylabel: "y/h [-]", ylim: [0, 1],
+      xlim: [Math.min(0, ...th), Math.max(1.05, ...th) * 1.02],
+      series: [{x: th, y: eta, label: ad ? "adiabatic lower wall" : "isothermal walls"},
+               {x: eta.map(e => ad ? 1 : e), y: eta, color: "#999", dash: [4, 4], width: 1, label: "Br = 0"},
+               {x: [th[k]], y: [eta[k]], mode: "dots", r: 4, color: "#d62728", label: "max"}]});
+    mp.plot($("p11-b"), {xlabel: "u/Uw [-] and dissipation Phi h^2/(mu Uw^2) [-]", ylabel: "y/h [-]", xlim: [0, 1.1], ylim: [0, 1], legend: "left",
+      series: [{x: eta, y: eta, color: "#2ca02c", label: "u/Uw = y/h"},
+               {x: eta.map(() => 1), y: eta, color: "#ff7f0e", dash: [6, 3], label: "Phi (uniform)"}]});
+    const qlo = ad ? 0 : -(1 + Br / 2), qup = ad ? -Br : 1 - Br / 2;
+    $("p11-out").textContent =
+      `max theta = ${th[k].toFixed(4)} at y/h = ${eta[k].toFixed(3)}` + (!ad && Br > 2 ? "  (inside the gap: Br > 2)" : "") +
+      `\nheat flux INTO the fluid, q h/(k (T1-T0)):  lower wall ${qlo.toFixed(3)},  upper wall ${qup.toFixed(3)},  sum ${(qlo + qup).toFixed(3)} = -Br`;
+  }
+  ["p11-br", "p11-ad"].forEach(id => { $(id).addEventListener("input", draw); $(id).addEventListener("change", draw); });
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
