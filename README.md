@@ -24,8 +24,8 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P1 | Inviscid flow past a cylinder: $C_p$, d'Alembert ([page](https://radinium.github.io/openfoam-viscous-flow/p01_inviscid_cylinder.html)) | `potentialFoam` | $C_p = 1 - 4\sin^2\theta$, $C_D = 0$ | done: $L_2(C_p) = 8.0\times10^{-6}$ on 512 cells around, order 2.00 |
 | P2 | Material derivative, Eulerian vs Lagrangian ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p02_material_derivative.html)) | none (browser only) | $\frac{D}{Dt} = \partial_t + \mathbf{u}\cdot\nabla$ | done: particle playground, finite-difference check |
 | P3 | Kinematics: strain rate, vorticity, stresses, dissipation, stream function ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p03_kinematics.html)) | none (browser only) | $\nabla\mathbf{u} = S + \Omega$, $\Phi = 2\mu S_{ij}S_{ij}$, $\omega_z = -\nabla^2\psi$ | done: material-element tracker, finite-difference and material-line check |
-| P15 | Stokes' first problem (erfc) | | | next |
-| P11 | Couette flow with viscous heating | | | planned |
+| P15 | Stokes' first problem: suddenly moved plate ([page](https://radinium.github.io/openfoam-viscous-flow/p15_stokes_first.html)) | `icoFoam` | $u/U_w = \mathrm{erfc}\big(y/2\sqrt{\nu t}\big)$, $\tau_w = \mu U_w/\sqrt{\pi\nu t}$ | done: $L_2(u) = 8.5\times10^{-7}$ m/s on 400 cells, order 2.00 in space and time |
+| P11 | Couette flow with viscous heating | | | next |
 | P21 | Blasius flat plate | | | planned |
 
 ## Quick start
@@ -42,6 +42,7 @@ jupyter lab notebooks/
 # with OpenFOAM v2412 sourced
 make p01                 # run the grid study and post-process
 make p01-post            # post-process existing runs only
+make p15                 # P15 Stokes' first problem (same pattern for every problem)
 ```
 
 ## Layout
