@@ -58,6 +58,7 @@ ref/                Python reference solutions
 post/               post-processing (ofio.py: dependency-free ASCII OpenFOAM reader)
 results/<problem>/  precomputed CSVs, plots, summary.json
 docs/               HTML pages of the worked problems (GitHub Pages)
+tools/              export_html.py (notebook -> interactive page), check_html.py (headless control test), miniplot.js
 ```
 
 ## Per-problem workflow
