@@ -57,7 +57,7 @@ $$\psi = \frac U2\,r^2\sin^2\theta\left(1 - \frac{3a}{2r} + \frac{a^3}{2r^3}\rig
 <tr><td>Geometry</td><td>axisymmetric 5° wedge (patches <code>front</code>/<code>back</code> of type <code>wedge</code>), outer radius $R = 20a$, axis collapsed in <code>blockMesh</code> (<code>mergeType points</code>). Wedge points sit at $(r, \pm r\tan 2.5°)$, so the radius in the mid-plane, which is what the axisymmetric equations see, is exactly $a$ and $R$</td></tr>
 <tr><td>Mesh</td><td>two blocks, log-polar (geometric radial grading, so cells stay square-ish from $a$ to $20a$); $N$ cells over 180° and $N$ radially, $N$ = 32, 64, 128 ($N^2$ cells)</td></tr>
 <tr><td>Far field</td><td><code>exprFixedValue</code> with the <b>exact</b> Stokes velocity at $r=R$ (the $1/r$ decay means a uniform $U$ there would raise the drag by about 13%, see E3); <code>p</code> <code>zeroGradient</code> with <code>pRefCell</code></td></tr>
-<tr><td>Sphere</td><td><code>noSlip</code>; <code>forces</code> (total, pressure, viscous, multiplied by 72 for the full sphere) and <code>wallShearStress</code></td></tr>
+<tr><td>Sphere</td><td><code>noSlip</code>; <code>forces</code> (total, pressure, viscous; times $\pi/\tan 2.5° = 71.95$ for the full sphere, since a wedge face at radius $r$ is $2r\tan 2.5°$ wide) and <code>wallShearStress</code></td></tr>
 </table>
 
 <h2>4. Comparison with the exact solution</h2>
@@ -79,7 +79,7 @@ $$\psi = \frac U2\,r^2\sin^2\theta\left(1 - \frac{3a}{2r} + \frac{a^3}{2r^3}\rig
   <canvas id="cSurf" class="plot"></canvas>
   <div class="readout" id="surfOut"></div>
 </div>
-<p>The surface pressure is the value in the wall cell (<code>zeroGradient</code>), half a cell away from the wall, so it carries an $O(\Delta r)$ error; so does the wall shear from the one-sided wall gradient. The two errors have opposite signs and cancel in the total force, which is what the momentum balance cares about: the total drag converges at second order or better while its pressure and friction parts converge at first order.</p>
+<p>The surface pressure is the value in the wall cell (<code>zeroGradient</code>), half a cell away from the wall, so it carries an $O(\Delta r)$ error; so does the wall shear from the one-sided wall gradient. The two errors have opposite signs and cancel in the total force, which is what the momentum balance cares about: the total drag converges at second order while its pressure and friction parts converge at first order.</p>
 
 <h2>5. Drag and grid convergence</h2>
 <div class="plots">
@@ -271,9 +271,9 @@ $$\psi = \frac U2\,r^2\sin^2\theta\left(1 - \frac{3a}{2r} + \frac{a^3}{2r^3}\rig
     $('convTab').innerHTML = t;
     const n = Ns.length - 1;
     $('take').innerHTML =
-      `<li><b>Matches:</b> total drag within ${pc(Math.abs(C.err_drag[n]))} of $6\\pi\\mu aU$ on ${C.cells[n]} cells (${pc(Math.abs(C.err_drag[n - 1]))} on N = ${Ns[n - 1]}); between the two finest meshes the small errors of opposite sign nearly cancel, so the apparent order (${o(n, 'err_drag')}) is luck, not a rate. The velocity field converges cleanly at order ${o(n, 'L2_u')}.</li>` +
+      `<li><b>Matches:</b> total drag within ${pc(Math.abs(C.err_drag[n]))} of $6\\pi\\mu aU$ on ${C.cells[n]} cells converging at order ${o(n - 1, 'err_drag')} and ${o(n, 'err_drag')}; the velocity field converges at order ${o(n, 'L2_u')}.</li>` +
       `<li><b>Does not match as well:</b> the pressure/friction split (${pc(C.err_drag_p[n])} and ${pc(C.err_drag_v[n])} on the finest mesh), first-order because wall-cell pressure and one-sided wall gradients are evaluated half a cell off the wall. The errors cancel in the total.</li>` +
-      `<li><b>Why it matters:</b> creeping flow decays like $a/r$, so the outer boundary must be far away or carry the exact far field, and drag is best judged as a total force, not as its parts. On a wedge, place the points so the mid-plane radius is the true radius: the usual $(r\\cos, r\\sin)$ placement shrank the sphere to $a\\cos 2.5°$ and biased the drag by $-0.1$ %, more than the grid error at N = 128.</li>`;
+      `<li><b>Why it matters:</b> creeping flow decays like $a/r$, so the outer boundary must be far away or carry the exact far field, and drag is best judged as a total force, not as its parts. On a wedge, place the points so the mid-plane radius is the true radius: the usual $(r\\cos, r\\sin)$ placement shrank the sphere to $a\\cos 2.5°$ and biased the drag by $-0.1$ %, and the full-sphere force is the wedge force times $\\pi/\\tan 2.5°$ = 71.95, not 360/5 = 72 (another 0.07 %). Each is as large as the whole grid error at N = 128.</li>`;
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('take')]).catch(() => {});
   }
   function all() { drawMap(); drawSet(); drawField(); drawSurf(); drawConv(); }
