@@ -1,0 +1,14 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P15: Stokes' first problem, suddenly moved plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nY      50;      // cells across the domain height
+gY      20;      // last/first cell height (geometric grading toward the plate)

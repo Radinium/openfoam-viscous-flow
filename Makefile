@@ -2,11 +2,12 @@
 # make p01          P1 inviscid cylinder: run grid study, post-process
 # make p01-post     post-process existing runs only (no OpenFOAM needed)
 # make p19          P19 porous channel (injection/suction)
+# make p15          P15 Stokes' first problem (and p15-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p19
+PROBLEMS = p01 p15 p19
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -25,6 +26,12 @@ p19:
 
 p19-post:
 	$(PY) post/p19_post.py
+p15:
+	cases/p15_stokes_first/Allrun
+	$(MAKE) p15-post
+
+p15-post:
+	$(PY) post/p15_post.py
 
 docker:
 	docker build -t $(IMAGE) .

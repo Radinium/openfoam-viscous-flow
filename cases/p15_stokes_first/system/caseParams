@@ -1,0 +1,16 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P15: Stokes' first problem, suddenly moved plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units)
+Uw      1;       // plate speed for t > 0 [m/s]
+nu      0.01;    // kinematic viscosity [m^2/s]
+H       1;       // domain height [m]; sqrt(nu t_end) = 0.1 m, so H = 10 sqrt(nu t_end)
+L       0.1;     // streamwise and spanwise cell size [m] (1 cell, cyclic/empty)

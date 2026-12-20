@@ -1,0 +1,35 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<p style="margin:.2em 0"><b>Interactive:</b> pick a time and a mesh to compare the OpenFOAM profile with erfc.</p>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>t [s] <input id="p15c-t" type="range" min="0" max="19" step="1" value="19"> <span id="p15c-t-v"></span></label>
+ <label>mesh <select id="p15c-m"></select></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p15c-a" style="width:50%;min-width:300px;height:300px"></canvas>
+ <canvas id="p15c-b" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p15c-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const D = /*@include results/p15/web.json@*/;
+  const $ = id => document.getElementById(id), mp = window.miniplot, NU = 0.01;
+  Object.keys(D.meshes).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = "nY = " + k; $("p15c-m").appendChild(o); });
+  function draw() {
+    const i = +$("p15c-t").value, t = D.times[i], M = D.meshes[$("p15c-m").value];
+    $("p15c-t-v").textContent = t.toFixed(2);
+    const ex = v => mp.erfc(v / (2 * Math.sqrt(NU * t))), yy = mp.linspace(0, 0.6, 300);
+    const e = M.y.map((v, k) => M.u[i][k] - ex(v));
+    mp.plot($("p15c-a"), {xlabel: "u/Uw [-]", ylabel: "y [m]", xlim: [0, 1], ylim: [0, 0.6],
+      series: [{x: yy.map(ex), y: yy, color: "#222", label: "erfc"},
+               {x: M.u[i], y: M.y, mode: "dots", hollow: true, color: "#d62728", label: "icoFoam"}]});
+    mp.plot($("p15c-b"), {xlabel: "u - u_exact [m/s]", ylabel: "y [m]", ylim: [0, 0.6],
+      series: [{x: e, y: M.y, color: "#d62728", label: "error"}]});
+    let s2 = 0, h = 0, f = 0, mx = 0;
+    M.y.forEach((v, k) => { const dy = 2 * (v - f); f += dy; s2 += dy * e[k] * e[k]; h += dy; mx = Math.max(mx, Math.abs(e[k])); });
+    $("p15c-out").textContent = `t = ${t.toFixed(2)} s, nY = ${M.y.length}:  L2 = ${Math.sqrt(s2 / h).toExponential(3)} m/s,  max = ${mx.toExponential(3)} m/s`;
+  }
+  ["p15c-t", "p15c-m"].forEach(id => { $(id).addEventListener("input", draw); $(id).addEventListener("change", draw); });
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>

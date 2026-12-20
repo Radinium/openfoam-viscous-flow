@@ -1,0 +1,26 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:760px">
+<script>/*@include tools/miniplot.js@*/</script>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>log<sub>10</sub>&nbsp;&nu; [m²/s] <input id="p15-nu" type="range" min="-6" max="-1" step="0.25" value="-2"> <span id="p15-nu-v"></span></label>
+ <label>t [s] <input id="p15-t" type="range" min="0.05" max="10" step="0.05" value="1"> <span id="p15-t-v"></span></label>
+</div>
+<canvas id="p15-c1" style="width:100%;height:300px"></canvas>
+<div id="p15-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  function draw() {
+    const nu = Math.pow(10, +$("p15-nu").value), t = +$("p15-t").value;
+    $("p15-nu-v").textContent = nu.toExponential(2); $("p15-t-v").textContent = t.toFixed(2);
+    const d99 = 3.6428 * Math.sqrt(nu * t), y = mp.linspace(0, 1.5 * d99, 300);
+    const u = y.map(v => mp.erfc(v / (2 * Math.sqrt(nu * t))));
+    mp.plot($("p15-c1"), {xlabel: "u/Uw [-]", ylabel: "y [mm]", xlim: [0, 1], ylim: [0, 1.5 * d99 * 1e3],
+      series: [{x: u, y: y.map(v => v * 1e3), label: "erfc(y / 2 sqrt(nu t))"},
+               {x: [0, 1], y: [d99 * 1e3, d99 * 1e3], color: "#888", dash: [4, 4], width: 1, label: "delta99"}]});
+    $("p15-out").textContent = `delta99 = ${(d99 * 1e3).toPrecision(4)} mm,  tau_w/rho = ${(nu / Math.sqrt(Math.PI * nu * t)).toExponential(3)} m²/s² (Uw = 1 m/s),  dragged volume = ${(2e3 * Math.sqrt(nu * t / Math.PI)).toPrecision(4)} mm`;
+  }
+  ["p15-nu", "p15-t"].forEach(id => $(id).addEventListener("input", draw));
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
