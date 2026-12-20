@@ -1,0 +1,60 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P16: heat transfer at a plane stagnation point (simpleFoam + scalarTransport, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     simpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         50000;
+deltaT          1;
+writeControl    timeStep;
+writeInterval   50000;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+
+// Wall temperature T = 1, free stream T = 0, so T is the similarity variable
+// theta = (T - T_inf)/(T_w - T_inf). One passive scalar per Prandtl number,
+// solved alongside the flow every SIMPLE iteration (D = nu/Pr).
+functions
+{
+    T07
+    {
+        type            scalarTransport;
+        libs            (solverFunctionObjects);
+        field           T07;
+        D               #eval{ 0.01/0.7 };    // nu/Pr, Pr = 0.7 (air)
+        nCorr           1;
+        writeControl    writeTime;
+    }
+    T1
+    {
+        $T07;
+        field           T1;
+        D               0.01;                 // Pr = 1
+    }
+    T7
+    {
+        $T07;
+        field           T7;
+        D               #eval{ 0.01/7 };      // Pr = 7 (water)
+    }
+    wallShearStress
+    {
+        type            wallShearStress;
+        libs            (fieldFunctionObjects);
+        patches         (wall);
+        writeControl    writeTime;
+        log             false;
+    }
+}
