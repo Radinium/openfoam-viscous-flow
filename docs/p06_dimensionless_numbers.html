@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P6: Dimensionless numbers and compressibility</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .ex { margin: 18px 0; }
+  /* playground */
+  .play { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: crosshair; touch-action: none; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 12px; font-size: .88rem; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .chk { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .chk label { margin: 0; color: var(--fg); }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+  canvas.plot { cursor: default; }
+  .panel input[type=number] { width: 100%; font: inherit; padding: 2px 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .flag { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P6: Dimensionless numbers and compressibility</h1>
+<p class="goal">Goal: get the dimensionless groups of viscous flow out of the governing equations (not from a list), know what each one compares, and decide with numbers when a flow can be treated as incompressible. No OpenFOAM here: the page computes the groups for real fluids and checks the algebra numerically.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Where the groups come from</h3>
+<p>Take the Navier-Stokes and energy equations for a Newtonian fluid with constant properties and pick reference scales: a length $L$, a velocity $U$, a time $L/U$ (or $1/\omega$ for forced oscillation), a pressure $\rho U^2$, and a temperature difference $\Delta T$. Write every variable as scale × starred variable, e.g. $x = L x^*$, $\mathbf V = U\mathbf V^*$, $T - T_0 = \Delta T\, T^*$. Dividing momentum by $\rho U^2/L$ and energy by $\rho c_p U\Delta T/L$ gives</p>
+$$St\,\frac{\partial \mathbf V^*}{\partial t^*} + (\mathbf V^*\!\cdot\nabla^*)\mathbf V^* = -\nabla^* p^* + \frac{1}{Fr^2}\,\hat{\mathbf g} + \frac{1}{Re}\nabla^{*2}\mathbf V^*,$$
+$$St\,\frac{\partial T^*}{\partial t^*} + \mathbf V^*\!\cdot\nabla^* T^* = \frac{1}{Re\,Pr}\nabla^{*2}T^* + \frac{Ec}{Re}\,\Phi^* .$$
+<p>Every coefficient is a ratio of two terms of the dimensional equation evaluated with the reference scales. That's the whole idea: a group tells you which term wins.</p>
+
+<table>
+<tr><th>Group</th><th>Definition</th><th>Compares</th><th>Shows up in</th></tr>
+<tr><td>Reynolds</td><td>$Re = \dfrac{\rho U L}{\mu}$</td><td>inertia / viscous force</td><td>momentum</td></tr>
+<tr><td>Strouhal</td><td>$St = \dfrac{\omega L}{U}$</td><td>local unsteadiness / convection</td><td>momentum, energy (forced unsteadiness)</td></tr>
+<tr><td>Froude</td><td>$Fr = \dfrac{U}{\sqrt{gL}}$</td><td>inertia / gravity</td><td>momentum with a free surface</td></tr>
+<tr><td>Mach</td><td>$Ma = \dfrac{U}{a}$</td><td>flow speed / sound speed</td><td>continuity (density change)</td></tr>
+<tr><td>Prandtl</td><td>$Pr = \dfrac{\mu c_p}{k} = \dfrac{\nu}{\alpha}$</td><td>momentum / heat diffusivity</td><td>energy</td></tr>
+<tr><td>Péclet</td><td>$Pe = Re\,Pr = \dfrac{UL}{\alpha}$</td><td>heat convection / conduction</td><td>energy</td></tr>
+<tr><td>Eckert</td><td>$Ec = \dfrac{U^2}{c_p\,\Delta T}$</td><td>kinetic energy / enthalpy difference</td><td>energy (dissipation term)</td></tr>
+<tr><td>Brinkman</td><td>$Br = Pr\,Ec = \dfrac{\mu U^2}{k\,\Delta T}$</td><td>viscous heating / conduction</td><td>energy, low-speed viscous flows (P11)</td></tr>
+<tr><td>Weber</td><td>$We = \dfrac{\rho U^2 L}{\sigma}$</td><td>inertia / surface tension</td><td>free-surface boundary condition</td></tr>
+<tr><td>Grashof</td><td>$Gr = \dfrac{g\beta\Delta T L^3}{\nu^2}$</td><td>buoyancy / viscous force</td><td>momentum with Boussinesq buoyancy</td></tr>
+</table>
+<p>Two practical points. (1) The groups only mean something if the scales are the right ones: in a boundary layer the wall-normal length is $\delta$, not $L$, and that is how P20 gets $\delta/L \sim Re^{-1/2}$. (2) For slow, highly viscous flow ($Re \ll 1$) the pressure scale $\rho U^2$ is wrong; use $\mu U/L$ instead, and $Re$ then multiplies the inertia terms.</p>
+
+<h3>Pi theorem, quickly</h3>
+<p>If a result depends on $n$ dimensional variables built from $r$ independent dimensions (here M, L, T, Θ), it can be written in terms of $n - r$ independent groups. "Independent dimensions" means the rank of the dimension matrix, which is what the self-check in section 4 computes. Example: drag on a sphere, $F = f(\rho, U, D, \mu)$: five variables, rank three, so two groups, $C_D = f(Re)$.</p>
+
+<h3>When is a flow incompressible?</h3>
+<p>Incompressible means $\nabla\cdot\mathbf V = 0$, i.e. $\frac{1}{\rho}\frac{D\rho}{Dt}$ is negligible next to the velocity gradients $U/L$. Density changes from four sources, and each gives a condition:</p>
+<ol>
+<li><b>Pressure changes from the flow itself.</b> Along a streamline $\Delta p \sim \rho U^2$ and $\Delta\rho = \Delta p/a^2$, so $\Delta\rho/\rho \sim Ma^2$. Steady isentropic flow of a perfect gas gives the exact result
+$$\frac{\rho}{\rho_0} = \left(1 + \frac{\gamma-1}{2}Ma^2\right)^{-1/(\gamma-1)} = 1 - \frac{Ma^2}{2} + \frac{\gamma}{8}Ma^4 - \dots$$
+so $Ma < 0.3$ keeps the density change under about 4.5%.</li>
+<li><b>Unsteadiness.</b> Pressure signals must cross the domain fast compared with the flow time: $\dfrac{L}{a\,t_0} \ll 1$ (fails for water hammer, acoustics).</li>
+<li><b>Hydrostatics.</b> $\Delta\rho/\rho \sim gL/a^2 \ll 1$. For air $a^2/g \approx 12$ km, so a room is fine and the atmosphere is not.</li>
+<li><b>Heating.</b> $\Delta\rho/\rho \approx \beta\,\Delta T \ll 1$. This one has nothing to do with Mach number; it is why natural convection needs the Boussinesq model rather than a constant density.</li>
+</ol>
+<div class="box trap"><b>Trap.</b> "Low Mach" does not mean "constant temperature". A 1 mm oil film sheared at 10 m/s has $Ma \approx 0.007$ but $Br = 20$ for a 10 K temperature scale, so viscous heating dominates the energy equation. Compressibility and viscous heating are measured by different groups: $Ma$ for the first, $Ec$ and $Br$ for the second. In gases $Ec = (\gamma - 1)Ma^2\,T_0/\Delta T$, so the two are linked there; in liquids they aren't.</div>
+
+<h2>2. Reference values</h2>
+<p>Properties at 20 °C and 1 atm used on this page (rounded handbook values; oil is a typical SAE 30).</p>
+<table id="ptab"><tr><th>Fluid</th><th>$\rho$ (kg/m³)</th><th>$\mu$ (Pa·s)</th><th>$\nu$ (m²/s)</th><th>$k$ (W/(m·K))</th><th>$c_p$ (J/(kg·K))</th><th>$a$ (m/s)</th><th>$\sigma$ (N/m)</th><th>$Pr$</th></tr></table>
+
+<h3>Worked check: a car and a model in water</h3>
+<p>A car, $L = 4$ m, at 30 m/s in air: $Re = 30 \times 4 / 1.516\times10^{-5} = 7.9\times10^{6}$, $Ma = 30/343 = 0.087$, so $\Delta\rho/\rho \approx Ma^2/2 = 0.38\%$. A 1:10 water model ($L = 0.4$ m) needs $U = Re\,\nu/L = 7.9\times10^6 \times 1.004\times10^{-6} / 0.4 = 19.9$ m/s for the same $Re$. Water's sound speed is 1482 m/s, so the model's $Ma$ is 0.013: compressibility can't be matched, but it didn't matter in either flow.</p>
+
+<h2>3. Try it</h2>
+<p>Pick a fluid and scales. The table shows each group with a one-line verdict; the plot shows the exact isentropic density drop against the $Ma^2/2$ estimate, with your flow marked.</p>
+<div class="play">
+  <div>
+    <table id="gtab"><tr><th>Group</th><th>Value</th><th>Verdict</th></tr></table>
+    <canvas id="cv" class="plot" width="900" height="420" aria-label="Density change against Mach number"></canvas>
+    <div class="legend">
+      <span><i class="sw" style="background:#1f6feb"></i>exact isentropic $1-\rho/\rho_0$</span>
+      <span><i class="sw" style="background:#bc4c00"></i>estimate $Ma^2/2$</span>
+      <span><i class="sw" style="background:#cf222e"></i>your flow</span>
+    </div>
+  </div>
+  <div class="panel">
+    <label for="fluid">Fluid</label>
+    <select id="fluid"></select>
+    <label for="U">Velocity $U$: <span id="Uv"></span></label>
+    <input id="U" type="range" min="-3" max="3" step="0.01" value="1">
+    <label for="L">Length $L$: <span id="Lv"></span></label>
+    <input id="L" type="range" min="-5" max="1" step="0.01" value="-1">
+    <label for="dT">Temperature difference $\Delta T$: <span id="dTv"></span></label>
+    <input id="dT" type="range" min="-2" max="2" step="0.01" value="1">
+    <label for="f">Forcing frequency $f$ (0 = steady): <span id="fv"></span></label>
+    <input id="f" type="range" min="0" max="4" step="0.01" value="0">
+    <div class="readout" id="readout"></div>
+  </div>
+</div>
+<p style="color:var(--muted);font-size:.9rem">Sliders are logarithmic. Try: water at 1 m/s in a 1 cm tube; oil at 10 m/s, $L$ = 1 mm, $\Delta T$ = 1 K (a bearing); air at 200 m/s.</p>
+
+<h2>4. Verification</h2>
+<p>Checks run in your browser when the page loads:</p>
+<ul>
+<li><b>Pi theorem:</b> for four classic problems, the rank of the dimension matrix (Gaussian elimination) gives the number of groups, and each listed group's exponent vector has zero net dimension.</li>
+<li><b>Isentropic series:</b> $\big[(1-\rho/\rho_0) - Ma^2/2\big]/Ma^4 \to -\gamma/8$ as $Ma \to 0$, confirming the expansion above.</li>
+<li><b>Identities:</b> $Br = Pr\,Ec$, $Pe = Re\,Pr$, and for a perfect gas $Ec = (\gamma-1)Ma^2 T_0/\Delta T$, checked with the calculator's own functions for random inputs.</li>
+</ul>
+<table id="vtab"><tr><th>Check</th><th>Expected</th><th>Computed</th><th>status</th></tr></table>
+
+<h2>5. Exercises</h2>
+<p>Try first, then open the hint, then the answer.</p>
+
+<div class="ex">
+<b>E1.</b> A journal bearing: SAE 30 oil (properties above), shaft surface speed 10 m/s, gap 0.1 mm, allowed temperature rise 10 K. Find $Re$, $Ma$, $Ec$, $Br$. Which terms can you drop, and which must you keep?
+<details><summary>Hint</summary>Use the gap as $L$. $Br = \mu U^2/(k\Delta T)$.</details>
+<details><summary>Answer</summary>
+$\nu = 0.29/891 = 3.25\times10^{-4}$ m²/s, so $Re = 10\times10^{-4}/3.25\times10^{-4} = 3.1$: inertia is small, laminar Couette flow. $Ma = 10/1460 = 0.007$: incompressible. $Ec = 100/(1900\times10) = 5.3\times10^{-3}$, tiny, but $Pr = 0.29\times1900/0.145 = 3800$, so $Br = Pr\,Ec = 0.29\times100/(0.145\times10) = 20$. Viscous heating is 20 times what conduction across the gap can carry at a 10 K rise: you must keep the dissipation term (exactly the P11 case), and in reality the oil temperature, and with it $\mu$, will change.
+</details>
+</div>
+
+<div class="ex">
+<b>E2.</b> Show that for a perfect gas $Ec = (\gamma-1)\,Ma^2\,T_0/\Delta T$. Air at 300 K flows at 100 m/s over a plate 20 K hotter. Is viscous heating important? What about at 600 m/s?
+<details><summary>Hint</summary>$a^2 = \gamma R T_0$ and $c_p = \gamma R/(\gamma-1)$.</details>
+<details><summary>Answer</summary>
+$c_p = \gamma R/(\gamma - 1) = a^2/\big((\gamma-1)T_0\big)$, so $Ec = U^2/(c_p\Delta T) = (\gamma-1)\,(U/a)^2\,T_0/\Delta T$ ✓.<br>
+$a = \sqrt{1.4\times287\times300} = 347$ m/s. At 100 m/s: $Ma = 0.288$, $Ec = 0.4\times0.083\times15 = 0.50$. Not negligible: the recovery temperature rise $\approx Pr^{1/2}U^2/(2c_p) \approx 4.2$ K is a fifth of the 20 K difference. At 600 m/s: $Ma = 1.73$, $Ec = 18$; aerodynamic heating dominates and the "hot" plate is actually cooled by the flow.
+</details>
+</div>
+
+<div class="ex">
+<b>E3.</b> The pressure drop in a rough pipe depends on $\Delta p, \rho, U, D, \mu, L, \varepsilon$. How many groups? Pick a set, and explain why you'd choose $\Delta p\,D/(\rho U^2 L)$ rather than $\Delta p/(\rho U^2)$ for fully developed flow.
+<details><summary>Hint</summary>Seven variables, dimensions M, L, T.</details>
+<details><summary>Answer</summary>
+Rank 3, so $7 - 3 = 4$ groups, e.g. $\dfrac{\Delta p}{\rho U^2},\ Re = \dfrac{\rho U D}{\mu},\ \dfrac{L}{D},\ \dfrac{\varepsilon}{D}$ (the self-check table verifies this set). In fully developed flow $\Delta p \propto L$, so $L/D$ can be factored out: $\dfrac{\Delta p}{\rho U^2}\dfrac{D}{L} = \dfrac{f}{2} = \phi(Re, \varepsilon/D)$, one group fewer. That is the Darcy friction factor and the Moody chart. Physics (linearity in $L$) removes a group the Pi theorem cannot.
+</details>
+</div>
+
+<h2>6. Takeaways</h2>
+<ul>
+<li>Each group is a ratio of two terms in the scaled equations; derive them, don't memorise them. Wrong scales (e.g. $L$ instead of $\delta$, $\rho U^2$ in creeping flow) give wrong conclusions.</li>
+<li>Flow-induced density change goes like $Ma^2/2$: 4.5% at $Ma = 0.3$. Unsteadiness, hydrostatics and heating have their own conditions.</li>
+<li>Low Mach is not low heating: in liquids, $Br = Pr\,Ec$ can be large at tiny $Ma$, which is why P11 keeps the dissipation term.</li>
+</ul>
+
+<footer>P6 of the openfoam-viscous-flow problem set. Own derivations and wording; property values are rounded handbook data. Self-contained page; MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const FL = {
+    air:      { name: "Air",          rho: 1.204,  mu: 1.825e-5, k: 0.0257, cp: 1006, a: 343,  sigma: null,   beta: 3.43e-3, gamma: 1.4 },
+    water:    { name: "Water",        rho: 998.2,  mu: 1.002e-3, k: 0.598,  cp: 4182, a: 1482, sigma: 0.0728, beta: 2.07e-4 },
+    oil:      { name: "SAE 30 oil",   rho: 891,    mu: 0.29,     k: 0.145,  cp: 1900, a: 1460, sigma: 0.035,  beta: 7.0e-4 },
+    glycerin: { name: "Glycerin",     rho: 1260,   mu: 1.49,     k: 0.286,  cp: 2427, a: 1904, sigma: 0.063,  beta: 5.0e-4 },
+    mercury:  { name: "Mercury",      rho: 13550,  mu: 1.56e-3,  k: 8.5,    cp: 139,  a: 1450, sigma: 0.484,  beta: 1.82e-4 }
+  };
+  const G = 9.81;
+  const groups = (F, U, L, dT, f) => {
+    const Re = F.rho*U*L/F.mu, Pr = F.mu*F.cp/F.k, Ec = U*U/(F.cp*dT);
+    return { Re, Ma: U/F.a, Pr, Pe: Re*Pr, Ec, Br: F.mu*U*U/(F.k*dT), Fr: U/Math.sqrt(G*L),
+             We: F.sigma ? F.rho*U*U*L/F.sigma : null, St: 2*Math.PI*f*L/U, bdT: F.beta*dT };
+  };
+  const rhoIsen = (M, g) => Math.pow(1 + 0.5*(g - 1)*M*M, -1/(g - 1));
+  const fmt = (v, d) => v === null ? "n/a" : (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-2 && v !== 0)) ? v.toExponential(d === undefined ? 2 : d) : v.toPrecision(3);
+
+  // property table
+  (function () {
+    const tab = document.getElementById("ptab");
+    for (const key of Object.keys(FL)) {
+      const F = FL[key], tr = document.createElement("tr");
+      [F.name, F.rho, F.mu, F.mu/F.rho, F.k, F.cp, F.a, F.sigma, F.mu*F.cp/F.k].forEach((v, i) => {
+        const td = document.createElement("td"); td.textContent = i ? fmt(v) : v; if (i) td.className = "num"; tr.appendChild(td);
+      });
+      tab.appendChild(tr);
+    }
+  })();
+
+  // ---------- verification ----------
+  function rank(M) {
+    const A = M.map(r => r.slice()); let r = 0;
+    for (let c = 0; c < A[0].length && r < A.length; c++) {
+      let p = r; for (let i = r; i < A.length; i++) if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+      if (Math.abs(A[p][c]) < 1e-12) continue;
+      [A[r], A[p]] = [A[p], A[r]];
+      for (let i = 0; i < A.length; i++) if (i !== r) { const m = A[i][c]/A[r][c]; for (let j = c; j < A[0].length; j++) A[i][j] -= m*A[r][j]; }
+      r++;
+    }
+    return r;
+  }
+  // dimensions as [M, L, T, Theta]
+  const D = { F: [1,1,-2,0], dp: [1,-1,-2,0], rho: [1,-3,0,0], U: [0,1,-1,0], L: [0,1,0,0], D: [0,1,0,0], eps: [0,1,0,0],
+              mu: [1,-1,-1,0], q: [1,0,-3,0], k: [1,1,-3,-1], cp: [0,2,-2,-1], dT: [0,0,0,1], g: [0,1,-2,0], w: [0,0,-1,0] };
+  const PROBS = [
+    { name: "Sphere drag F(ρ,U,D,μ)", vars: ["F","rho","U","D","mu"],
+      groups: [{ F:1, rho:-1, U:-2, D:-2 }, { rho:1, U:1, D:1, mu:-1 }] },
+    { name: "Rough pipe Δp(ρ,U,D,μ,L,ε)", vars: ["dp","rho","U","D","mu","L","eps"],
+      groups: [{ dp:1, rho:-1, U:-2 }, { rho:1, U:1, D:1, mu:-1 }, { L:1, D:-1 }, { eps:1, D:-1 }] },
+    { name: "Wall heat flux q(ρ,U,L,μ,k,c_p,ΔT)", vars: ["q","rho","U","L","mu","k","cp","dT"],
+      groups: [{ q:1, L:1, k:-1, dT:-1 }, { rho:1, U:1, L:1, mu:-1 }, { mu:1, cp:1, k:-1 }, { U:2, cp:-1, dT:-1 }] },
+    { name: "Oscillating wave F(ρ,U,L,μ,g,ω)", vars: ["F","rho","U","L","mu","g","w"],
+      groups: [{ F:1, rho:-1, U:-2, L:-2 }, { rho:1, U:1, L:1, mu:-1 }, { U:1, g:-0.5, L:-0.5 }, { w:1, L:1, U:-1 }] }
+  ];
+  const rows = [];
+  for (const P of PROBS) {
+    const M = [0,1,2,3].map(d => P.vars.map(v => D[v][d]));
+    const nG = P.vars.length - rank(M);
+    let worst = 0;
+    for (const g of P.groups) for (let d = 0; d < 4; d++) {
+      let s = 0; for (const v in g) s += g[v]*D[v][d]; worst = Math.max(worst, Math.abs(s));
+    }
+    const indep = rank(P.groups.map(g => P.vars.map(v => g[v] || 0))) === P.groups.length;
+    rows.push([P.name + ": number of groups", String(P.groups.length), String(nG), nG === P.groups.length && indep]);
+    rows.push([P.name + ": max net exponent of listed groups", "0", worst.toExponential(1), worst < 1e-12]);
+  }
+  {
+    const g = 1.4, out = [];
+    for (const M of [0.1, 0.03, 0.01]) out.push(((1 - rhoIsen(M, g)) - M*M/2)/Math.pow(M, 4));
+    rows.push(["[(1-ρ/ρ0) - Ma²/2]/Ma⁴ at Ma = 0.1, 0.03, 0.01", (-g/8).toFixed(4), out.map(v => v.toFixed(4)).join(", "), Math.abs(out[2] + g/8) < 2e-3]);
+    rows.push(["1-ρ/ρ0 at Ma = 0.3 (exact)", "≈ 0.044", (1 - rhoIsen(0.3, g)).toFixed(4), Math.abs(1 - rhoIsen(0.3, g) - 0.0437) < 1e-3]);
+  }
+  {
+    let sv = 4242; const rnd = () => (sv = (sv*16807) % 2147483647)/2147483647;
+    let e1 = 0, e2 = 0, e3 = 0;
+    for (let n = 0; n < 500; n++) {
+      const keys = Object.keys(FL), F = FL[keys[Math.floor(rnd()*keys.length)]];
+      const U = Math.pow(10, -2 + 4*rnd()), L = Math.pow(10, -4 + 4*rnd()), dT = Math.pow(10, -1 + 3*rnd());
+      const q = groups(F, U, L, dT, 0);
+      e1 = Math.max(e1, Math.abs(q.Br - q.Pr*q.Ec)/q.Br);
+      e2 = Math.max(e2, Math.abs(q.Pe - q.Re*q.Pr)/q.Pe);
+      // perfect gas: build a gas with a^2 = gamma R T0, cp = gamma R/(gamma-1)
+      const gam = 1.1 + 0.6*rnd(), R = 287, T0 = 200 + 400*rnd(), gas = { rho: 1, mu: 1e-5, k: 0.03, cp: gam*R/(gam - 1), a: Math.sqrt(gam*R*T0) };
+      const qg = groups(gas, U*100, L, dT, 0);
+      e3 = Math.max(e3, Math.abs(qg.Ec - (gam - 1)*qg.Ma*qg.Ma*T0/dT)/qg.Ec);
+    }
+    rows.push(["Br = Pr·Ec (500 random cases), max rel. error", "0", e1.toExponential(1), e1 < 1e-12]);
+    rows.push(["Pe = Re·Pr, max rel. error", "0", e2.toExponential(1), e2 < 1e-12]);
+    rows.push(["Ec = (γ-1)Ma²T0/ΔT, perfect gas, max rel. error", "0", e3.toExponential(1), e3 < 1e-12]);
+  }
+  const vt = document.getElementById("vtab");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    r.slice(0, 3).forEach((v, i) => { const td = document.createElement("td"); td.textContent = v; if (i) td.className = "num"; tr.appendChild(td); });
+    const td = document.createElement("td"); td.textContent = r[3] ? "pass" : "check"; td.className = r[3] ? "ok" : "bad"; tr.appendChild(td);
+    vt.appendChild(tr);
+  }
+
+  // ---------- calculator ----------
+  const fsel = document.getElementById("fluid");
+  for (const key of Object.keys(FL)) { const o = document.createElement("option"); o.value = key; o.textContent = FL[key].name; fsel.appendChild(o); }
+  fsel.value = "water";
+  const $ = (id) => document.getElementById(id);
+  const cv = $("cv"), ctx = cv.getContext("2d"), W = cv.width, Hc = cv.height;
+  const unit = (v, u) => (v >= 100 || v < 0.01 ? v.toExponential(2) : v.toPrecision(3)) + " " + u;
+
+  function verdicts(q) {
+    const out = [];
+    out.push(["Re", q.Re, q.Re < 1 ? "creeping: viscous forces dominate, drop inertia" : q.Re < 2000 ? "laminar range for most internal flows" : "high: thin boundary layers, likely turbulent"]);
+    out.push(["Ma", q.Ma, q.Ma < 0.3 ? "incompressible (Δρ/ρ ≈ " + (100*q.Ma*q.Ma/2).toPrecision(2) + "%)" : q.Ma < 1 ? "subsonic compressible: density changes matter" : "supersonic: shocks possible"]);
+    out.push(["Pr", q.Pr, q.Pr < 0.1 ? "liquid metal: heat diffuses much faster than momentum" : q.Pr > 50 ? "viscous liquid: thermal layer much thinner than velocity layer" : "thermal and velocity layers of similar thickness"]);
+    out.push(["Pe", q.Pe, q.Pe > 1 ? "heat convection beats conduction" : "conduction dominates"]);
+    out.push(["Ec", q.Ec, q.Ec < 0.01 ? "kinetic energy small next to ΔT" : "kinetic energy comparable to ΔT"]);
+    out.push(["Br", q.Br, q.Br < 0.1 ? "viscous heating negligible" : q.Br < 2 ? "viscous heating noticeable" : "viscous heating dominates (keep Φ!)"]);
+    out.push(["Fr", q.Fr, q.Fr < 1 ? "gravity strong (free surface: subcritical)" : "inertia beats gravity"]);
+    out.push(["We", q.We, q.We === null ? "no surface tension for a gas alone" : q.We < 1 ? "surface tension dominates (drops, capillaries)" : "inertia beats surface tension"]);
+    out.push(["St", q.St, q.St === 0 ? "steady" : q.St > 10 ? "fast forcing: local acceleration dominates" : q.St < 0.1 ? "quasi-steady" : "unsteady and convective terms comparable"]);
+    out.push(["βΔT", q.bdT, q.bdT < 0.01 ? "thermal density change small" : "thermal density change matters (Boussinesq or worse)"]);
+    return out;
+  }
+
+  function drawPlot(F, Ma) {
+    ctx.clearRect(0, 0, W, Hc);
+    const g = F.gamma || 1.4, x0 = 60, y0 = Hc - 40, x1 = W - 20, y1 = 20, Mmax = 1.2, Ymax = 0.5;
+    const X = (m) => x0 + (x1 - x0)*m/Mmax, Y = (v) => y0 - (y0 - y1)*v/Ymax;
+    ctx.strokeStyle = "#d0d7de"; ctx.lineWidth = 1; ctx.font = "17px sans-serif"; ctx.fillStyle = "#59636e";
+    for (let m = 0; m <= Mmax + 1e-9; m += 0.2) { ctx.beginPath(); ctx.moveTo(X(m), y0); ctx.lineTo(X(m), y1); ctx.stroke(); ctx.fillText(m.toFixed(1), X(m) - 9, y0 + 16); }
+    for (let v = 0; v <= Ymax + 1e-9; v += 0.1) { ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); ctx.fillText(v.toFixed(1), x0 - 36, Y(v) + 4); }
+    ctx.fillText("Ma", x1 - 20, y0 - 6); ctx.fillText("1 - ρ/ρ0", x0 + 6, y1 + 12);
+    ctx.fillStyle = "rgba(26,127,55,.08)"; ctx.fillRect(X(0), y1, X(0.3) - X(0), y0 - y1);
+    ctx.fillStyle = "#1a7f37"; ctx.fillText("Ma < 0.3", X(0.03), y1 + 30);
+    const curve = (f, col) => { ctx.save(); ctx.beginPath(); ctx.rect(x0, y1, x1 - x0, y0 - y1); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let i = 0; i <= 300; i++) { const m = Mmax*i/300, v = Math.min(f(m), Ymax*1.2); i ? ctx.lineTo(X(m), Y(v)) : ctx.moveTo(X(m), Y(v)); } ctx.stroke(); ctx.restore(); };
+    curve(m => 1 - rhoIsen(m, g), "#1f6feb"); curve(m => m*m/2, "#bc4c00");
+    if (Ma <= Mmax) { ctx.fillStyle = "#cf222e"; ctx.beginPath(); ctx.arc(X(Ma), Y(1 - rhoIsen(Ma, g)), 6, 0, 2*Math.PI); ctx.fill(); }
+    else { ctx.fillStyle = "#cf222e"; ctx.fillText("your Ma = " + Ma.toFixed(2) + " is off the chart →", X(0.55), Y(0.45)); }
+    ctx.fillStyle = "#59636e"; ctx.fillText("γ = " + g + (F.gamma ? "" : " (gas law; for liquids read Δρ/ρ ~ Ma² as an order of magnitude only)"), x0 + 6, y1 + 50);
+  }
+
+  function update() {
+    const F = FL[fsel.value], U = Math.pow(10, +$("U").value), L = Math.pow(10, +$("L").value), dT = Math.pow(10, +$("dT").value);
+    const fr = +$("f").value === 0 ? 0 : Math.pow(10, +$("f").value - 1);
+    $("Uv").textContent = unit(U, "m/s"); $("Lv").textContent = unit(L, "m"); $("dTv").textContent = unit(dT, "K"); $("fv").textContent = fr ? unit(fr, "Hz") : "0";
+    const q = groups(F, U, L, dT, fr), tab = $("gtab");
+    while (tab.rows.length > 1) tab.deleteRow(1);
+    for (const [n, v, s] of verdicts(q)) {
+      const tr = tab.insertRow(); const a = tr.insertCell(), b = tr.insertCell(), c = tr.insertCell();
+      a.textContent = n; b.textContent = fmt(v); b.className = "num"; c.textContent = s;
+    }
+    $("readout").textContent = "ν  = " + (F.mu/F.rho).toExponential(3) + " m²/s\nα  = " + (F.k/(F.rho*F.cp)).toExponential(3) + " m²/s\nτ ~ μU/L = " + (F.mu*U/L).toExponential(2) + " Pa\nΦ ~ μ(U/L)² = " + (F.mu*U*U/(L*L)).toExponential(2) + " W/m³\nρU²/2 = " + (0.5*F.rho*U*U).toExponential(2) + " Pa";
+    drawPlot(F, q.Ma);
+  }
+  ["fluid", "U", "L", "dT", "f"].forEach(id => $(id).addEventListener("input", update));
+  update();
+})();
+</script>
+</body>
+</html>
