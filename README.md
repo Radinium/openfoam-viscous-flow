@@ -31,6 +31,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P15 | Stokes' first problem: suddenly moved plate ([page](https://radinium.github.io/openfoam-viscous-flow/p15_stokes_first.html)) | `icoFoam` | $u/U_w = \mathrm{erfc}\big(y/2\sqrt{\nu t}\big)$, $\tau_w = \mu U_w/\sqrt{\pi\nu t}$ | done: $L_2(u) = 8.5\times10^{-7}$ m/s on 400 cells, order 2.00 in space and time |
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
+| P28 | Reynolds averaging: Reynolds stress, closure, TKE ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p28_reynolds_averaging.html)) | none (browser only) | $\overline{uv} = \bar u\bar v + \overline{u'v'}$, $\tau = \tau_w(1 - y/h)$ | done: synthetic-signal averaging checks, realizability, mixing-length channel (log law $B = 5.26$) |
 | P21 | Blasius flat plate | | | planned |
 
 ## Quick start
