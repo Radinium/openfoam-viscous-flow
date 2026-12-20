@@ -1,0 +1,46 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P1: inviscid flow past a cylinder (potentialFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+// Interior starts at ZERO on purpose: potentialFoam then returns
+// U = -grad(Phi), so -Phi is the true velocity potential (up to a constant).
+// The far-field carries the exact potential-flow velocity, which removes the
+// O((a/R)^2) domain-truncation error from the grid study.
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    cylinder
+    {
+        type            slip;
+    }
+    farfield
+    {
+        type            exprFixedValue;
+        value           uniform (1 0 0);
+        valueExpr
+        #{
+            // exact potential-flow velocity, a = 0.5 m, Uinf = 1 m/s.
+            // Use x,y only: face centres sit at z = 0.5, so mag(pos()) is wrong.
+            vector
+            (
+                1 - 0.25*(sqr(pos().x()) - sqr(pos().y()))/sqr(sqr(pos().x()) + sqr(pos().y())),
+               -0.5*pos().x()*pos().y()/sqr(sqr(pos().x()) + sqr(pos().y())),
+                0
+            )
+        #};
+    }
+    frontAndBack
+    {
+        type            empty;
+    }
+}

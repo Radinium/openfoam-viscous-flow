@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P1: inviscid flow past a cylinder (potentialFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+// Kinematic pressure, p_inf = 0. Only used by `potentialFoam -writep`
+// (approximate Euler pressure); the verified Cp comes from Phi.
+
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+
+boundaryField
+{
+    cylinder
+    {
+        type            zeroGradient;
+    }
+    farfield
+    {
+        type            exprFixedValue;
+        value           uniform 0;
+        valueExpr
+        #{
+            // p = (Uinf^2 - |U|^2)/2 exact, a = 0.5 m, Uinf = 1 m/s
+            0.5*(0.5*(sqr(pos().x()) - sqr(pos().y()))/sqr(sqr(pos().x()) + sqr(pos().y()))
+                 - 0.0625/sqr(sqr(pos().x()) + sqr(pos().y())))
+        #};
+    }
+    frontAndBack
+    {
+        type            empty;
+    }
+}

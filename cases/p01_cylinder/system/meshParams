@@ -1,0 +1,14 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P1: inviscid flow past a cylinder (potentialFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nQ      16;      // cells per quarter circumference (N_theta = 4 nQ)
+nR      32;      // radial cells

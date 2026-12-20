@@ -1,0 +1,74 @@
+# openfoam-viscous-flow
+
+[![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Docs: CC BY 4.0](https://img.shields.io/badge/notes-CC%20BY%204.0-lightgrey.svg)](LICENSE-docs)
+![OpenFOAM v2412](https://img.shields.io/badge/OpenFOAM-ESI%20v2412-00599C)
+
+Verifying OpenFOAM against textbook analytical solutions of viscous (and inviscid) flow, one problem at a time, with one automated pipeline. Each problem has an OpenFOAM case, a Python reference solution, a post-processing script, precomputed results and a Jupyter notebook for students.
+
+**Read the worked problems in the browser:** [radinium.github.io/openfoam-viscous-flow](https://radinium.github.io/openfoam-viscous-flow/)
+
+<p align="center">
+  <img src="results/p01/cp_overlay.png" width="49%" alt="P1: OpenFOAM Cp on four grids against Cp = 1 - 4 sin^2(theta)"/>
+  <img src="results/p01/convergence.png" width="49%" alt="P1: L2 error in Cp against grid size, observed order 2.00"/>
+</p>
+
+**OpenFOAM is optional.** Every notebook runs from the precomputed data in `results/`. It re-runs the case only if OpenFOAM is found and you switch it on.
+
+Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
+
+## Problems
+
+| # | Problem | Solver | Reference | Status |
+|---|---|---|---|---|
+| P1 | Inviscid flow past a cylinder: $C_p$, d'Alembert | `potentialFoam` | $C_p = 1 - 4\sin^2\theta$, $C_D = 0$ | done: $L_2(C_p) = 8.0\times10^{-6}$ on 512 cells around, order 2.00 |
+| P15 | Stokes' first problem (erfc) | | | next |
+| P11 | Couette flow with viscous heating | | | planned |
+| P21 | Blasius flat plate | | | planned |
+
+## Quick start
+
+```bash
+# with Docker (OpenFOAM + Jupyter)
+make docker
+make lab                 # open http://localhost:8888, then notebooks/
+
+# without Docker, notebooks only (uses results/)
+pip install -r requirements.txt
+jupyter lab notebooks/
+
+# with OpenFOAM v2412 sourced
+make p01                 # run the grid study and post-process
+make p01-post            # post-process existing runs only
+```
+
+## Layout
+
+```
+Dockerfile          OpenFOAM v2412 + Jupyter
+requirements.txt    pinned Python packages
+Makefile            make all / make <problem>
+error-log.md        mistakes, fixes, OpenFOAM pitfalls
+notebooks/          one notebook per problem
+cases/<problem>/    OpenFOAM case: 0.orig, constant, system, Allrun, Allclean
+ref/                Python reference solutions
+post/               post-processing (ofio.py: dependency-free ASCII OpenFOAM reader)
+results/<problem>/  precomputed CSVs, plots, summary.json
+docs/               HTML pages of the worked problems (GitHub Pages)
+```
+
+## Per-problem workflow
+
+1. Equations, assumptions, BCs and the reference solution (`ref/`).
+2. OpenFOAM case (`cases/`).
+3. Post-processing: overlay on the reference, error norms (`post/`).
+4. Grid study: 3+ meshes, observed order.
+5. Notebook: notes, reference, case, comparison, convergence, exercises.
+
+## License
+
+Code (cases, scripts, Makefile, Dockerfile) is under the [MIT License](LICENSE). Notes, notebooks text, figures and the pages in `docs/` are under [CC BY 4.0](LICENSE-docs).
+
+## Disclaimer
+
+This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com, and owner of the OPENFOAM® and OpenCFD® trade marks.

@@ -1,0 +1,22 @@
+#!/bin/sh
+# P1 grid study: run potentialFoam on a family of nested log-polar O-grids.
+# Usage: ./Allrun [N_theta ...]     (default: 64 128 256 512)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+levels="${*:-64 128 256 512}"
+for N in $levels
+do
+    nQ=$((N/4)); nR=$((N/2))
+    run=runs/N$(printf '%04d' "$N")
+    echo "== N_theta=$N  nR=$nR  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nQ .*/nQ      $nQ;/; s/^nR .*/nR      $nR;/" "$run"/system/meshParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && potentialFoam -initialiseUBCs -writePhi -writep > log.potentialFoam 2>&1 \
+               && postProcess -time 0 -funcs "(writeCellCentres writeCellVolumes)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

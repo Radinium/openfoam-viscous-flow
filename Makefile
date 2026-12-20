@@ -1,0 +1,28 @@
+# make all          run every case + post-processing (needs OpenFOAM in PATH)
+# make p01          P1 inviscid cylinder: run grid study, post-process
+# make p01-post     post-process existing runs only (no OpenFOAM needed)
+# make docker       build the image;  make lab  start Jupyter in it
+# make clean        remove case run directories (keeps results/)
+PY      ?= python3
+IMAGE   ?= openfoam-viscous-flow:v2412
+PROBLEMS = p01
+
+.PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
+
+all: $(PROBLEMS)
+
+p01:
+	cases/p01_cylinder/Allrun
+	$(MAKE) p01-post
+
+p01-post:
+	$(PY) post/p01_post.py
+
+docker:
+	docker build -t $(IMAGE) .
+
+lab:
+	docker run --rm -it -p 8888:8888 -v "$(CURDIR)":/work $(IMAGE)
+
+clean:
+	for c in cases/*/Allclean; do $$c; done

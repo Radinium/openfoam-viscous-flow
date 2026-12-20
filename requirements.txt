@@ -1,0 +1,8 @@
+# Pinned for reproducibility (tested with Python 3.12 / 3.13)
+numpy==2.5.3
+scipy==1.18.1
+matplotlib==3.11.2
+pandas==3.0.5
+jupyterlab==4.7.0
+ipywidgets==8.1.9
+nbconvert==7.18.0
