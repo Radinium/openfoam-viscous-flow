@@ -1,0 +1,13 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P10: Couette-Poiseuille flow between parallel plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+ny      32;      // cells across the gap
