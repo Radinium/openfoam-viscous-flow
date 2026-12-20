@@ -32,6 +32,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
+| P40 | Momentum integral with wall suction and blowing ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p40_momentum_integral_transpiration.html)) | none (Keller-box BL solver in `ref/`) | $\frac{d\theta}{dx} = \frac{C_f}{2} + \frac{v_w}{U}$, asymptotic suction $C_f = 2V/U$ | done: closed form for 4 profiles vs exact; parabola $C_f$ $-9.9\%$ (suction), $+119\%$ (blowing), misses blow-off at $X \approx 0.69$ |
 
 ## Quick start
 

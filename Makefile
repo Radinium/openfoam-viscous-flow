@@ -41,3 +41,8 @@ lab:
 
 clean:
 	for c in cases/*/Allclean; do $$c; done
+
+# P40 momentum integral with transpiration (no OpenFOAM): exact BL solve + page build
+p40:
+	$(PY) post/p40_post.py
+	$(PY) post/p40_build_page.py
