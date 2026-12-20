@@ -28,8 +28,8 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P19 | Flow between porous plates: injection, suction and $dp/dx$ ([page](https://radinium.github.io/openfoam-viscous-flow/p19_porous_channel.html)) | `pimpleFoam` to steady state | $V u' = K + \nu u''$, exponential + linear profile | done: $L_2(u) = 4.7\times10^{-5}\,u_0$ on 256 cells, order 2.00; wall shear to $6\times10^{-8}$ |
 | P25 | Pohlhausen profile, $\Lambda$, separation at $\Lambda = -12$ ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p25_pohlhausen.html)) | none (browser only) | quartic profile + Holstein-Bohlen $U\,dZ/dx = F(K)$ | done: profile and $K(\Lambda)$ checks, Howarth separation 0.157 (Thwaites 0.123, exact 0.120) |
 | P7 | PDE classification: elliptic, parabolic, hyperbolic ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p07_pde_classification.html)) | none (browser only) | $B^2 - 4AC$; wavy wall $(1-M^2)\phi_{xx} + \phi_{yy} = 0$ | done: SOR and leapfrog vs exact (order 2.0), Hadamard blow-up, FTCS stability check |
-| P15 | Stokes' first problem (erfc) | | | next |
-| P11 | Couette flow with viscous heating | | | planned |
+| P15 | Stokes' first problem: suddenly moved plate ([page](https://radinium.github.io/openfoam-viscous-flow/p15_stokes_first.html)) | `icoFoam` | $u/U_w = \mathrm{erfc}\big(y/2\sqrt{\nu t}\big)$, $\tau_w = \mu U_w/\sqrt{\pi\nu t}$ | done: $L_2(u) = 8.5\times10^{-7}$ m/s on 400 cells, order 2.00 in space and time |
+| P11 | Couette flow with viscous heating | | | next |
 | P21 | Blasius flat plate | | | planned |
 
 ## Quick start
@@ -47,6 +47,7 @@ jupyter lab notebooks/
 make p01                 # run the grid study and post-process
 make p01-post            # post-process existing runs only
 make p19                 # P19 porous channel (same pattern for every problem)
+make p15                 # P15 Stokes' first problem (same pattern for every problem)
 ```
 
 ## Layout
@@ -62,6 +63,7 @@ ref/                Python reference solutions
 post/               post-processing (ofio.py: dependency-free ASCII OpenFOAM reader)
 results/<problem>/  precomputed CSVs, plots, summary.json
 docs/               HTML pages of the worked problems (GitHub Pages)
+tools/              export_html.py (notebook -> interactive page), check_html.py (headless control test), miniplot.js
 ```
 
 ## Per-problem workflow
