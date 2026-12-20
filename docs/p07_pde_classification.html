@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P7: PDE classification: elliptic, parabolic, hyperbolic</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .ex { margin: 18px 0; }
+  /* playground */
+  .play { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: crosshair; touch-action: none; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 12px; font-size: .88rem; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .chk { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .chk label { margin: 0; color: var(--fg); }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+  canvas.plot { cursor: default; }
+  .panel input[type=number] { width: 100%; font: inherit; padding: 2px 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .flag { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P7: PDE classification: elliptic, parabolic, hyperbolic</h1>
+<p class="goal">Goal: classify second-order PDEs by their characteristics, and see what the type means for a flow: where information travels, which boundary conditions a problem needs, and which numerical methods work. The test case is linearized flow over a wavy wall, which is elliptic below Mach 1 and hyperbolic above it. No OpenFOAM here: the solvers are small finite-difference codes in your browser.</p>
+
+<h2>1. Notes</h2>
+
+<h3>The rule</h3>
+<p>For a linear second-order PDE in two variables,</p>
+$$A\,\phi_{xx} + B\,\phi_{xy} + C\,\phi_{yy} + (\text{lower-order terms}) = 0,$$
+<p>look for curves along which the second derivatives are not fixed by the PDE and the Cauchy data. Their slopes satisfy $A\,dy^2 - B\,dx\,dy + C\,dx^2 = 0$, so</p>
+$$\frac{dy}{dx} = \frac{B \pm \sqrt{B^2 - 4AC}}{2A}.$$
+<table>
+<tr><th>$B^2 - 4AC$</th><th>Type</th><th>Characteristics</th><th>Information</th><th>Typical problem</th></tr>
+<tr><td>$&lt; 0$</td><td>elliptic</td><td>none (complex)</td><td>every point feels every boundary</td><td>boundary-value problem: data on a closed boundary</td></tr>
+<tr><td>$= 0$</td><td>parabolic</td><td>one real family</td><td>travels one way (forward in $t$ or $x$), spreads instantly sideways</td><td>marching problem: initial data + side BCs, no "outlet" condition</td></tr>
+<tr><td>$&gt; 0$</td><td>hyperbolic</td><td>two real families</td><td>finite speed, only inside a domain of dependence</td><td>initial-value problem: Cauchy data, BCs only where characteristics enter</td></tr>
+</table>
+<p>The type is local: $A, B, C$ may depend on $x, y$ (and on $\phi$ itself for nonlinear equations), so one problem can change type, e.g. transonic flow. The type does not change under a smooth change of variables, which is why it is a property of the physics, not of the coordinates.</p>
+
+<h3>Where the fluid equations sit</h3>
+<table>
+<tr><th>Equation</th><th>Form</th><th>Type</th></tr>
+<tr><td>Potential flow (P1), steady heat conduction</td><td>$\phi_{xx} + \phi_{yy} = 0$</td><td>elliptic</td></tr>
+<tr><td>Stokes' first problem (P15), unsteady conduction</td><td>$u_t = \nu u_{yy}$</td><td>parabolic in $t$</td></tr>
+<tr><td>Boundary-layer equations (P20, P21)</td><td>$u u_x + v u_y = U U' + \nu u_{yy}$</td><td>parabolic in $x$ (for $u &gt; 0$)</td></tr>
+<tr><td>Acoustics, 1D unsteady Euler</td><td>$p_{tt} = a^2 p_{xx}$</td><td>hyperbolic</td></tr>
+<tr><td>Small-disturbance potential, Mach $M$</td><td>$(1 - M^2)\phi_{xx} + \phi_{yy} = 0$</td><td>elliptic if $M &lt; 1$, hyperbolic if $M &gt; 1$</td></tr>
+<tr><td>Steady incompressible Navier-Stokes</td><td>2D: $\nu\nabla^4\psi = \partial(\psi, \nabla^2\psi)/\partial(y,x)$</td><td>elliptic (highest derivatives form $\nabla^4$)</td></tr>
+<tr><td>Unsteady incompressible Navier-Stokes</td><td>momentum + $\nabla^2 p = -\nabla\cdot(\mathbf V\cdot\nabla\mathbf V)$</td><td>parabolic in time, with an elliptic pressure equation</td></tr>
+</table>
+
+<h3>Why it matters in practice</h3>
+<ul>
+<li><b>Boundary conditions.</b> An elliptic problem needs one condition on every boundary, outlet included. A parabolic or hyperbolic problem must not get conditions where information only leaves. Over-specifying a marching problem gives either no solution or a boundary-layer artefact at the outlet.</li>
+<li><b>Solvers.</b> Elliptic: iterate or solve the whole domain at once (Jacobi, SOR, multigrid; in OpenFOAM the pressure equation, which is why GAMG is used for <code>p</code>). Parabolic and hyperbolic: march, which is cheap. Boundary-layer codes march in $x$; that's the whole advantage of Prandtl's approximation (P20).</li>
+<li><b>Marching an elliptic problem is ill-posed.</b> Treat $\phi_{yy} = -\beta^2\phi_{xx}$ as if $y$ were time: a mode $e^{ikx}$ grows like $e^{\beta k y}$, so the shortest waves on the grid blow up first, starting from round-off. That is Hadamard's example, and the self-check below shows it.</li>
+</ul>
+
+<h3>The test case: linearized flow over a wavy wall</h3>
+<p>Uniform flow $U$ over a wall $y_w = \varepsilon\sin kx$ with $\varepsilon k \ll 1$. The disturbance potential satisfies $(1 - M^2)\phi_{xx} + \phi_{yy} = 0$ with the tangency condition $\phi_y(x, 0) = U\,dy_w/dx = U\varepsilon k\cos kx$, and $C_p = -2\phi_x/U$.</p>
+<p><b>Subsonic</b>, $\beta = \sqrt{1 - M^2}$: try $\phi = A e^{-\beta k y}\cos kx$, which gives</p>
+$$\frac{u'}{U} = \frac{\varepsilon k}{\beta}\,e^{-\beta k y}\sin kx, \qquad C_{p,w} = -\frac{2\varepsilon k}{\beta}\sin kx .$$
+<p>The disturbance dies out away from the wall, and $C_p$ is in phase with the wall height: symmetric about each crest, so zero drag (d'Alembert again, as in P1).</p>
+<p><b>Supersonic</b>, $\lambda = \sqrt{M^2 - 1}$: the equation is $\lambda^2\phi_{xx} = \phi_{yy}$, a wave equation in which $y$ plays the role of time. With nothing coming in from above, $\phi = f(x - \lambda y)$ and</p>
+$$\frac{u'}{U} = -\frac{\varepsilon k}{\lambda}\cos\big(k(x - \lambda y)\big), \qquad C_{p,w} = \frac{2\varepsilon k}{\lambda}\cos kx .$$
+<p>The disturbance does not decay: it is carried unchanged along Mach lines $dy/dx = 1/\lambda = \tan\mu$, $\sin\mu = 1/M$. $C_p$ is now in phase with the wall slope, so there is a wave drag per unit span and wavelength, $D' = \tfrac12\rho U^2 \cdot \dfrac{2\pi\,\varepsilon^2 k}{\lambda}$.</p>
+<div class="box trap"><b>Trap.</b> Both solutions blow up as $M \to 1$. That is the linearization failing, not the physics: near $M = 1$ the neglected nonlinear term $(\gamma + 1)M^2\phi_x\phi_{xx}/U$ is as large as $(1 - M^2)\phi_{xx}$, and the equation becomes the mixed-type transonic one.</div>
+
+<h2>2. Reference values</h2>
+<table>
+<tr><th>$M$</th><th>type</th><th>$\beta$ or $\lambda$</th><th>Mach angle $\mu$</th><th>peak $|C_{p,w}|/(\varepsilon k)$</th><th>decay length $1/(\beta k)$ or Mach-line slope</th><th>drag</th></tr>
+<tr><td>0.0</td><td>elliptic</td><td>$\beta = 1$</td><td>none</td><td>2.00</td><td>$1/k$</td><td>0</td></tr>
+<tr><td>0.5</td><td>elliptic</td><td>$\beta = 0.866$</td><td>none</td><td>2.31</td><td>$1.15/k$</td><td>0</td></tr>
+<tr><td>0.8</td><td>elliptic</td><td>$\beta = 0.600$</td><td>none</td><td>3.33</td><td>$1.67/k$</td><td>0</td></tr>
+<tr><td>1.5</td><td>hyperbolic</td><td>$\lambda = 1.118$</td><td>41.8°</td><td>1.79</td><td>slope 0.894</td><td>$D'/(q\,\varepsilon^2 k) = 5.62$</td></tr>
+<tr><td>2.0</td><td>hyperbolic</td><td>$\lambda = 1.732$</td><td>30.0°</td><td>1.15</td><td>slope 0.577</td><td>3.63</td></tr>
+</table>
+<p>Here $q = \tfrac12\rho U^2$. Worked check: air at $M = 2$, $U = 680$ m/s, $\rho = 0.41$ kg/m³ (about 11 km altitude), over a wall with wavelength 0.5 m and amplitude 2 mm: $k = 12.6$ m⁻¹, $\varepsilon k = 0.025$, $q = 94.8$ kPa, $C_{p,w}$ peak $= 2(0.025)/1.732 = 0.029$ (±2.7 kPa), and the wave drag is $q \cdot 2\pi\varepsilon^2 k/\lambda = 94.8\times10^3 \times 2\pi \times 4\times10^{-6} \times 12.6/1.732 = 17$ N per metre of span per wavelength, i.e. 35 N/m² of wall.</p>
+
+<h2>3. Try it</h2>
+<h3>A. Wavy wall</h3>
+<p>Colour is $u'/U$ above two wavelengths of wall (red faster, blue slower). Drag $M$ across 1 and watch the field switch from "decays away from the wall, symmetric" to "carried along Mach lines, shifted". Switch the solver to <i>march in $y$</i> to treat the equation as if it were hyperbolic: fine for $M &gt; 1$, explodes for $M &lt; 1$.</p>
+<div class="play">
+  <div>
+    <canvas id="cv" class="plot" width="900" height="480" aria-label="Wavy wall disturbance field"></canvas>
+    <canvas id="cp" class="plot" width="900" height="200" aria-label="Wall pressure coefficient" style="margin-top:8px"></canvas>
+    <div class="legend">
+      <span><i class="sw" style="background:#1f2328"></i>wall shape (exaggerated)</span>
+      <span><i class="sw" style="background:#1f6feb"></i>$C_{p,w}$</span>
+      <span><i class="sw" style="background:#59636e"></i>Mach lines</span>
+    </div>
+  </div>
+  <div class="panel">
+    <label for="M">Mach number $M$: <span id="Mv"></span></label>
+    <input id="M" type="range" min="0" max="2.5" step="0.01" value="0.5">
+    <label for="solver">Solver</label>
+    <select id="solver">
+      <option value="exact" selected>exact linear theory</option>
+      <option value="sor">elliptic solve (SOR, M &lt; 1 only)</option>
+      <option value="march">march in y (leapfrog)</option>
+    </select>
+    <div class="readout" id="readout"></div>
+  </div>
+</div>
+
+<h3>B. Classify any equation</h3>
+<p>Enter $A, B, C$ for $A\phi_{xx} + B\phi_{xy} + C\phi_{yy} = 0$ or pick a preset. The plot shows both characteristic families (or none).</p>
+<div class="play">
+  <div><canvas id="ch" class="plot" width="900" height="360" aria-label="Characteristic directions"></canvas></div>
+  <div class="panel">
+    <label for="preset">Preset</label>
+    <select id="preset">
+      <option value="1,0,1">Laplace</option>
+      <option value="1,0,0">Heat, φ_t = φ_xx (y = t)</option>
+      <option value="1,0,-1">Wave, c = 1 (y = t)</option>
+      <option value="-1.25,0,1">Supersonic, M = 1.5</option>
+      <option value="1,2,1">A=1, B=2, C=1</option>
+      <option value="1,3,1">A=1, B=3, C=1</option>
+      <option value="2,1,3">A=2, B=1, C=3</option>
+    </select>
+    <label for="A">A</label><input id="A" type="number" step="0.1" value="1">
+    <label for="B">B</label><input id="B" type="number" step="0.1" value="0">
+    <label for="C">C</label><input id="C" type="number" step="0.1" value="1">
+    <div class="readout" id="readout2"></div>
+  </div>
+</div>
+
+<h2>4. Verification</h2>
+<p>Run in your browser on page load. The wavy wall uses $U = 1$, $k = 1$, $\varepsilon k = 1$ (linear problem, so the amplitude just scales), two wavelengths, periodic in $x$.</p>
+<ul>
+<li><b>Classifier</b> against the types in the table above.</li>
+<li><b>Elliptic, $M = 0.5$:</b> SOR on two grids, exact solution as the top boundary condition, compared with $u'$ from linear theory. Second-order scheme, so the error should drop about 4× per refinement.</li>
+<li><b>Hyperbolic, $M = 1.5$:</b> leapfrog march in $y$ from the wall data, same comparison and order.</li>
+<li><b>Well-posed or not:</b> perturb the wall data by $10^{-10}$ and march. At $M = 1.5$ the change stays $O(10^{-10})$; at $M = 0.5$ (Hadamard) it must blow up.</li>
+<li><b>Parabolic:</b> explicit (FTCS) march of $u_t = \nu u_{yy}$ for Stokes' first problem against $\mathrm{erfc}$, at $r = \nu\Delta t/\Delta y^2 = 0.4$ (stable) and $0.6$ (unstable, limit is 0.5).</li>
+</ul>
+<table id="vtab"><tr><th>Check</th><th>Expected</th><th>Computed</th><th>status</th></tr></table>
+
+<h2>5. Exercises</h2>
+<p>Try first, then open the hint, then the answer.</p>
+
+<div class="ex">
+<b>E1.</b> Classify $\phi_{xx} + 2x\,\phi_{xy} + \phi_{yy} = 0$. Where is it elliptic, where hyperbolic? Give the characteristic slopes at $x = 2$.
+<details><summary>Hint</summary>$A = C = 1$, $B = 2x$.</details>
+<details><summary>Answer</summary>
+$B^2 - 4AC = 4x^2 - 4 = 4(x^2 - 1)$: elliptic for $|x| &lt; 1$, parabolic on $x = \pm1$, hyperbolic for $|x| &gt; 1$. At $x = 2$: $dy/dx = (4 \pm \sqrt{12})/2 = 2 \pm \sqrt3 = 3.73$ or $0.268$. Mixed-type, like a transonic flow with a sonic line.
+</details>
+</div>
+
+<div class="ex">
+<b>E2.</b> The boundary-layer equations are marched in $x$ from a starting profile. Why is no condition imposed at the outlet $x = L$, while a Navier-Stokes solver (OpenFOAM) needs one? What goes wrong in the marching when $u &lt; 0$ near the wall?
+<details><summary>Hint</summary>Which second derivatives survive in each set of equations? Look at the sign of the coefficient of $u_x$.</details>
+<details><summary>Answer</summary>
+The BL momentum equation keeps $\nu u_{yy}$ but drops $\nu u_{xx}$. With only $y$-diffusion it is parabolic with $x$ as the time-like direction, so information goes downstream only, and an outlet condition would over-specify it. Full Navier-Stokes keeps $u_{xx}$ (elliptic in space), so the outlet influences the interior and must be given a condition. With $u &lt; 0$ the "time" direction reverses locally: marching in $+x$ there is like running the heat equation backwards, which is ill-posed. That is the Goldstein singularity at separation; see P20 and P25.
+</details>
+</div>
+
+<div class="ex">
+<b>E3.</b> At $M = 1.5$ the wavy wall above has wavelength 1 m. How far downstream of a given crest, at height 0.5 m above the wall, does the crest's disturbance arrive? What is the subsonic analogue at $M = 0.5$?
+<details><summary>Hint</summary>Disturbances travel along $x - \lambda y = $ const.</details>
+<details><summary>Answer</summary>
+$\lambda = \sqrt{1.25} = 1.118$, so it arrives at $\Delta x = \lambda y = 0.56$ m downstream, along a Mach line at $\mu = 41.8°$, undamped. At $M = 0.5$ there is no such line: the crest's effect is felt directly above it (and at all $x$), with its amplitude reduced by $e^{-\beta k y} = e^{-0.866 \cdot 2\pi \cdot 0.5} = 0.066$.
+</details>
+</div>
+
+<h2>6. Takeaways</h2>
+<ul>
+<li>The sign of $B^2 - 4AC$ decides whether a problem is a boundary-value problem (elliptic) or a marching problem (parabolic, hyperbolic). That decides the BCs and the solver.</li>
+<li>The wavy wall shows the physics: subsonic disturbances decay and are symmetric (no drag), supersonic ones travel along Mach lines unchanged and cause wave drag.</li>
+<li>Marching an elliptic problem blows up from round-off, and explicit parabolic marching has a step limit ($r \le 1/2$). Both are checked numerically above.</li>
+</ul>
+
+<footer>P7 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page; MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const TWO_PI = 2*Math.PI;
+  // ---------- classifier ----------
+  function classify(A, B, C) {
+    const D = B*B - 4*A*C, tol = 1e-12*Math.max(1, B*B, Math.abs(4*A*C));
+    const type = D < -tol ? "elliptic" : D > tol ? "hyperbolic" : "parabolic";
+    let slopes = [];
+    if (type !== "elliptic") {
+      const s = Math.sqrt(Math.max(D, 0));
+      if (Math.abs(A) > 1e-14) slopes = [(B + s)/(2*A), (B - s)/(2*A)];
+      else { // A = 0: dx(C dx - B dy) = 0 -> vertical lines and dy/dx = C/B
+        slopes = [Infinity, Math.abs(B) > 1e-14 ? C/B : Infinity];
+      }
+      if (type === "parabolic") slopes = [slopes[0]];
+    }
+    return { D, type, slopes };
+  }
+
+  // ---------- wavy wall: exact (U = 1, eps*k given by ek, k = 1) ----------
+  function exactU(M, x, y, ek) {
+    if (M < 1) { const b = Math.sqrt(1 - M*M); return ek/b*Math.exp(-b*y)*Math.sin(x); }
+    const l = Math.sqrt(M*M - 1); return -ek/l*Math.cos(x - l*y);
+  }
+  function exactPhi(M, x, y, ek) {
+    if (M < 1) { const b = Math.sqrt(1 - M*M); return -ek/b*Math.exp(-b*y)*Math.cos(x); }
+    const l = Math.sqrt(M*M - 1); return -ek/l*Math.sin(x - l*y);
+  }
+  // periodic grid: nx points over 2 wavelengths, ny+1 rows up to Y
+  function sor(M, nx, ny, Y, ek, tol) {
+    const b2 = 1 - M*M, dx = 2*TWO_PI/nx, dy = Y/ny, cx = b2/(dx*dx), cy = 1/(dy*dy), dg = 2*(cx + cy);
+    const P = []; for (let j = 0; j <= ny; j++) P.push(new Float64Array(nx));
+    for (let i = 0; i < nx; i++) P[ny][i] = exactPhi(M, i*dx, Y, ek);
+    const w = 2/(1 + Math.sin(Math.PI*dy/Y)); let it = 0, res = 1;
+    while (res > tol && it < 20000) {
+      res = 0;
+      for (let j = 0; j < ny; j++) {
+        const row = P[j], up = P[j + 1];
+        for (let i = 0; i < nx; i++) {
+          const ip = (i + 1) % nx, im = (i - 1 + nx) % nx;
+          // wall: ghost row from phi_y = ek*cos x (second order): P[-1] = P[1] - 2 dy g
+          const dn = j === 0 ? up[i] - 2*dy*ek*Math.cos(i*dx) : P[j - 1][i];
+          const nv = (cx*(row[ip] + row[im]) + cy*(up[i] + dn))/dg;
+          const d = nv - row[i]; row[i] += w*d; if (Math.abs(d) > res) res = Math.abs(d);
+        }
+      }
+      it++;
+    }
+    return { P, dx, dy, it };
+  }
+  function march(M, nx, ny, Y, ek, noise) {
+    const l2 = M*M - 1, dx = 2*TWO_PI/nx, dy = Y/ny, r = l2*dy*dy/(dx*dx);
+    const P = [new Float64Array(nx), new Float64Array(nx)];
+    let sv = 777; const rnd = () => (sv = (sv*16807) % 2147483647)/2147483647 - 0.5;
+    for (let i = 0; i < nx; i++) P[0][i] = exactPhi(M, i*dx, 0, ek) + (noise ? noise*rnd() : 0);
+    for (let i = 0; i < nx; i++) {
+      const ip = (i + 1) % nx, im = (i - 1 + nx) % nx;
+      P[1][i] = P[0][i] + dy*ek*Math.cos(i*dx) + 0.5*r*(P[0][ip] - 2*P[0][i] + P[0][im]);
+    }
+    for (let j = 1; j < ny; j++) {
+      const a = P[j], b = P[j - 1], c = new Float64Array(nx);
+      for (let i = 0; i < nx; i++) { const ip = (i + 1) % nx, im = (i - 1 + nx) % nx; c[i] = 2*a[i] - b[i] + r*(a[ip] - 2*a[i] + a[im]); }
+      P.push(c);
+    }
+    return { P, dx, dy };
+  }
+  const uField = (S, j, i, nx) => (S.P[j][(i + 1) % nx] - S.P[j][(i - 1 + nx) % nx])/(2*S.dx);
+  function errU(S, M, nx, ny, ek, jmax) {
+    let e = 0, s = 0;
+    for (let j = 0; j <= (jmax === undefined ? ny : jmax); j++) for (let i = 0; i < nx; i++) {
+      const ex = exactU(M, i*S.dx, j*S.dy, ek); e = Math.max(e, Math.abs(uField(S, j, i, nx) - ex)); s = Math.max(s, Math.abs(ex));
+    }
+    return e/s;
+  }
+
+  // ---------- parabolic: FTCS for Stokes' first problem ----------
+  function erfc(x) { // Numerical Recipes erfcc, rel. error < 1.2e-7
+    const z = Math.abs(x), t = 1/(1 + 0.5*z);
+    const r = t*Math.exp(-z*z - 1.26551223 + t*(1.00002368 + t*(0.37409196 + t*(0.09678418 + t*(-0.18628806 + t*(0.27886807 + t*(-1.13520398 + t*(1.48851587 + t*(-0.82215223 + t*0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function ftcs(r, ny, tEnd) {
+    const L = 1, dy = L/ny, dt = r*dy*dy, n = Math.round(tEnd/dt);
+    let u = new Float64Array(ny + 1); u[0] = 1;
+    for (let s = 0; s < n; s++) {
+      const v = new Float64Array(ny + 1); v[0] = 1;
+      for (let j = 1; j < ny; j++) v[j] = u[j] + r*(u[j + 1] - 2*u[j] + u[j - 1]);
+      u = v;
+    }
+    const t = n*dt; let e = 0;
+    for (let j = 0; j <= ny; j++) { const ex = erfc(j*dy/(2*Math.sqrt(t))); e = Math.max(e, Math.abs(u[j] - ex)); }
+    return e;
+  }
+
+  // ---------- verification table ----------
+  const rows = [];
+  [["Laplace", 1, 0, 1, "elliptic"], ["Heat (y = t)", 1, 0, 0, "parabolic"], ["Wave (y = t)", 1, 0, -1, "hyperbolic"],
+   ["Small disturbance, M = 0.8", 0.36, 0, 1, "elliptic"], ["Small disturbance, M = 1.5", -1.25, 0, 1, "hyperbolic"],
+   ["E1 at x = 2 (A=1, B=4, C=1)", 1, 4, 1, "hyperbolic"], ["E1 at x = 1 (A=1, B=2, C=1)", 1, 2, 1, "parabolic"]].forEach(c => {
+    const q = classify(c[1], c[2], c[3]); rows.push(["classify: " + c[0], c[4], q.type, q.type === c[4]]);
+  });
+  { const q = classify(-1.25, 0, 1), mu = Math.atan(Math.abs(q.slopes[0]))*180/Math.PI;
+    rows.push(["Mach angle from characteristics, M = 1.5", "41.81°", mu.toFixed(2) + "°", Math.abs(mu - 41.81) < 0.01]); }
+  {
+    const M = 0.5, Y = 2.5, e1 = errU(sor(M, 32, 20, Y, 1, 1e-12), M, 32, 20, 1), e2 = errU(sor(M, 64, 40, Y, 1, 1e-12), M, 64, 40, 1);
+    rows.push(["elliptic M = 0.5, SOR: max error in u'/peak, 32 → 64 cells per 2λ", "→ 0, order 2", e1.toExponential(2) + " → " + e2.toExponential(2) + ", order " + Math.log2(e1/e2).toFixed(2), e2 < 1e-2 && Math.abs(Math.log2(e1/e2) - 2) < 0.3]);
+  }
+  {
+    const M = 1.5, Y = 2.5, l = Math.sqrt(M*M - 1);
+    // keep the Courant number l*dy/dx fixed at 0.8 while refining
+    const run = (nx) => { const dx = 2*TWO_PI/nx, ny = Math.ceil(Y/(0.8*dx/l)); return errU(march(M, nx, ny, ny*0.8*dx/l, 1), M, nx, ny, 1); };
+    const e1 = run(64), e2 = run(128);
+    rows.push(["hyperbolic M = 1.5, leapfrog march: max error, 64 → 128 cells per 2λ", "→ 0, order 2", e1.toExponential(2) + " → " + e2.toExponential(2) + ", order " + Math.log2(e1/e2).toFixed(2), e2 < 5e-3 && Math.abs(Math.log2(e1/e2) - 2) < 0.3]);
+  }
+  {
+    // Hadamard: perturb the wall data by 1e-10 and see how much the solution at y = 2.5 changes
+    const dev = (M, nx, ny, Y) => { const S0 = march(M, nx, ny, Y, 1), S1 = march(M, nx, ny, Y, 1, 1e-10); let mx = 0;
+      for (let i = 0; i < nx; i++) mx = Math.max(mx, Math.abs(S1.P[ny][i] - S0.P[ny][i])); return mx; };
+    const dh = dev(1.5, 64, 100, 4), de = dev(0.5, 64, 200, 4);
+    rows.push(["well-posed: M = 1.5 march, wall data perturbed by 1e-10, change in φ at y = 4", "≈ 1e-10", dh.toExponential(2), dh < 1e-8]);
+    rows.push(["Hadamard: same march and perturbation at M = 0.5 (elliptic)", "blows up (≫ 1)", isFinite(de) ? de.toExponential(2) : "overflow", !(de < 1)]);
+  }
+  {
+    const a = ftcs(0.4, 200, 0.01), b = ftcs(0.6, 200, 0.01);
+    rows.push(["parabolic, FTCS r = 0.4 vs erfc, t = 0.01", "small (≈ 1e-3)", a.toExponential(2), a < 5e-3]);
+    rows.push(["parabolic, FTCS r = 0.6 vs erfc, t = 0.01", "unstable (≫ 1)", isFinite(b) ? b.toExponential(2) : "overflow", !(b < 1e3)]);
+  }
+  const vt = document.getElementById("vtab");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    r.slice(0, 3).forEach((v, i) => { const td = document.createElement("td"); td.textContent = v; if (i) td.className = "num"; tr.appendChild(td); });
+    const td = document.createElement("td"); td.textContent = r[3] ? "pass" : "check"; td.className = r[3] ? "ok" : "bad"; tr.appendChild(td);
+    vt.appendChild(tr);
+  }
+
+  // ---------- demo A ----------
+  const $ = (id) => document.getElementById(id);
+  const cv = $("cv"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const cpc = $("cp"), cpx = cpc.getContext("2d"), Wc = cpc.width, Hcp = cpc.height;
+  const XL = 2*TWO_PI, YL = XL*H/W, ek = 0.1, NX = 96;
+  const colour = (v) => { const s = Math.max(-1, Math.min(1, v)); return s > 0 ? [255, 255 - 150*s, 255 - 160*s] : [255 + 160*s, 255 + 100*s, 255]; };
+  function drawA() {
+    const M = +$("M").value, solver = $("solver").value; $("Mv").textContent = M.toFixed(2);
+    const NY = Math.round(NX*YL/XL), img = ctx.createImageData(W, H);
+    let field = null, note = "", Sres = null;
+    const near1 = Math.abs(M - 1) < 0.02;
+    if (!near1 && solver === "sor" && M < 1) { Sres = sor(M, NX, NY, YL, ek, 1e-10); note = "SOR iterations: " + Sres.it; }
+    if (!near1 && solver === "sor" && M > 1) note = "SOR is for elliptic problems:\nat M > 1 relaxation diverges,\nso the exact field is shown.\nPick \"march in y\" instead.";
+    if (!near1 && solver === "march") {
+      // leapfrog at Courant number 0.8 (if hyperbolic), else same dy as the grid
+      const l = Math.sqrt(Math.abs(M*M - 1)), dx = XL/NX, dy = M > 1 ? Math.min(0.8*dx/l, YL/NY) : YL/NY, ny = Math.ceil(YL/dy);
+      Sres = march(M, NX, ny, ny*dy, ek); note = M > 1 ? "Courant number λΔy/Δx = " + (l*dy/dx).toFixed(2) : "marching an elliptic problem: ill-posed";
+    }
+    const scale = M < 1 ? ek/Math.sqrt(1 - M*M) : ek/Math.sqrt(Math.max(M*M - 1, 1e-6));
+    let mx = 0;
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const x = px/W*XL, y = (H - py)/H*YL; let v;
+      if (near1) v = 0;
+      else if (Sres) {
+        const i = Math.floor(x/Sres.dx) % NX, j = Math.min(Sres.P.length - 1, Math.round(y/Sres.dy));
+        v = uField(Sres, j, i, NX);
+      } else v = exactU(M, x, y, ek);
+      if (isFinite(v)) mx = Math.max(mx, Math.abs(v)); else v = 1e9;
+      const c = colour(v/scale), id = 4*(py*W + px);
+      img.data[id] = c[0]; img.data[id + 1] = c[1]; img.data[id + 2] = c[2]; img.data[id + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const sx = (x) => x/XL*W, sy = (y) => H - y/YL*H;
+    if (M > 1.02) {
+      const l = Math.sqrt(M*M - 1); ctx.strokeStyle = "rgba(89,99,110,.6)"; ctx.lineWidth = 1.2;
+      for (let x0 = -2*XL; x0 < XL; x0 += Math.PI/2) { ctx.beginPath(); ctx.moveTo(sx(x0), sy(0)); ctx.lineTo(sx(x0 + l*YL), sy(YL)); ctx.stroke(); }
+    }
+    ctx.strokeStyle = "#1f2328"; ctx.lineWidth = 3; ctx.beginPath();
+    for (let px = 0; px <= W; px += 3) { const x = px/W*XL, y = 0.25*Math.sin(x); px ? ctx.lineTo(px, sy(0) - 18 - 40*Math.sin(x)*0.5) : ctx.moveTo(px, sy(0) - 18 - 40*Math.sin(x)*0.5); }
+    ctx.stroke();
+    ctx.fillStyle = "#1f2328"; ctx.font = "18px sans-serif"; ctx.fillText("U →", 12, 26);
+    // Cp at the wall
+    cpx.clearRect(0, 0, Wc, Hcp); cpx.strokeStyle = "#d0d7de"; cpx.beginPath(); cpx.moveTo(0, Hcp/2); cpx.lineTo(Wc, Hcp/2); cpx.stroke();
+    cpx.strokeStyle = "rgba(31,35,40,.35)"; cpx.lineWidth = 1.5; cpx.beginPath();
+    for (let px = 0; px <= Wc; px += 3) { const yy = Hcp/2 - 60*Math.sin(px/Wc*XL); px ? cpx.lineTo(px, yy) : cpx.moveTo(px, yy); } cpx.stroke();
+    let cpmax = 0, drag = 0;
+    if (!near1) {
+      const amp = 2*scale, sc = 80/amp; cpx.strokeStyle = "#1f6feb"; cpx.lineWidth = 2.5; cpx.beginPath();
+      for (let px = 0; px <= Wc; px += 2) {
+        const x = px/Wc*XL; let cp;
+        if (Sres) { const i = Math.floor(x/Sres.dx) % NX; cp = -2*uField(Sres, 0, i, NX); } else cp = -2*exactU(M, x, 0, ek);
+        if (!isFinite(cp)) cp = 1e9; cpmax = Math.max(cpmax, Math.abs(cp));
+        const yy = Math.max(-5, Math.min(Hcp + 5, Hcp/2 - sc*cp)); px ? cpx.lineTo(px, yy) : cpx.moveTo(px, yy);
+      }
+      cpx.stroke();
+      // drag per unit span over one wavelength / (q eps^2 k), exact
+      drag = M > 1 ? 2*Math.PI/Math.sqrt(M*M - 1) : 0;
+    }
+    cpx.fillStyle = "#59636e"; cpx.font = "16px sans-serif"; cpx.fillText("wall C_p (blue, axis up = C_p > 0) over the wall shape (grey)", 10, 20);
+    const q = classify(1 - M*M, 0, 1);
+    $("readout").textContent = near1 ? "M ≈ 1: linear theory fails\n(both solutions blow up)." :
+      "type       " + q.type + "\n" +
+      (M < 1 ? "β          " + Math.sqrt(1 - M*M).toFixed(3) + "\ndecay len  " + (1/Math.sqrt(1 - M*M)).toFixed(2) + "/k" :
+               "λ          " + Math.sqrt(M*M - 1).toFixed(3) + "\nMach angle " + (Math.asin(1/M)*180/Math.PI).toFixed(1) + "°") + "\n" +
+      "εk         " + ek + "\n" +
+      "max|u'|/U  " + mx.toExponential(2) + "\n" +
+      "max|Cp,w|  " + cpmax.toExponential(2) + "\n" +
+      "drag D'/(q ε²k) per λ = " + drag.toFixed(2) + "\n" + note;
+  }
+  ["M", "solver"].forEach(id => $(id).addEventListener("input", drawA));
+  drawA();
+
+  // ---------- demo B ----------
+  const ch = $("ch"), chx = ch.getContext("2d"), Wh = ch.width, Hh = ch.height;
+  function drawB() {
+    const A = parseFloat($("A").value) || 0, B = parseFloat($("B").value) || 0, C = parseFloat($("C").value) || 0;
+    const q = classify(A, B, C);
+    chx.clearRect(0, 0, Wh, Hh);
+    chx.fillStyle = q.type === "elliptic" ? "rgba(31,111,235,.06)" : q.type === "parabolic" ? "rgba(188,76,0,.06)" : "rgba(26,127,55,.06)";
+    chx.fillRect(0, 0, Wh, Hh);
+    const cols = ["#cf222e", "#1f6feb"];
+    q.slopes.forEach((s, f) => {
+      chx.strokeStyle = cols[f]; chx.lineWidth = 2;
+      for (let c = -12; c <= 12; c++) {
+        chx.beginPath();
+        if (!isFinite(s)) { const x = Wh/2 + c*40; chx.moveTo(x, 0); chx.lineTo(x, Hh); }
+        else { // y - y0 = s (x - x0), pixels with equal scale, centre-based spacing
+          const ang = Math.atan(s), nx = -Math.sin(ang), ny = Math.cos(ang), d = c*40, cx0 = Wh/2 + d*nx, cy0 = Hh/2 - d*ny, L = 2000;
+          chx.moveTo(cx0 - L*Math.cos(ang), cy0 + L*Math.sin(ang)); chx.lineTo(cx0 + L*Math.cos(ang), cy0 - L*Math.sin(ang));
+        }
+        chx.stroke();
+      }
+    });
+    chx.fillStyle = "#1f2328"; chx.font = "20px sans-serif";
+    chx.fillText(q.type === "elliptic" ? "elliptic: no real characteristics" : q.type, 14, 30);
+    chx.font = "15px sans-serif"; chx.fillStyle = "#59636e"; chx.fillText("x →, y ↑", Wh - 80, Hh - 12);
+    const fs = (s) => isFinite(s) ? s.toFixed(3) + " (" + (Math.atan(s)*180/Math.PI).toFixed(1) + "°)" : "vertical";
+    $("readout2").textContent = "B² - 4AC = " + q.D.toPrecision(4) + "\ntype: " + q.type + (q.slopes.length ? "\ndy/dx = " + q.slopes.map(fs).join("\n        ") : "");
+  }
+  $("preset").addEventListener("change", () => { const v = $("preset").value.split(","); $("A").value = v[0]; $("B").value = v[1]; $("C").value = v[2]; drawB(); });
+  ["A", "B", "C"].forEach(id => $(id).addEventListener("input", drawB));
+  drawB();
+})();
+</script>
+</body>
+</html>
