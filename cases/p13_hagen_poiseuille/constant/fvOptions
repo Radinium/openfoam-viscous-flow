@@ -1,0 +1,27 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P13: Hagen-Poiseuille flow in a round pipe (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// Constant pressure gradient as a body force per unit mass:
+// G = -(dp/dx)/rho = 4 nu Umax / R^2 along x. With cyclic x the solver's own
+// p stays zero; the imposed gradient is this source.
+#include "$FOAM_CASE/system/caseParams"
+
+pressureGradient
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   all;
+    volumeMode      specific;
+    sources
+    {
+        U           (( #eval{ 4*$nu*$Umax/($R*$R) } 0 0 ) 0);
+    }
+}
