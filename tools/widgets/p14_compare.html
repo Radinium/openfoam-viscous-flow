@@ -1,0 +1,41 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<p style="margin:.2em 0"><b>Interactive:</b> pick a mesh to compare the column of cells at x = L/2 and the wall shear with the similarity solution.</p>
+<label>mesh <select id="p14c-m"></select></label>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p14c-a" style="width:50%;min-width:300px;height:300px"></canvas>
+ <canvas id="p14c-b" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p14c-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const D = /*@include results/p14/web.json@*/;
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  const FPP0 = 1.2325876568203682, NU = 0.01, A = 1, ELL = 0.1;
+  // reference f, f' by RK4 (as in the case's coded BC)
+  const h = 0.002, n = 3500, E = [], F = [], FP = [];
+  (function () { let y = [0, 0, FPP0]; const r = s => [s[1], s[2], -s[0] * s[2] - 1 + s[1] * s[1]], ad = (a, b, c) => a.map((v, i) => v + c * b[i]);
+    for (let k = 0; k <= n; k++) { E.push(k * h); F.push(y[0]); FP.push(y[1]);
+      const k1 = r(y), k2 = r(ad(y, k1, h / 2)), k3 = r(ad(y, k2, h / 2)), k4 = r(ad(y, k3, h)); y = y.map((v, i) => v + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])); } })();
+  const interp = (T, e) => { const k = Math.min(Math.floor(e / h), n - 1), t = e / h - k; return T[k] + t * (T[k + 1] - T[k]); };
+  Object.keys(D.meshes).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = "n_y = " + k + ", n_x = " + k / 2; $("p14c-m").appendChild(o); });
+  { const ks = Object.keys(D.meshes); $("p14c-m").value = ks[ks.length - 1]; }
+  function draw() {
+    const M = D.meshes[$("p14c-m").value];
+    mp.plot($("p14c-a"), {xlabel: "f' = u/(a x)  and  f = -v/sqrt(a nu)  [-]", ylabel: "eta = y sqrt(a/nu)", xlim: [0, 5.5], ylim: [0, 6],
+      series: [{x: FP, y: E, color: "#222", label: "f'"}, {x: F, y: E, color: "#222", dash: [5, 4], label: "f"},
+               {x: M.fp, y: M.eta, mode: "dots", hollow: true, color: "#1f77b4", label: "simpleFoam f'"},
+               {x: M.f, y: M.eta, mode: "dots", hollow: true, color: "#ff7f0e", label: "simpleFoam f"}]});
+    const ex = M.xw.map(x => NU * A * x / ELL * FPP0);
+    const er = M.tw.map((t, i) => t / ex[i] - 1);
+    const em = 1.15 * Math.max(...er.filter((e, i) => M.xw[i] > 0.02 && M.xw[i] < 0.98).map(Math.abs), 1e-6);
+    mp.plot($("p14c-b"), {xlabel: "x [m]", ylabel: "tau_w / tau_w,exact - 1", xlim: [0, 1], ylim: [-em, em],
+      series: [{x: M.xw, y: er, color: "#d62728", label: "wallShearStress"}, {x: [0, 1], y: [0, 0], color: "#888", width: 1}]});
+    let ef = 0; M.eta.forEach((e, i) => ef = Math.max(ef, Math.abs(M.fp[i] - interp(FP, e))));
+    const k = M.xw.findIndex(x => x > 0.5);
+    $("p14c-out").textContent = `n_y = ${$("p14c-m").value}: max |f'_OF - f'| at x = L/2 = ${ef.toExponential(3)};  f''(0) from tau_w at x = 0.5 m = ${(M.tw[k] / (NU * A * M.xw[k] / ELL)).toFixed(5)} (exact ${FPP0.toFixed(5)})`;
+  }
+  $("p14c-m").addEventListener("change", draw);
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
