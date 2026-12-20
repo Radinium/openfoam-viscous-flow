@@ -1,0 +1,32 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P15: Stokes' first problem, suddenly moved plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "../system/caseParams"
+
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (0 0 0);     // fluid at rest at t = 0
+
+boundaryField
+{
+    plate
+    {
+        type    fixedValue;          // impulsive start: U_w from the first step
+        value   uniform ($Uw 0 0);
+    }
+    top
+    {
+        type    slip;                // zero shear; u(H) ~ erfc(5) ~ 1e-12 anyway
+    }
+    left  { type cyclic; }
+    right { type cyclic; }
+    frontAndBack { type empty; }
+}
