@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P40: Momentum integral with wall suction and blowing</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; --purple:#8250df; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  ol.parts > li { margin: 6px 0; }
+  .play { display: grid; grid-template-columns: 1fr 270px; gap: 14px; align-items: start; }
+  @media (max-width: 800px) { .play { grid-template-columns: 1fr; } }
+  .plots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .plots .wide { grid-column: 1 / span 2; }
+  @media (max-width: 640px) { .plots { grid-template-columns: 1fr; } .plots .wide { grid-column: auto; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 6px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .val { float: right; font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--fg); }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .8rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend { font-size: .85rem; color: var(--muted); margin: 4px 0 0; }
+  .legend span { display: inline-block; margin-right: 12px; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .sw.dash { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px) !important; height: 2px; }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P40: Momentum integral with wall suction and blowing</h1>
+<p class="goal">Goal: extend von Kármán's momentum integral to a porous wall, solve it in closed form for a flat plate with uniform suction or blowing, and check it against the exact (numerically solved) boundary-layer equations. No OpenFOAM here: the reference is a Keller-box boundary-layer solver (<code>ref/p40_transpiration.py</code>) whose results are embedded in this page.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Momentum integral with a wall velocity</h3>
+<p>Take the steady 2D boundary-layer equations with an outer velocity $U(x)$ and a wall-normal velocity $v_w(x)$ at $y=0$ (positive = blowing, negative = suction):</p>
+$$u\frac{\partial u}{\partial x} + v\frac{\partial u}{\partial y} = U\frac{dU}{dx} + \nu\frac{\partial^2 u}{\partial y^2}, \qquad \frac{\partial u}{\partial x} + \frac{\partial v}{\partial y} = 0, \qquad u(x,0)=0,\ v(x,0)=v_w .$$
+<p>Write the left side as $\partial(u^2)/\partial x + \partial(uv)/\partial y$ (that uses continuity), subtract $U$ times continuity, and integrate across the layer from $y=0$ to a height $h$ above it. Two things change compared with a solid wall: the term $[uv]_0^h$ picks up nothing at the wall because $u=0$ there, but $v(h)$ now carries $v_w$, since integrating continuity gives $v(h) = v_w - \int_0^h \partial u/\partial x\,dy$. Collecting terms with $\delta^* = \int_0^\infty (1-u/U)\,dy$ and $\theta = \int_0^\infty (u/U)(1-u/U)\,dy$:</p>
+$$\boxed{\ \frac{d\theta}{dx} + (2+H)\frac{\theta}{U}\frac{dU}{dx} = \frac{C_f}{2} + \frac{v_w}{U}\ }, \qquad H = \frac{\delta^*}{\theta}, \quad C_f = \frac{\tau_w}{\tfrac12\rho U^2}.$$
+<p>Read it as a budget for momentum deficit: wall friction adds deficit, blowing adds deficit (slow fluid is pushed in), suction removes it. On a flat plate ($dU/dx=0$) with suction, $\theta$ stops growing once $\tau_w/\rho = -U v_w$.</p>
+
+<h3>Exact limit: the asymptotic suction profile</h3>
+<p>Far down a plate with uniform suction $v_w = -V$, nothing depends on $x$. Then continuity gives $v = -V$ everywhere and the momentum equation becomes $-V\,u' = \nu u''$, so</p>
+$$\frac{u}{U} = 1 - e^{-Vy/\nu}, \qquad \delta^* = \frac{\nu}{V}, \qquad \theta = \frac{\nu}{2V}, \qquad H = 2, \qquad \tau_w = \rho U V, \qquad C_f = \frac{2V}{U}.$$
+<p>The wall shear does not depend on $\nu$, and the thickness does not grow. This is an exact solution of the full Navier-Stokes equations, not only the boundary-layer ones.</p>
+
+<h3>Flat plate with uniform transpiration: closed form</h3>
+<p>Assume a one-parameter profile $u/U = F(y/\delta)$, so $\theta = a\,\delta$ and $\tau_w = b\,\mu U/\delta$ with constants $a, b$ fixed by $F$. With $v_w = sV$ ($s=+1$ blowing, $s=-1$ suction), the integral equation is $a\,d\delta/dx = b\nu/(U\delta) + sV/U$. The natural scales are</p>
+$$X = \frac{V^2 x}{U\nu} = \left(\frac{V}{U}\right)^2 Re_x, \qquad \hat\delta = \frac{V\delta}{\nu}, \qquad a\frac{d\hat\delta}{dX} = \frac{b}{\hat\delta} + s .$$
+<p>This separates. With $\hat\delta(0)=0$:</p>
+$$\text{suction: } X = a\left[-\hat\delta - b\ln\!\left(1-\frac{\hat\delta}{b}\right)\right], \qquad \text{blowing: } X = a\left[\hat\delta - b\ln\!\left(1+\frac{\hat\delta}{b}\right)\right],$$
+$$C_f\sqrt{Re_x} = \frac{2b\sqrt{X}}{\hat\delta}.$$
+<p>Near the leading edge ($X\to 0$) both reduce to the solid-wall result $\hat\delta^2 \approx 2bX/a$, so $C_f\sqrt{Re_x}\to\sqrt{2ab}$. With suction $\hat\delta \to b$ and $C_f/2 \to V/U$ for every profile: the momentum balance alone fixes the far-downstream friction, even if the profile shape is wrong. With blowing $\hat\delta$ grows without bound (linearly, $\hat\delta \approx X/a$) and $C_f$ decays but never reaches zero.</p>
+
+<table>
+  <tr><th>Profile $F(\eta)$, $\eta = y/\delta$</th><th>$\delta^*/\delta$</th><th>$a=\theta/\delta$</th><th>$b = \tau_w\delta/(\mu U)$</th><th>$X\to0$: $C_f\sqrt{Re_x}$</th><th>suction, $X\to\infty$: $\theta V/\nu$ (exact $0.5$)</th></tr>
+  <tr><td>parabolic $2\eta-\eta^2$</td><td class="num">1/3</td><td class="num">2/15</td><td class="num">2</td><td class="num">0.730</td><td class="num">0.267</td></tr>
+  <tr><td>cubic $\tfrac32\eta - \tfrac12\eta^3$</td><td class="num">3/8</td><td class="num">39/280</td><td class="num">3/2</td><td class="num">0.646</td><td class="num">0.209</td></tr>
+  <tr><td>sine $\sin(\pi\eta/2)$</td><td class="num">$1-2/\pi$</td><td class="num">$(4-\pi)/(2\pi)$</td><td class="num">$\pi/2$</td><td class="num">0.655</td><td class="num">0.215</td></tr>
+  <tr><td>exponential $1-e^{-y/\Delta}$ ($\delta\to\Delta$)</td><td class="num">1</td><td class="num">1/2</td><td class="num">1</td><td class="num">1.000</td><td class="num">0.500</td></tr>
+</table>
+
+<div class="box trap"><b>Why a fixed shape struggles with blowing.</b> At the wall $u=0$, so the momentum equation there reduces to the compatibility condition
+$$v_w \left.\frac{\partial u}{\partial y}\right|_0 = \nu\left.\frac{\partial^2 u}{\partial y^2}\right|_0 \qquad (dU/dx=0).$$
+With blowing ($v_w>0$) the profile must curve upward at the wall ($u''>0$), so it has an inflection point. The parabola has $u''<0$ everywhere, the cubic and sine have $u''(0)=0$. None of them can show the wall shear falling to zero, which is what the exact solution does: the layer is "blown off" near $X\approx 0.7$.</div>
+
+<h3>Exact reference</h3>
+<p>With $\psi = \sqrt{X}\,f(X,\eta)$, $\eta = Y/\sqrt{X}$, $Y=Vy/\nu$, the boundary-layer equations become</p>
+$$f''' + \tfrac12 f f'' = X\left(f'\frac{\partial f'}{\partial X} - f''\frac{\partial f}{\partial X}\right), \qquad f(X,0) = -s\sqrt{X},\ f'(X,0)=0,\ f'(X,\infty)=1,$$
+<p>with Blasius at $X=0$. It is marched in $X$ with the Keller box scheme (second order in both directions). Then $C_f\sqrt{Re_x} = 2f''(X,0)$, and $\delta^*$, $\theta$ follow from $f'$.</p>
+
+<h2>2. Worked problem</h2>
+<div class="box">
+<p>Air ($\nu = 1.5\times10^{-5}$ m²/s, $\rho = 1.2$ kg/m³) flows at $U = 10$ m/s along a porous flat plate, $L = 1$ m long. The suction or blowing velocity is uniform.</p>
+<ol class="parts" type="a">
+  <li>Derive the momentum integral equation with a wall velocity $v_w$.</li>
+  <li>Suction at $V = 0.01$ m/s. Find the asymptotic $\delta^*$, $\theta$, $H$, $C_f$ and $\tau_w$.</li>
+  <li>Same suction. Use the parabolic profile to find $\delta$, $\theta$ and $C_f$ at $x = L$, and compare with the exact solution.</li>
+  <li>Find the drag per unit width on one side of the plate, and compare with no suction.</li>
+  <li>Now blowing at $V = 0.005$ m/s. Find $C_f$ at $x = L$ with the parabolic profile and with the exact solution. Where does the exact solution predict blow-off?</li>
+</ol>
+</div>
+
+<h3>Solution</h3>
+<ol>
+  <li><b>(a)</b> See section 1: $\dfrac{d\theta}{dx} + (2+H)\dfrac{\theta}{U}\dfrac{dU}{dx} = \dfrac{C_f}{2} + \dfrac{v_w}{U}$.</li>
+  <li><b>(b)</b> $\nu/V = 1.5\times10^{-5}/0.01 = 1.5$ mm. So $\delta^* = $ <b>1.50 mm</b>, $\theta = $ <b>0.75 mm</b>, $H = $ <b>2</b>, $C_f = 2V/U = $ <b>0.0020</b>, $\tau_w = \rho U V = $ <b>0.12 Pa</b>.</li>
+  <li><b>(c)</b> Length scale $U\nu/V^2 = 1.5$ m, so $X_L = 1/1.5 = 0.667$. Solve $0.667 = \tfrac{2}{15}\left[-\hat\delta - 2\ln(1-\hat\delta/2)\right]$: $\hat\delta = 1.938$, so $\delta = $ <b>2.91 mm</b>, $\theta = \tfrac{2}{15}\delta = $ <b>0.388 mm</b> (exact <b>0.515 mm</b>, $-24.7\%$), $C_f = 2b\sqrt{X}/(\hat\delta\sqrt{Re_L}) = $ <b>2.06×10⁻³</b> (exact <b>2.29×10⁻³</b>, $-9.9\%$). Blasius with no suction would give $0.81\times10^{-3}$.</li>
+  <li><b>(d)</b> Integrate the momentum equation over the plate: $D = \rho U^2\theta(L) - \rho U\int_0^L v_w\,dx = \rho U^2\theta(L) + \rho U V L$. Exact: $1.2\cdot 100\cdot 0.515\times10^{-3} + 1.2\cdot10\cdot0.01\cdot1 = 0.062 + 0.120 = $ <b>0.182 N/m</b> (parabolic: <b>0.167 N/m</b>, $-8.4\%$). Without suction, $D = \tfrac12\rho U^2 L\cdot 1.328/\sqrt{Re_L} = $ <b>0.098 N/m</b>. Suction almost doubles laminar drag; what it buys in practice is a stable laminar layer that resists transition, which avoids the much larger turbulent drag.</li>
+  <li><b>(e)</b> Length scale $U\nu/V^2 = 6$ m, $X_L = 0.167$. Parabolic: $0.167 = \tfrac{2}{15}\left[\hat\delta - 2\ln(1+\hat\delta/2)\right]$ gives $\hat\delta = 3.14$ and $C_f = $ <b>6.4×10⁻⁴</b>. Exact: $C_f = $ <b>2.9×10⁻⁴</b>, so the integral method is <b>+119%</b> off. The exact wall shear drops below 3% of its Blasius value by $X = 0.6$ and reaches zero near $X\approx 0.69$, that is $x \approx $ <b>4.1 m</b>. The parabolic estimate stays positive everywhere (see the trap box above).</li>
+</ol>
+
+<h2>3. Try it</h2>
+<p>Pick a fluid, the wall velocity (negative = suction), the free-stream speed and a station $x$. The three plots update together. Solid = exact boundary-layer solution, dashed = momentum integral with the chosen profile.</p>
+<div class="play">
+  <div class="plots">
+    <div class="wide"><canvas id="cvCf" width="900" height="360"></canvas>
+      <div class="legend"><span><i class="sw" style="background:var(--blue)"></i>exact, suction</span><span><i class="sw" style="background:var(--red)"></i>exact, blowing</span><span style="color:var(--blue)"><i class="sw dash"></i>integral, suction</span><span style="color:var(--red)"><i class="sw dash"></i>integral, blowing</span><span><i class="sw" style="background:#000;height:8px;width:8px;border-radius:4px"></i>your station</span></div></div>
+    <div><canvas id="cvU" width="440" height="360"></canvas>
+      <div class="legend"><span><i class="sw" style="background:var(--fg)"></i>exact</span><span style="color:var(--orange)"><i class="sw dash"></i>assumed profile</span></div></div>
+    <div><canvas id="cvTh" width="440" height="360"></canvas>
+      <div class="legend"><span><i class="sw" style="background:var(--green)"></i>exact $\theta$</span><span style="color:var(--green)"><i class="sw dash"></i>integral $\theta$</span><span><i class="sw" style="background:var(--purple)"></i>exact $\delta^*$</span><span style="color:var(--purple)"><i class="sw dash"></i>integral $\delta^*$</span></div></div>
+  </div>
+  <div class="panel">
+    <label for="fluid">Fluid</label>
+    <select id="fluid">
+      <option value="air">air: ν = 1.5e-5 m²/s, ρ = 1.2 kg/m³</option>
+      <option value="water">water: ν = 1.0e-6 m²/s, ρ = 998 kg/m³</option>
+    </select>
+    <label for="vw">Wall velocity $v_w$ <span class="val" id="vwVal"></span></label>
+    <input type="range" id="vw" min="-30" max="30" step="0.5" value="-10">
+    <label for="U">Free stream $U$ <span class="val" id="UVal"></span></label>
+    <input type="range" id="U" min="0.5" max="30" step="0.5" value="10">
+    <label for="x">Station $x$ <span class="val" id="xVal"></span></label>
+    <input type="range" id="x" min="0.01" max="3" step="0.01" value="1">
+    <label for="prof">Assumed profile</label>
+    <select id="prof">
+      <option value="parabolic">parabolic</option>
+      <option value="cubic">cubic</option>
+      <option value="sine">sine</option>
+      <option value="exponential">exponential (asymptotic-suction shape)</option>
+    </select>
+    <div>
+      <button id="bC">Problem (c)</button><button id="bE">Problem (e)</button><button id="bS">Strong suction</button><button id="b0">No transpiration</button>
+    </div>
+    <div class="readout" id="readout"></div>
+  </div>
+</div>
+
+<h2>4. Verification</h2>
+<p>Computed live in your browser from the closed forms and the embedded exact data. The last table is from the Python reference solver.</p>
+<table id="verTab"><tr><th>Check</th><th>Value</th><th>Expected</th><th>Status</th></tr></table>
+<h3>Reference solver grid convergence</h3>
+<table id="convTab"><tr><th>$X$-steps × $\eta$-points</th><th>Blasius $f''(0)$</th><th>suction $X=1$: $f''(0)$</th><th>suction $X=1$: $\delta^*V/\nu$</th><th>blowing $X=0.3$: $f''(0)$</th><th>blowing $X=0.3$: $\delta^*V/\nu$</th></tr></table>
+<p>Blasius $f''(0) = 0.33206$ is recovered to five digits, and the transpiration values agree to four digits between the two finest grids.</p>
+
+<h2>5. Exercises</h2>
+<div class="ex"><p><b>1.</b> Show from the integral equation alone that every profile gives $C_f = 2V/U$ far downstream with suction. Why does the thickness still come out wrong for the parabola?</p>
+<details><summary>Answer</summary><p>Downstream $\hat\delta\to b$ is constant, so $d\theta/dx=0$ and $C_f/2 = -v_w/U = V/U$. That is pure momentum balance. The thickness at which this balance happens depends on the shape: $\theta = ab\,\nu/V$, and $ab = 4/15$ for the parabola against the exact $1/2$, so $\theta$ is $47\%$ low.</p></details></div>
+<div class="ex"><p><b>2.</b> The exponential profile is exact far downstream. Near the leading edge it gives $C_f\sqrt{Re_x} = \sqrt{2ab}$. Evaluate that and compare with Blasius. In the "Try it" panel, find the $X$ where the exponential and parabolic profiles give the same $C_f$ error.</p>
+<details><summary>Answer</summary><p>$\sqrt{2\cdot\tfrac12\cdot 1} = 1.000$ against $0.664$: $+51\%$ at the leading edge, versus $+10\%$ for the parabola. Downstream the order flips (parabola $\to$ exact friction but the wrong $\theta$; exponential exact in both). With suction the two errors have equal size near $X \approx 0.15$ to $0.2$ (about $\pm 9\%$); by $X = 0.5$ the exponential profile is within $1\%$ and the parabola is still $11\%$ low. A profile tuned for one end of the plate is poor at the other end, which motivates two-parameter methods.</p></details></div>
+<div class="ex"><p><b>3.</b> Use the wall compatibility condition to show that a quartic profile $u/U = c_1\eta + c_2\eta^2 + c_3\eta^3 + c_4\eta^4$ with $u=U$, $u'=u''=0$ at $\eta=1$ can satisfy $v_w u'(0) = \nu u''(0)$. What parameter appears, and what is its sign for blowing?</p>
+<details><summary>Answer</summary><p>At the wall the condition reads $2c_2 = \lambda c_1$ with $\lambda = v_w\delta/\nu$, a transpiration Reynolds number based on $\delta$. It plays the role that Pohlhausen's $\Lambda$ plays for a pressure gradient. With the three conditions at $\eta = 1$:</p>
+$$c_1 = \frac{12}{6+\lambda},\quad c_2 = \frac{6\lambda}{6+\lambda},\quad c_3 = -\frac{4(2\lambda+3)}{6+\lambda},\quad c_4 = \frac{3(\lambda+2)}{6+\lambda}.$$
+<p>Blowing gives $\lambda>0$, so $c_2>0$: the profile curves upward at the wall (S-shaped). The shape now changes along the plate, and $\tau_w = \mu U c_1/\delta = 12\mu U/[(6+\lambda)\delta]$ falls faster than for the parabola. It still only reaches zero as $\lambda\to\infty$, so even this family cannot produce blow-off at a finite $X$.</p></details></div>
+
+<h2>6. Takeaways</h2>
+<ul>
+  <li><b>Matches:</b> the far-downstream friction with suction, $C_f = 2V/U$, comes out exact for every profile, because it is just the momentum balance. The leading-edge limit is the familiar solid-wall result (within $\pm10\%$).</li>
+  <li><b>Does not match:</b> the thickness at equilibrium ($\theta$ up to $58\%$ low) and anything with blowing: at $X_L = 0.167$ the parabola overestimates $C_f$ by a factor of 2.2, and it can never predict blow-off.</li>
+  <li><b>Why:</b> one fixed shape cannot satisfy the wall compatibility condition $v_w u'(0) = \nu u''(0)$. Suction makes the profile fuller (exponential), blowing makes it S-shaped.</li>
+</ul>
+
+<footer>P40 of the openfoam-viscous-flow problem set. Own derivations and wording. Exact data from <code>ref/p40_transpiration.py</code> via <code>post/p40_post.py</code> (CSV in <code>results/p40/</code>). Self-contained page; MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+const DATA = /*DATA*/;
+const SUMMARY = /*SUMMARY*/;
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const FLUIDS = { air: { nu: 1.5e-5, rho: 1.2 }, water: { nu: 1.0e-6, rho: 998 } };
+  const PROF = DATA.profiles; // name -> [a, b, dstar/delta]
+  const shape = {
+    parabolic: (e) => e >= 1 ? 1 : 2 * e - e * e,
+    cubic: (e) => e >= 1 ? 1 : 1.5 * e - 0.5 * e * e * e,
+    sine: (e) => e >= 1 ? 1 : Math.sin(Math.PI * e / 2),
+    exponential: (e) => 1 - Math.exp(-e),
+  };
+
+  // ---------- momentum integral, closed form ----------
+  function miDhat(X, a, b, s) {           // delta V/nu
+    if (X <= 0) return 0;
+    let lo = 0, hi;
+    let g;
+    if (s < 0) { g = (d) => a * (-d - b * Math.log1p(-d / b)) - X; hi = b * (1 - 1e-15); }
+    else { g = (d) => a * (d - b * Math.log1p(d / b)) - X; hi = 1; while (g(hi) < 0) hi *= 2; }
+    for (let i = 0; i < 200; i++) { const m = 0.5 * (lo + hi); if (g(m) > 0) hi = m; else lo = m; if (hi - lo < 1e-15 * Math.max(1, hi)) break; }
+    return 0.5 * (lo + hi);
+  }
+  // delta / sqrt(nu x / U) = dhat / sqrt(X), finite as X -> 0
+  function miDeltaRatio(X, a, b, s) { return X < 1e-10 ? Math.sqrt(2 * b / a) : miDhat(X, a, b, s) / Math.sqrt(X); }
+  function miCfRe(X, a, b, s) { return 2 * b / miDeltaRatio(X, a, b, s); }
+
+  // ---------- exact data ----------
+  function interp(xs, ys, x) {
+    if (x <= xs[0]) return ys[0];
+    const n = xs.length; if (x >= xs[n - 1]) return ys[n - 1];
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] > x) hi = m; else lo = m; }
+    const t = (x - xs[lo]) / (xs[hi] - xs[lo]);
+    return ys[lo] + t * (ys[hi] - ys[lo]);
+  }
+  const BLASIUS = { cfre: 0.66411, ds: 1.72079, th: 0.66412 };
+  function side(s) { return s < 0 ? DATA.suction : DATA.blowing; }
+  // returns null where the exact layer has blown off
+  function exact(X, s) {
+    if (X < 1e-12) return { cfre: BLASIUS.cfre, dsr: BLASIUS.ds, thr: BLASIUS.th };
+    const d = side(s);
+    if (s > 0 && X > d.Xend) return null;
+    if (s < 0 && X > d.X[d.X.length - 1]) { // asymptotic suction, error < 0.1 % beyond X = 10
+      return { cfre: 2 * Math.sqrt(X), dsr: 1 / Math.sqrt(X), thr: 0.5 / Math.sqrt(X) };
+    }
+    const r = Math.sqrt(X);
+    return { cfre: interp(d.X, d.cfre, X), dsr: interp(d.X, d.ds, X) / r, thr: interp(d.X, d.th, X) / r };
+  }
+  // exact u/U against eta = y / sqrt(nu x / U)
+  function exactProfile(X, s) {
+    const d = side(s);
+    if (s > 0 && X > d.Xend) return null;
+    const px = d.pX, n = px.length;
+    if (s < 0 && X >= px[n - 1]) {
+      const r = Math.sqrt(X); return { eta: d.eta.map((e) => e * 3), u: d.eta.map((e) => 1 - Math.exp(-3 * e * r)) };
+    }
+    let k = 0; while (k < n - 2 && px[k + 1] < X) k++;
+    if (s > 0 && X > px[n - 1]) k = n - 2;
+    const x0 = px[k], x1 = px[k + 1];
+    let t = (X - x0) / (x1 - x0);
+    if (x0 > 0) t = Math.log(X / x0) / Math.log(x1 / x0);
+    t = Math.min(1, Math.max(0, t));
+    return { eta: d.eta, u: d.u[k].map((v, i) => v + t * (d.u[k + 1][i] - v)) };
+  }
+
+  // ---------- tiny plotting helper ----------
+  function plot(cv, o) {
+    const ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    const m = { l: 62, r: 14, t: 14, b: 46 };
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    const tx = o.xlog ? (v) => Math.log10(v) : (v) => v, ty = o.ylog ? (v) => Math.log10(v) : (v) => v;
+    const [x0, x1] = o.xr.map(tx), [y0, y1] = o.yr.map(ty);
+    const X = (v) => m.l + (tx(v) - x0) / (x1 - x0) * (W - m.l - m.r);
+    const Y = (v) => H - m.b - (ty(v) - y0) / (y1 - y0) * (H - m.t - m.b);
+    ctx.font = "13px system-ui, sans-serif"; ctx.strokeStyle = "#d0d7de"; ctx.fillStyle = "#59636e"; ctx.lineWidth = 1;
+    const ticks = (lo, hi, log) => {
+      if (log) { const t = []; for (let p = Math.ceil(lo - 1e-9); p <= hi + 1e-9; p++) t.push(Math.pow(10, p)); return t; }
+      const span = hi - lo, st = Math.pow(10, Math.floor(Math.log10(span / 5))), mult = [1, 2, 5, 10].find((q) => span / (st * q) <= 6);
+      const step = st * mult, t = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) t.push(+v.toPrecision(10)); return t;
+    };
+    const fmt = (v, log) => log ? (Math.abs(Math.log10(v)) < 3 ? String(v) : "1e" + Math.round(Math.log10(v))) : String(+v.toPrecision(4));
+    ctx.textAlign = "center";
+    for (const v of ticks(x0, x1, o.xlog)) { const px = X(v); ctx.beginPath(); ctx.moveTo(px, m.t); ctx.lineTo(px, H - m.b); ctx.stroke(); ctx.fillText(fmt(v, o.xlog), px, H - m.b + 16); }
+    ctx.textAlign = "right";
+    for (const v of ticks(y0, y1, o.ylog)) { const py = Y(v); ctx.beginPath(); ctx.moveTo(m.l, py); ctx.lineTo(W - m.r, py); ctx.stroke(); ctx.fillText(fmt(v, o.ylog), m.l - 6, py + 4); }
+    ctx.strokeStyle = "#59636e"; ctx.strokeRect(m.l, m.t, W - m.l - m.r, H - m.t - m.b);
+    ctx.fillStyle = "#1f2328"; ctx.textAlign = "center"; ctx.fillText(o.xlabel, m.l + (W - m.l - m.r) / 2, H - 10);
+    ctx.save(); ctx.translate(16, m.t + (H - m.t - m.b) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(o.ylabel, 0, 0); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t, W - m.l - m.r, H - m.t - m.b); ctx.clip();
+    for (const v of (o.vlines || [])) {
+      ctx.strokeStyle = v.color; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(X(v.x), m.t); ctx.lineTo(X(v.x), H - m.b); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = v.color; ctx.textAlign = "left"; ctx.fillText(v.label, X(v.x) + 4, m.t + 14);
+    }
+    for (const s of o.series) {
+      ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2; ctx.setLineDash(s.dash ? [7, 5] : []); ctx.beginPath();
+      let pen = false;
+      for (let i = 0; i < s.x.length; i++) {
+        const a = s.x[i], b = s.y[i];
+        if (!isFinite(a) || !isFinite(b) || (o.xlog && a <= 0) || (o.ylog && b <= 0)) { pen = false; continue; }
+        if (pen) ctx.lineTo(X(a), Y(b)); else { ctx.moveTo(X(a), Y(b)); pen = true; }
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    for (const p of (o.points || [])) { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 5, 0, 2 * Math.PI); ctx.fill(); }
+    ctx.restore();
+  }
+
+  // ---------- state + update ----------
+  const ctl = { fluid: $("fluid"), vw: $("vw"), U: $("U"), x: $("x"), prof: $("prof") };
+  function state() {
+    const f = FLUIDS[ctl.fluid.value];
+    const vw = parseFloat(ctl.vw.value) * 1e-3, U = parseFloat(ctl.U.value), x = parseFloat(ctl.x.value);
+    const V = Math.abs(vw), s = vw > 0 ? 1 : -1;
+    const [a, b, dsr] = PROF[ctl.prof.value];
+    const X = V * V * x / (U * f.nu);
+    return { ...f, vw, V, s, U, x, X, a, b, dsr, name: ctl.prof.value, Re: U * x / f.nu, L: Math.sqrt(f.nu * x / U) };
+  }
+  const pct = (a, b) => (100 * (a - b) / b);
+  let lastState = null;
+  function update() {
+    const S = state(); lastState = S;
+    $("vwVal").textContent = (S.vw * 1e3).toFixed(1) + " mm/s" + (S.vw < 0 ? " (suction)" : S.vw > 0 ? " (blowing)" : "");
+    $("UVal").textContent = S.U.toFixed(1) + " m/s"; $("xVal").textContent = S.x.toFixed(2) + " m";
+
+    // plot 1: universal Cf sqrt(Re_x) against X
+    const Xg = []; for (let i = 0; i <= 240; i++) Xg.push(Math.pow(10, -4 + 5 * i / 240));
+    const series = [];
+    for (const s of [-1, 1]) {
+      const d = side(s), col = s < 0 ? "#1f6feb" : "#cf222e", thick = (s === S.s && S.V > 0) ? 2.6 : 1.4;
+      const xe = d.X.filter((v) => v > 0), ye = d.cfre.slice(d.X.length - xe.length);
+      if (s < 0) { xe.push(10, 20, 50, 100); ye.push(...[10, 20, 50, 100].map((q) => 2 * Math.sqrt(q))); }
+      series.push({ x: xe, y: ye, color: col, width: thick });
+      series.push({ x: Xg, y: Xg.map((q) => miCfRe(q, S.a, S.b, s)), color: col, width: thick, dash: true });
+    }
+    const pts = [];
+    if (S.V > 0) {
+      const ex = exact(S.X, S.s), mi = miCfRe(S.X, S.a, S.b, S.s);
+      pts.push({ x: Math.max(S.X, 1e-4), y: mi, color: "#bc4c00" });
+      if (ex) pts.push({ x: Math.max(S.X, 1e-4), y: ex.cfre, color: "#000" });
+    }
+    plot($("cvCf"), { xlog: true, ylog: true, xr: [1e-4, 10], yr: [0.01, 10], series, points: pts,
+      vlines: [{ x: DATA.blowing.Xend, color: "#cf222e", label: "blow-off" }],
+      xlabel: "X = (V/U)² Re_x", ylabel: "Cf √Re_x" });
+
+    // plot 2: velocity profile at the station (y in mm)
+    const scale = S.L * 1e3; // eta -> mm
+    const dRatio = S.V > 0 ? miDeltaRatio(S.X, S.a, S.b, S.s) : Math.sqrt(2 * S.b / S.a);
+    const ex = S.V > 0 ? exact(S.X, S.s) : exact(0, -1);
+    const ep = S.V > 0 ? exactProfile(S.X, S.s) : exactProfile(0, -1);
+    let ymax = dRatio * (S.name === "exponential" ? 4.6 : 1) * scale * 1.25;
+    if (ex) ymax = Math.max(ymax, 3.2 * ex.dsr * scale);
+    const ys = []; for (let i = 0; i <= 200; i++) ys.push(ymax * i / 200);
+    const ser2 = [{ x: ys.map((y) => shape[S.name](y / (dRatio * scale))), y: ys, color: "#bc4c00", dash: true }];
+    if (ep) ser2.unshift({ x: ep.u, y: ep.eta.map((e) => e * scale), color: "#1f2328" });
+    plot($("cvU"), { xr: [0, 1.05], yr: [0, ymax], series: ser2, xlabel: "u / U", ylabel: "y  [mm]" });
+
+    // plot 3: theta and delta* along the plate (mm)
+    const xs = []; for (let i = 1; i <= 200; i++) xs.push(3 * i / 200);
+    const thE = [], thM = [], dsE = [], dsM = [];
+    for (const xx of xs) {
+      const XX = S.V * S.V * xx / (S.U * S.nu), l = Math.sqrt(S.nu * xx / S.U) * 1e3;
+      const e = exact(S.V > 0 ? XX : 0, S.s), r = S.V > 0 ? miDeltaRatio(XX, S.a, S.b, S.s) : Math.sqrt(2 * S.b / S.a);
+      thE.push(e ? e.thr * l : NaN); dsE.push(e ? e.dsr * l : NaN); thM.push(S.a * r * l); dsM.push(S.dsr * r * l);
+    }
+    const top = Math.max(...dsE.filter(isFinite), ...dsM) * 1.1;
+    plot($("cvTh"), { xr: [0, 3], yr: [0, top], series: [
+      { x: xs, y: dsE, color: "#8250df" }, { x: xs, y: dsM, color: "#8250df", dash: true },
+      { x: xs, y: thE, color: "#1a7f37" }, { x: xs, y: thM, color: "#1a7f37", dash: true }],
+      vlines: [{ x: S.x, color: "#59636e", label: "x" }], xlabel: "x  [m]", ylabel: "thickness  [mm]" });
+
+    // readout
+    const cfM = miCfRe(S.V > 0 ? S.X : 0, S.a, S.b, S.s) / Math.sqrt(S.Re);
+    const thMI = S.a * dRatio * S.L, dsMI = S.dsr * dRatio * S.L;
+    let txt = `X = (V/U)^2 Re_x = ${S.X.toPrecision(3)}\nRe_x = ${S.Re.toExponential(2)}` + (S.Re > 5e5 ? "\n(Re_x > 5e5: may be turbulent)" : "") + "\n";
+    txt += `profile: ${S.name}\n\n          integral     exact    error\n`;
+    if (ex) {
+      const cfE = ex.cfre / Math.sqrt(S.Re), thEx = ex.thr * S.L, dsEx = ex.dsr * S.L;
+      txt += `Cf      ${cfM.toExponential(3)}  ${cfE.toExponential(3)}  ${pct(cfM, cfE).toFixed(1)}%\n`;
+      txt += `theta mm ${(thMI * 1e3).toFixed(4).padStart(9)} ${(thEx * 1e3).toFixed(4).padStart(9)}  ${pct(thMI, thEx).toFixed(1)}%\n`;
+      txt += `delta* mm${(dsMI * 1e3).toFixed(4).padStart(9)} ${(dsEx * 1e3).toFixed(4).padStart(9)}  ${pct(dsMI, dsEx).toFixed(1)}%\n`;
+      txt += `tau_w Pa ${(0.5 * S.rho * S.U * S.U * cfM).toPrecision(3).padStart(9)} ${(0.5 * S.rho * S.U * S.U * cfE).toPrecision(3).padStart(9)}\n`;
+    } else {
+      txt += `Cf      ${cfM.toExponential(3)}  blown off\nexact layer has separated from the wall\n(X > ${DATA.blowing.Xend.toFixed(2)}): integral method misses it`;
+    }
+    if (S.vw < 0) txt += `\nasymptotic: Cf = 2V/U = ${(2 * S.V / S.U).toExponential(3)}`;
+    $("readout").textContent = txt;
+  }
+  for (const k in ctl) { ctl[k].addEventListener("input", update); ctl[k].addEventListener("change", update); }
+  const preset = (o) => { for (const k in o) ctl[k].value = o[k]; update(); };
+  $("bC").addEventListener("click", () => preset({ fluid: "air", vw: -10, U: 10, x: 1, prof: "parabolic" }));
+  $("bE").addEventListener("click", () => preset({ fluid: "air", vw: 5, U: 10, x: 1, prof: "parabolic" }));
+  $("bS").addEventListener("click", () => preset({ fluid: "air", vw: -30, U: 10, x: 2, prof: "exponential" }));
+  $("b0").addEventListener("click", () => preset({ vw: 0 }));
+  update();
+  window.__p40 = { update, state: () => lastState, miDhat, exact };
+
+  // ---------- verification ----------
+  const rows = [];
+  const add = (name, val, exp, ok) => rows.push([name, val, exp, ok]);
+  // 1. RK4 of a dd/dX = b/d + s against the closed form
+  let worst = 0;
+  for (const nm in PROF) {
+    const [a, b] = PROF[nm];
+    for (const s of [-1, 1]) {
+      // integrate in tau = ln X, which removes the stiffness at the leading edge
+      const Xs = 1e-8, Xe = 2.0, n = 4000, h = Math.log(Xe / Xs) / n;
+      let tau = Math.log(Xs), d = miDhat(Xs, a, b, s);
+      const fn = (tt, dd) => Math.exp(tt) * (b / dd + s) / a;
+      for (let i = 0; i < n; i++) { const k1 = fn(tau, d), k2 = fn(tau + h / 2, d + h * k1 / 2), k3 = fn(tau + h / 2, d + h * k2 / 2), k4 = fn(tau + h, d + h * k3); d += h * (k1 + 2 * k2 + 2 * k3 + k4) / 6; tau += h; }
+      worst = Math.max(worst, Math.abs(d / miDhat(Xe, a, b, s) - 1));
+    }
+  }
+  add("Closed form vs RK4 of the integral ODE, all 4 profiles, both signs, X = 2 (max rel. error)", worst.toExponential(1), "< 1e-6", worst < 1e-6);
+  const p = PROF.parabolic, c0 = miCfRe(1e-9, p[0], p[1], -1);
+  add("Integral, parabolic, X → 0: Cf √Re_x", c0.toFixed(4), "√(8/15) = 0.7303", Math.abs(c0 - Math.sqrt(8 / 15)) < 1e-3);
+  let w2 = 0; for (const nm in PROF) { const [a, b] = PROF[nm]; w2 = Math.max(w2, Math.abs(miCfRe(400, a, b, -1) / (2 * Math.sqrt(400)) - 1)); }
+  add("Integral, suction, X = 400: (Cf/2)(U/V) for all profiles (max dev. from 1)", w2.toExponential(1), "→ 0", w2 < 1e-3);
+  const e0 = DATA.suction.cfre[0];
+  add("Exact data, X = 0: Cf √Re_x (Blasius)", e0.toFixed(4), "0.6641", Math.abs(e0 - 0.6641) < 2e-4);
+  const n = DATA.suction.X.length, eL = DATA.suction.cfre[n - 1] / (2 * Math.sqrt(DATA.suction.X[n - 1]));
+  add("Exact data, suction, X = 10: (Cf/2)(U/V)", eL.toFixed(4), "→ 1 (asymptotic suction)", Math.abs(eL - 1) < 2e-3);
+  const thL = DATA.suction.th[n - 1], dsL = DATA.suction.ds[n - 1];
+  add("Exact data, suction, X = 10: δ*V/ν, θV/ν", dsL.toFixed(4) + ", " + thL.toFixed(4), "→ 1, 0.5", Math.abs(dsL - 1) < 5e-3 && Math.abs(thL - 0.5) < 5e-3);
+  // momentum balance on the exact data: theta_hat(X) = int Cf/2 (U/V) dX + s X = int cfre d(sqrt X) + s X
+  for (const [s, nm, Xc] of [[-1, "suction", 4], [1, "blowing", 0.5]]) {
+    const d = side(s); let I = 0;
+    let i = 1;
+    for (; i < d.X.length && d.X[i] <= Xc; i++) I += 0.5 * (d.cfre[i] + d.cfre[i - 1]) * (Math.sqrt(d.X[i]) - Math.sqrt(d.X[i - 1]));
+    I += 0.5 * (interp(d.X, d.cfre, Xc) + d.cfre[i - 1]) * (Math.sqrt(Xc) - Math.sqrt(d.X[i - 1])); // last partial segment
+    const th = interp(d.X, d.th, Xc), mb = I + s * Xc;
+    add(`Exact data, ${nm}, X = ${Xc}: θV/ν vs ∫(Cf/2)(U/V)dX ${s < 0 ? "−" : "+"} X`, th.toFixed(4) + " vs " + mb.toFixed(4), "equal (momentum balance)", Math.abs(th / mb - 1) < 5e-3);
+  }
+  const tab = $("verTab");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    for (let i = 0; i < 3; i++) { const td = document.createElement("td"); td.textContent = r[i]; if (i) td.className = "num"; tr.appendChild(td); }
+    const td = document.createElement("td"); td.textContent = r[3] ? "pass" : "FAIL"; td.className = r[3] ? "ok" : "bad"; tr.appendChild(td); tab.appendChild(tr);
+  }
+  const ct = $("convTab");
+  for (const r of SUMMARY.solver_convergence) {
+    const tr = document.createElement("tr");
+    const cells = [r[0] + " × " + r[1], ...r.slice(2).map((v) => v.toFixed(6))];
+    cells.forEach((c, i) => { const td = document.createElement("td"); td.textContent = c; if (i) td.className = "num"; tr.appendChild(td); });
+    ct.appendChild(tr);
+  }
+  window.__p40.verify = rows;
+})();
+</script>
+</body>
+</html>
