@@ -1,0 +1,18 @@
+{
+  "solver": "pimpleFoam marched to steady state (OpenFOAM ESI v2412)",
+  "h_m": 1.0,
+  "nu_m2_s": 0.01,
+  "K_m_s2": 0.02,
+  "u_scale_m_s": 1.0,
+  "grid_study_Re_w": 5,
+  "finest_N": 256,
+  "finest_L2_u_over_uscale": 4.6881730374666834e-05,
+  "finest_Linf_u_over_uscale": 0.00015160529281187628,
+  "finest_Q_relerr": 9.521234775045073e-05,
+  "finest_tau_hi_relerr": -6.411975372877521e-08,
+  "observed_order_L2_u_last": 2.0001459867947964,
+  "observed_order_tau_hi_last": 1.9982389864991081,
+  "finest_tau_hi_one_sided_relerr": 0.0141902991253271,
+  "observed_order_tau_hi_one_sided_last": 0.9726165592275474,
+  "max_v_error_m_s": 1.9949319973733282e-16
+}

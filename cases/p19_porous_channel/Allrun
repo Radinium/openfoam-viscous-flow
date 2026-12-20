@@ -1,0 +1,22 @@
+#!/bin/sh
+# P19 runs: grid study at Re_w = 5 plus a sweep in Re_w on the finest grid.
+# Usage: ./Allrun [N:Re ...]   (default below). Re_w = V h / nu.
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+runs="${*:-16:5 32:5 64:5 128:5 256:5 128:0 128:1 128:20}"
+for nr in $runs
+do
+    N=${nr%%:*}; Re=${nr##*:}
+    V=$(awk "BEGIN{print $Re*0.01/1}")          # V = Re nu / h
+    run=runs/N$(printf '%04d' "$N")_Re$(printf '%02d' "$Re")
+    echo "== N=$N  Re_w=$Re (V=$V m/s)  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^N .*/N       $N;/; s/^V .*/V       $V;/" "$run"/system/caseParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && pimpleFoam > log.pimpleFoam 2>&1 \
+               && postProcess -latestTime -funcs "(writeCellCentres)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

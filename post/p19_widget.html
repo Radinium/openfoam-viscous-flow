@@ -1,0 +1,128 @@
+<!-- p19 interactive widget: plain JavaScript, no kernel needed. The notebook injects the OpenFOAM data at the DATA marker. -->
+<div id="p19w" class="ofw" style="font:14px system-ui,sans-serif;max-width:980px">
+  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <label>Re<sub>w</sub> = V h / &nu;: <input type="range" min="0" max="50" step="0.1" value="5" style="width:260px;vertical-align:middle"> <b class="val"></b></label>
+    <span>OpenFOAM runs: <button data-re="0">0</button> <button data-re="1">1</button> <button data-re="5">5</button> <button data-re="20">20</button></span>
+    <label><input type="checkbox" checked> show OpenFOAM points</label>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+    <canvas style="width:470px;height:340px;max-width:100%"></canvas>
+    <canvas style="width:470px;height:340px;max-width:100%"></canvas>
+  </div>
+  <div class="info" style="font-size:13px;color:#333"></div>
+</div>
+<script>
+// miniplot: tiny dependency-free canvas line plot (works in a static HTML page)
+// miniplot(canvas, series, opts)
+//   series: [{x:[], y:[], color:'#1f77b4', dash:[], width:1.6, marker:false, label:''}]
+//   opts:   {xlabel, ylabel, title, xlim:[a,b], ylim:[a,b], logx, logy, legend:'tr'|'tl'|'br'|'bl'}
+function miniplot(cv, series, o) {
+  o = o || {};
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 480, H = cv.clientHeight || 320;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 62, R = 14, T = o.title ? 26 : 12, B = 44, pw = W - L - R, ph = H - T - B;
+  const fx = o.logx ? Math.log10 : (v => v), fy = o.logy ? Math.log10 : (v => v);
+  const all = (k, f) => series.flatMap(s => s[k].map(f)).filter(Number.isFinite);
+  let [x0, x1] = o.xlim ? o.xlim.map(fx) : [Math.min(...all('x', fx)), Math.max(...all('x', fx))];
+  let [y0, y1] = o.ylim ? o.ylim.map(fy) : [Math.min(...all('y', fy)), Math.max(...all('y', fy))];
+  if (x1 === x0) { x0 -= 1; x1 += 1; } if (y1 === y0) { y0 -= 1; y1 += 1; }
+  if (!o.ylim && !o.logy) { const d = 0.05 * (y1 - y0); y0 -= d; y1 += d; }
+  const X = v => L + (fx(v) - x0) / (x1 - x0) * pw, Y = v => T + ph - (fy(v) - y0) / (y1 - y0) * ph;
+  g.font = '12px system-ui,sans-serif'; g.strokeStyle = '#ccc'; g.fillStyle = '#333'; g.lineWidth = 1;
+  const ticks = (a, b, log) => {
+    if (log) { const t = []; for (let k = Math.ceil(a); k <= Math.floor(b); k++) t.push(k); return t; }
+    const raw = (b - a) / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    const st = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p, t = [];
+    for (let v = Math.ceil(a / st) * st; v <= b + 1e-9 * st; v += st) t.push(Math.abs(v) < 1e-12 * st ? 0 : v);
+    return t;
+  };
+  const fmt = (v, log) => log ? '1e' + v : (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0)) ? v.toExponential(0) : +v.toPrecision(4) + '';
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const t of ticks(x0, x1, o.logx)) {
+    const px = L + (t - x0) / (x1 - x0) * pw;
+    g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.fillText(fmt(t, o.logx), px, T + ph + 4);
+  }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const t of ticks(y0, y1, o.logy)) {
+    const py = T + ph - (t - y0) / (y1 - y0) * ph;
+    g.beginPath(); g.moveTo(L, py); g.lineTo(L + pw, py); g.stroke(); g.fillText(fmt(t, o.logy), L - 4, py);
+  }
+  g.strokeStyle = '#333'; g.strokeRect(L, T, pw, ph);
+  g.textAlign = 'center'; g.textBaseline = 'bottom';
+  if (o.xlabel) g.fillText(o.xlabel, L + pw / 2, H - 4);
+  if (o.title) { g.font = 'bold 13px system-ui,sans-serif'; g.fillText(o.title, L + pw / 2, T - 6); g.font = '12px system-ui,sans-serif'; }
+  if (o.ylabel) { g.save(); g.translate(13, T + ph / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle'; g.fillText(o.ylabel, 0, 0); g.restore(); }
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  for (const s of series) {
+    g.strokeStyle = g.fillStyle = s.color || '#1f77b4'; g.lineWidth = s.width || 1.6; g.setLineDash(s.dash || []);
+    if (s.marker) {
+      for (let i = 0; i < s.x.length; i++) {
+        if (!Number.isFinite(fx(s.x[i])) || !Number.isFinite(fy(s.y[i]))) continue;
+        g.beginPath(); g.arc(X(s.x[i]), Y(s.y[i]), s.size || 3, 0, 2 * Math.PI);
+        s.fill ? g.fill() : g.stroke();
+      }
+      continue;
+    }
+    g.beginPath(); let pen = false;
+    for (let i = 0; i < s.x.length; i++) {
+      const px = X(s.x[i]), py = Y(s.y[i]);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) { pen = false; continue; }
+      pen ? g.lineTo(px, py) : g.moveTo(px, py); pen = true;
+    }
+    g.stroke();
+  }
+  g.restore(); g.setLineDash([]);
+  const lab = series.filter(s => s.label); if (!lab.length) return;
+  const lw = Math.max(...lab.map(s => g.measureText(s.label).width)) + 34, lh = 17 * lab.length + 6;
+  const pos = o.legend || 'tr', lx = pos[1] === 'l' ? L + 6 : L + pw - lw - 6, ly = pos[0] === 't' ? T + 6 : T + ph - lh - 6;
+  g.fillStyle = 'rgba(255,255,255,.88)'; g.fillRect(lx, ly, lw, lh); g.strokeStyle = '#bbb'; g.lineWidth = 1; g.strokeRect(lx, ly, lw, lh);
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  lab.forEach((s, i) => {
+    const yy = ly + 12 + 17 * i; g.strokeStyle = g.fillStyle = s.color || '#1f77b4';
+    if (s.marker) { g.beginPath(); g.arc(lx + 14, yy, 3, 0, 2 * Math.PI); s.fill ? g.fill() : g.stroke(); }
+    else { g.lineWidth = s.width || 1.6; g.setLineDash(s.dash || []); g.beginPath(); g.moveTo(lx + 4, yy); g.lineTo(lx + 24, yy); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = '#222'; g.fillText(s.label, lx + 30, yy);
+  });
+}
+
+(function () {
+  const root = document.getElementById('p19w');
+  const OF = /*DATA*/null;            // OpenFOAM profiles {Re: {y:[], u:[]}}, N = 128
+  const nu = 0.01, K = 0.02, h = 1, u0 = K * h * h / (2 * nu);
+  const vel = (y, Re) => Re < 1e-8 ? K / (2 * nu) * (h * h - y * y)
+    : K / (Re * nu / h) * ((y + h) - 2 * h * Math.expm1(Re * (1 + y / h)) / Math.expm1(2 * Re));
+  const dudy = (y, Re) => Re < 1e-8 ? -K * y / nu
+    : K / (Re * nu / h) * (1 - 2 * Re * Math.exp(Re * (1 + y / h)) / Math.expm1(2 * Re));
+  const Q = Re => Re < 1e-8 ? 2 * K * h ** 3 / (3 * nu) : K * h * h / (Re * nu / h) * (2 - 2 / Re + 4 / Math.expm1(2 * Re));
+  const s = root.querySelector('input[type=range]'), out = root.querySelector('.val'), info = root.querySelector('.info');
+  const cvs = root.querySelectorAll('canvas'), showOF = root.querySelector('input[type=checkbox]');
+  const ys = Array.from({length: 401}, (_, i) => -h + 2 * h * i / 400);
+  const Rs = Array.from({length: 300}, (_, i) => Math.pow(10, -2 + 4.5 * i / 299));
+  function draw() {
+    const Re = +s.value; out.textContent = Re.toFixed(1);
+    const u = ys.map(y => vel(y, Re) / u0);
+    const ser = [
+      {x: ys.map(y => vel(y, 0) / u0), y: ys, color: '#777', dash: [4, 3], label: 'Poiseuille (Re_w = 0)'},
+      {x: u, y: ys, color: '#1f77b4', width: 2, label: 'exact, Re_w = ' + Re.toFixed(1)}];
+    if (Re > 0) ser.push({x: [0, 1.2], y: [1 - 1 / Re, 1 - 1 / Re], color: '#1f77b4', dash: [2, 3], width: 1, label: 'layer thickness nu/V'});
+    const run = OF && OF[String(Re)];
+    if (run && showOF.checked) ser.push({x: run.u.map(v => v / u0), y: run.y, marker: true, color: '#d62728', label: 'pimpleFoam, N = 128'});
+    miniplot(cvs[0], ser, {xlabel: 'u / u0  [-]', ylabel: 'y / h  [-]', xlim: [0, 1.1], ylim: [-1, 1], title: 'Velocity profile', legend: 'bl'});
+    const tl = Rs.map(r => nu * dudy(-h, r) / (K * h)), th = Rs.map(r => -nu * dudy(h, r) / (K * h));
+    const tl0 = nu * dudy(-h, Math.max(Re, 1e-9)) / (K * h), th0 = -nu * dudy(h, Math.max(Re, 1e-9)) / (K * h);
+    miniplot(cvs[1], [
+      {x: Rs, y: tl, color: '#2ca02c', label: 'injection wall'},
+      {x: Rs, y: th, color: '#d62728', label: 'suction wall'},
+      {x: Rs, y: Rs.map(r => Q(r) / Q(0)), color: '#9467bd', label: 'Q / Q_Poiseuille'},
+      {x: [Math.max(Re, 0.01), Math.max(Re, 0.01)], y: [tl0, th0], marker: true, fill: true, color: '#000', size: 4}],
+      {xlabel: 'Re_w = V h / nu  [-]', ylabel: 'tau_w / (rho K h),  Q / Q_P  [-]', logx: true, xlim: [0.01, 316], ylim: [0, 2.1], title: 'Wall shear and flow rate', legend: 'tl'});
+    const k = u.indexOf(Math.max(...u));
+    info.textContent = `V = ${(Re * nu / h).toFixed(4)} m/s,  Q = ${Q(Re).toFixed(4)} m^2/s,  u_max = ${(u[k] * u0).toFixed(4)} m/s at y/h = ${ys[k].toFixed(3)},  ` +
+      `tau_w/(rho K h): injection ${tl0.toFixed(3)}, suction ${th0.toFixed(3)} (sum ${(tl0 + th0).toFixed(3)})` + (run ? '  [OpenFOAM run available]' : '');
+  }
+  s.addEventListener('input', draw); showOF.addEventListener('change', draw);
+  root.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { s.value = b.dataset.re; draw(); }));
+  draw(); window.addEventListener('resize', draw);
+})();
+</script>
