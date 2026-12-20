@@ -1,0 +1,52 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P11: Couette flow with viscous heating (simpleFoam + laplacianFoam, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// Viscous dissipation as a heat source in laplacianFoam:
+//   rho cp dT/dt = k lap(T) + Phi,   Phi = 2 mu S:S   (= mu (du/dy)^2 here)
+// laplacianFoam solves dT/dt = lap(DT T) + S with DT = k/(rho cp), so
+// S = Phi/(rho cp) [K/s]. Phi is computed from the U field that icoFoam
+// wrote at the start time, so the source works for any velocity profile
+// (Couette, Couette-Poiseuille, ...), not just mu Uw^2/h^2.
+viscousHeating
+{
+    type            scalarCodedSource;
+    selectionMode   all;
+    fields          (T);
+    name            viscousHeating;
+
+    codeInclude
+    #{
+        #include "fvcGrad.H"
+    #};
+
+    codeCorrect   #{ #};
+    codeConstrain #{ #};
+
+    codeAddSup
+    #{
+        const fvMesh& m = mesh_;
+        const IOdictionary par
+        (
+            IOobject("caseParams", m.time().system(), m,
+                     IOobject::MUST_READ, IOobject::NO_WRITE, IOobject::NO_REGISTER)
+        );
+        const scalar mu = par.get<scalar>("mu");
+        const scalar rhoCp = par.get<scalar>("rho")*par.get<scalar>("cp");
+        const word t0 = m.time().timeName(m.time().startTime().value());
+        volVectorField U
+        (
+            IOobject("U", t0, m, IOobject::MUST_READ, IOobject::NO_WRITE, IOobject::NO_REGISTER),
+            m
+        );
+        const volScalarField Phi("Phi", 2.0*mu*magSqr(symm(fvc::grad(U))));
+        eqn.source() -= Phi.primitiveField()*m.V()/rhoCp;   // source() -= : heating
+    #};
+}

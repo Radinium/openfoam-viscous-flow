@@ -3,11 +3,12 @@
 # make p01-post     post-process existing runs only (no OpenFOAM needed)
 # make p19          P19 porous channel (injection/suction)
 # make p15          P15 Stokes' first problem (and p15-post)
+# make p11          P11 Couette viscous heating (and p11-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p15 p19
+PROBLEMS = p01 p15 p19 p11
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -32,6 +33,14 @@ p15:
 
 p15-post:
 	$(PY) post/p15_post.py
+
+p11:
+	cases/p11_couette_heating/Allrun
+	cases/p11_couette_heating/Allrun sweep
+	$(MAKE) p11-post
+
+p11-post:
+	$(PY) post/p11_post.py
 
 docker:
 	docker build -t $(IMAGE) .
