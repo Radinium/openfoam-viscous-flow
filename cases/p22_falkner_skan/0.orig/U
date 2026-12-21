@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P22: Falkner-Skan wedge boundary layers, U_e = K x^m (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+// The outer flow is the corner potential flow u - i v = K z^m, z = x + i y:
+//   u = K r^m cos(m phi),  v = -K r^m sin(m phi)   (K = 1),
+// plus, on the top, the boundary layer's displacement velocity v_d = d(U_e delta*)/dx = c x^e.
+// Without v_d the top is a lid: the layer's displacement has nowhere to go and U_e rises
+// by about delta*/H (5% here). MEXP, DISPC, DISPE are replaced by Allrun (literal numbers).
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (1 0 0);
+boundaryField
+{
+    inlet
+    {
+        type            timeVaryingMappedFixedValue;   // Falkner-Skan profile, constant/boundaryData/inlet
+        offset          (0 0 0);
+        setAverage      off;
+    }
+    top
+    {
+        type            exprFixedValue;               // corner flow + displacement
+        valueExpr       "pow(sqr(pos().x()) + sqr(pos().y()), 0.5*MEXP)*vector(cos(MEXP*atan2(pos().y(), pos().x())), -sin(MEXP*atan2(pos().y(), pos().x())), 0) + vector(0, DISPC*pow(pos().x(), DISPE), 0)";
+        value           uniform (1 0 0);
+    }
+    outlet       { type zeroGradient; }
+    wall         { type noSlip; }
+    frontAndBack { type empty; }
+}
