@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P13: Hagen-Poiseuille flow in a round pipe</title>
+<!--HEAD-->
+</head>
+<body>
+<main>
+
+<h1>P13: Hagen-Poiseuille flow in a round pipe</h1>
+<p class="goal">Goal: derive the parabolic pipe profile, the flow rate $Q \propto R^4$, the wall shear, the laminar friction factor $f = 64/Re$ and the energy balance, and check OpenFOAM (<code>pimpleFoam</code> on an axisymmetric wedge, ESI v2412) against them on five meshes, including the start-up from rest. Every plot is live.</p>
+
+<h2>1. Notes</h2>
+<p>Steady, laminar, fully developed flow in a straight pipe of radius $R$ driven by a constant pressure gradient: $u = u(r)$, $v = w = 0$. The axial momentum equation in cylindrical coordinates reduces to</p>
+$$0 = -\frac{dp}{dx} + \mu\,\frac1r\frac{d}{dr}\!\left(r\frac{du}{dr}\right), \qquad u(R) = 0, \quad u(0) \text{ finite}.$$
+<p>Integrating once, $r\,du/dr = \frac{1}{2\mu}\frac{dp}{dx}r^2 + C_1$, and $C_1 = 0$ so that $du/dr$ stays finite on the axis. Integrating again and applying no slip:</p>
+$$u(r) = u_{max}\left(1 - \frac{r^2}{R^2}\right), \qquad u_{max} = -\frac{R^2}{4\mu}\frac{dp}{dx} = \frac{GR^2}{4\nu}, \qquad G = -\frac1\rho\frac{dp}{dx}.$$
+<ul>
+<li><b>Flow rate</b>: $Q = \int_0^R u\,2\pi r\,dr = \dfrac{\pi R^4}{8\mu}\left(-\dfrac{dp}{dx}\right)$, so $\bar u = Q/\pi R^2 = u_{max}/2$. Halving the radius cuts the flow 16 times at the same pressure drop.</li>
+<li><b>Wall shear</b>: $\tau_w = \mu\left|\dfrac{du}{dr}\right|_R = \dfrac{2\mu u_{max}}{R} = \dfrac{R}{2}\left(-\dfrac{dp}{dx}\right)$. The second form is just the force balance on a slug of fluid, $\pi R^2\Delta p = 2\pi RL\,\tau_w$, and holds for turbulent flow too.</li>
+<li><b>Friction factor</b> (Darcy): $f = \dfrac{-dp/dx\;D}{\frac12\rho\bar u^2} = \dfrac{8\tau_w}{\rho\bar u^2} = \dfrac{64}{Re}$, with $Re = \bar uD/\nu$.</li>
+<li><b>Energy</b>: the pumping power per unit length, $Q(-dp/dx)$, equals the viscous dissipation $\int_0^R\mu(du/dr)^2\,2\pi r\,dr = 2\pi\mu u_{max}^2$. All the work done by the pressure becomes heat.</li>
+<li><b>Validity</b>: laminar up to $Re \approx 2300$ in ordinary pipes; fully developed only beyond the entrance length $L_e \approx 0.06\,Re\,D$.</li>
+</ul>
+<h3>Start-up from rest</h3>
+<p>If $G$ is switched on at $t = 0$, separation of variables in $r$ gives Bessel functions (Szymanski, 1932):</p>
+$$\frac{u}{u_{max}} = 1 - \eta^2 - \sum_{n=1}^\infty \frac{8\,J_0(\lambda_n\eta)}{\lambda_n^3 J_1(\lambda_n)}\,e^{-\lambda_n^2\nu t/R^2}, \qquad \eta = \frac rR, \quad J_0(\lambda_n) = 0.$$
+<p>The slowest mode, $\lambda_1 = 2.405$, decays with time constant $R^2/(5.78\,\nu)$.</p>
+
+<h2>2. Reference solution: explore it</h2>
+<div class="ctrl">
+  <div><label>pipe diameter $D$: <b id="dia_val"></b></label><input type="range" id="dia" min="-1" max="2" step="0.05" value="1"></div>
+  <div><label>mean velocity $\bar u$: <b id="um_val"></b></label><input type="range" id="um" min="-3" max="0.5" step="0.05" value="-1"></div>
+  <div><label>fluid</label><select id="fluid"><option value="water">water, 20 °C</option><option value="oil">engine oil, 40 °C</option><option value="blood">blood (as Newtonian)</option><option value="glyc">glycerol, 20 °C</option><option value="air">air, 20 °C</option></select></div>
+</div>
+<div class="plots">
+  <canvas id="cRef" class="plot"></canvas>
+  <canvas id="cMoody" class="plot"></canvas>
+</div>
+<div class="readout" id="refOut"></div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+<tr><th>Item</th><th>Choice</th></tr>
+<tr><td>Solver</td><td><code>pimpleFoam</code> (laminar) from rest to $t = 5$ s (29 times the slowest time constant, 0.17 s), backward time stepping, $\Delta t = 5$ ms, PISO 2 correctors</td></tr>
+<tr><td>Parameters</td><td>$R = 10$ mm, $\nu = 10^{-4}$ m$^2$/s, $u_{max} = 10$ mm/s, so $G = 4\nu u_{max}/R^2 = 0.04$ m/s$^2$ and $Re = \bar uD/\nu = 1$</td></tr>
+<tr><td>Mesh</td><td>5° axisymmetric wedge (<code>front</code>/<code>back</code> of type <code>wedge</code>, axis collapsed), uniform in $r$, $n_r$ = 8, 16, 32, 64, 128; one cell along $x$ (<code>cyclic</code>, length $R$). Wall points at $(R, \pm R\tan 2.5°)$ so the mid-plane radius is exactly $R$ (see P9)</td></tr>
+<tr><td>Pressure gradient</td><td><code>vectorSemiImplicitSource</code> adds $G$ along $x$; with cyclic $x$ the solver's own $p$ stays zero (level fixed by <code>pRefCell</code>)</td></tr>
+<tr><td>Wall</td><td><code>noSlip</code>; <code>p</code> <code>zeroGradient</code>; <code>wallShearStress</code></td></tr>
+<tr><td>Full pipe</td><td>sums over the wedge are multiplied by $\pi/\tan 2.5° = 71.95$ (a wedge cell at radius $r$ is $2r\tan 2.5°$ wide, the full ring $2\pi r$), not by $360/5 = 72$</td></tr>
+</table>
+
+<h2>4. Comparison with the exact profile</h2>
+<div class="ctrl">
+  <div><label>mesh: <b id="mesh_val"></b></label><input type="range" id="mesh" min="0" max="4" step="1" value="0"></div>
+  <div><label>show</label><select id="view"><option value="u">velocity profile</option><option value="e">error u − u_exact</option></select></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cCmp" class="plot"></canvas>
+  <div class="readout" id="cmpOut"></div>
+</div>
+<p>The cell centres are volume centroids, which on a wedge sit slightly outside the middle of each radial interval ($\bar r = \frac23\frac{r_2^3-r_1^3}{r_2^2-r_1^2}$); the comparison is made there. The error is largest in the axis cell, a triangle in the meridian plane, and falls as $1/n_r^2$ everywhere.</p>
+
+<h2>5. Start-up from rest</h2>
+<div class="ctrl">
+  <div><label>time $t$: <b id="time_val"></b></label><input type="range" id="time" min="0" max="9" step="1" value="0"></div>
+  <div><label>&nbsp;</label><button class="btn" id="play">play</button></div>
+  <div><label>series terms: <b id="nt_val"></b></label><input type="range" id="nt" min="1" max="30" step="1" value="30"></div>
+</div>
+<div class="plots">
+  <canvas id="cSt" class="plot"></canvas>
+  <div class="readout" id="stOut"></div>
+</div>
+
+<h2>6. Grid convergence and balances</h2>
+<div class="plots">
+  <canvas id="cConv" class="plot"></canvas>
+  <div><table id="convTab"></table></div>
+</div>
+<p>The wall shear equals $GR/2$ to round-off on every mesh, and the discrete dissipation $\sum_f \nu A_f(\Delta u)^2/\delta_f$ equals $G\,Q_h$ to round-off: both are exact consequences of the finite-volume momentum balance, so they hold whatever the grid error is. The flow rate and the friction factor (through $\bar u$) carry the second-order profile error.</p>
+
+<h2>7. Exercises</h2>
+<div class="ex"><b>E1.</b> A syringe needle has $D = 0.26$ mm and $L = 12$ mm. How much pressure does it take to push water through it at 0.1 mL/s, and is the flow laminar?
+<details><summary>Answer</summary><p>$\bar u = Q/(\pi D^2/4) = 10^{-7}/(5.31\times10^{-8}) = 1.88$ m/s, $Re = \bar uD/\nu = 1.88\times2.6\times10^{-4}/10^{-6} = 490$: laminar. $\Delta p = \frac{128\mu LQ}{\pi D^4} = \frac{128\times10^{-3}\times0.012\times10^{-7}}{\pi\times(2.6\times10^{-4})^4} = 1.07\times10^5$ Pa, about one atmosphere (entrance effects add more: $L_e \approx 0.06\,Re\,D = 7.6$ mm, a large part of the needle).</p></details></div>
+<div class="ex"><b>E2.</b> Show that the pumping power equals the dissipation.
+<details><summary>Answer</summary><p>$du/dr = -2u_{max}r/R^2$, so $\int_0^R\mu\left(\frac{du}{dr}\right)^2 2\pi r\,dr = \mu\frac{4u_{max}^2}{R^4}\,2\pi\frac{R^4}{4} = 2\pi\mu u_{max}^2$. The pumping power is $Q(-dp/dx) = \frac{\pi R^2u_{max}}{2}\cdot\frac{4\mu u_{max}}{R^2} = 2\pi\mu u_{max}^2$. Equal.</p></details></div>
+<div class="ex"><b>E3.</b> Why is $\tau_w = \frac R2(-dp/dx)$ true for turbulent pipe flow as well, but $f = 64/Re$ is not?
+<details><summary>Answer</summary><p>The first is a force balance on a fluid slug: the pressure force on its ends equals the shear force on its side, whatever the velocity profile. The second needs the profile itself, $\tau_w = 4\mu\bar u/R$, which only the laminar parabola gives; a turbulent profile is much steeper at the wall, so $f$ is larger (e.g. Blasius $0.316\,Re^{-1/4}$).</p></details></div>
+
+<h2>8. Takeaways</h2>
+<ul id="take"></ul>
+
+<footer>P13 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: the OpenFOAM results are embedded, the plots are drawn in your browser with plain JavaScript, and MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+/*MINIPLOT*/
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = /*DATA:results/p13/page_data.json*/;
+  const Pr = D.params, R = Pr.R, NU = Pr.nu, UM = Pr.Umax, G = Pr.G;
+  const $ = id => document.getElementById(id);
+  const e3 = v => (+v).toExponential(3), pc = v => (100 * v).toFixed(4) + ' %';
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+
+  // Bessel J0, J1 (rational approximations, abs. error < 1e-8) and the zeros of J0
+  function J0(x) {
+    const ax = Math.abs(x);
+    if (ax < 8) { const y = x * x;
+      return (57568490574.0 + y * (-13362590354.0 + y * (651619640.7 + y * (-11214424.18 + y * (77392.33017 + y * -184.9052456))))) /
+             (57568490411.0 + y * (1029532985.0 + y * (9494680.718 + y * (59272.64853 + y * (267.8532712 + y))))); }
+    const z = 8 / ax, y = z * z, xx = ax - 0.785398164;
+    const a1 = 1 + y * (-0.1098628627e-2 + y * (0.2734510407e-4 + y * (-0.2073370639e-5 + y * 0.2093887211e-6)));
+    const a2 = -0.1562499995e-1 + y * (0.1430488765e-3 + y * (-0.6911147651e-5 + y * (0.7621095161e-6 - y * 0.934935152e-7)));
+    return Math.sqrt(0.636619772 / ax) * (Math.cos(xx) * a1 - z * Math.sin(xx) * a2);
+  }
+  function J1(x) {
+    const ax = Math.abs(x);
+    if (ax < 8) { const y = x * x;
+      return x * (72362614232.0 + y * (-7895059235.0 + y * (242396853.1 + y * (-2972611.439 + y * (15704.48260 + y * -30.16036606))))) /
+             (144725228442.0 + y * (2300535178.0 + y * (18583304.74 + y * (99447.43394 + y * (376.9991397 + y))))); }
+    const z = 8 / ax, y = z * z, xx = ax - 2.356194491;
+    const a1 = 1 + y * (0.183105e-2 + y * (-0.3516396496e-4 + y * (0.2457520174e-5 + y * -0.240337019e-6)));
+    const a2 = 0.04687499995 + y * (-0.2002690873e-3 + y * (0.8449199096e-5 + y * (-0.88228987e-6 + y * 0.105787412e-6)));
+    const v = Math.sqrt(0.636619772 / ax) * (Math.cos(xx) * a1 - z * Math.sin(xx) * a2);
+    return x < 0 ? -v : v;
+  }
+  const LAM = [];
+  for (let n = 1; n <= 60; n++) { let x = (n - 0.25) * Math.PI; for (let k = 0; k < 20; k++) x += J0(x) / J1(x); LAM.push(x); }
+  function startup(r, t, nterms) {
+    const eta = r / R; let s = 0;
+    for (let n = 0; n < nterms; n++) { const l = LAM[n]; s += 8 * J0(l * eta) / (l ** 3 * J1(l)) * Math.exp(-l * l * NU * t / (R * R)); }
+    return UM * (1 - eta * eta - s);
+  }
+
+  // --- 2. explore: a real pipe
+  const FL = { water: { rho: 998, mu: 1.0e-3, name: 'water' }, oil: { rho: 870, mu: 0.10, name: 'engine oil' }, blood: { rho: 1060, mu: 3.5e-3, name: 'blood' },
+               glyc: { rho: 1261, mu: 1.41, name: 'glycerol' }, air: { rho: 1.204, mu: 1.81e-5, name: 'air' } };
+  function drawRef() {
+    const Dm = 1e-3 * 10 ** +$('dia').value, ub = 10 ** +$('um').value, F = FL[$('fluid').value];
+    $('dia_val').textContent = Dm < 0.01 ? (Dm * 1e3).toFixed(2) + ' mm' : (Dm * 100).toFixed(2) + ' cm';
+    $('um_val').textContent = ub < 0.1 ? (ub * 1e3).toFixed(1) + ' mm/s' : ub.toFixed(3) + ' m/s';
+    const Rp = Dm / 2, nu = F.mu / F.rho, Re = ub * Dm / nu, dpdx = 8 * F.mu * ub / Rp ** 2, tw = 4 * F.mu * ub / Rp;
+    const Q = Math.PI * Rp * Rp * ub, f = 64 / Re, Le = 0.06 * Re * Dm, lam = Re < 2300;
+    const eta = lin(-1, 1, 161);
+    MP.plot($('cRef'), { series: [
+      { x: eta.map(e => 2 * ub * (1 - e * e)), y: eta, label: 'u(r), laminar', width: 2.5 },
+      { x: [ub, ub], y: [-1, 1], color: '#6e7781', dash: [5, 4], label: 'mean velocity' },
+      { x: eta.map(e => ub * 1.224 * Math.pow(Math.max(1 - Math.abs(e), 0), 1 / 7)), y: eta, color: '#bc4c00', dash: [2, 3], label: lam ? '1/7 power law (if it were turbulent)' : '1/7 power law (turbulent)' }],
+      xlabel: 'u [m/s]', ylabel: 'r / R', xlim: [0, 3.3 * ub], ylim: [-1, 1], legend: 'tr', title: lam ? 'laminar: Hagen-Poiseuille holds' : 'Re > 2300: likely turbulent' });
+    const ReV = lin(1, 8, 160).map(v => 10 ** v);
+    MP.plot($('cMoody'), { series: [
+      { x: ReV.filter(r => r < 4000), y: ReV.filter(r => r < 4000).map(r => 64 / r), label: 'laminar 64/Re', color: '#1f6feb' },
+      { x: ReV.filter(r => r > 3000 && r < 1e5), y: ReV.filter(r => r > 3000 && r < 1e5).map(r => 0.316 * r ** -0.25), label: 'Blasius 0.316 Re^-1/4 (smooth, turbulent)', color: '#bc4c00', dash: [5, 4] },
+      { x: [Re], y: [lam ? f : 0.316 * Re ** -0.25], mode: 'dots', r: 5, color: '#cf222e', label: 'this pipe' }],
+      logx: true, logy: true, xlabel: 'Re = u D / nu', ylabel: 'Darcy f', xlim: [10, 1e5], ylim: [0.01, 10], legend: 'bl', title: 'friction factor' });
+    $('refOut').textContent = `${F.name}: rho = ${F.rho} kg/m^3, mu = ${F.mu} Pa s, nu = ${e3(nu)} m^2/s\n` +
+      `Re = ${e3(Re)}  ${lam ? '(laminar)' : '(above 2300: expect turbulence, the formulas below no longer hold)'}\n\n` +
+      `u_max = 2 u_mean = ${e3(2 * ub)} m/s\nQ = ${e3(Q)} m^3/s = ${e3(Q * 6e4)} L/min\n-dp/dx = 8 mu u_mean / R^2 = ${e3(dpdx)} Pa/m  (${e3(dpdx / 1e5)} bar/m)\n` +
+      `tau_w = ${e3(tw)} Pa,  f = 64/Re = ${e3(f)}\npumping power per metre = Q (-dp/dx) = ${e3(Q * dpdx)} W/m\nentrance length 0.06 Re D = ${e3(Le)} m`;
+  }
+  ['dia', 'um', 'fluid'].forEach(id => { $(id).addEventListener('input', drawRef); $(id).addEventListener('change', drawRef); });
+
+  // --- 4. comparison
+  const C = D.conv, meshes = C.nr;
+  function drawCmp() {
+    const k = +$('mesh').value, N = meshes[k], p = D.profiles[String(N)];
+    $('mesh_val').textContent = 'n_r = ' + N;
+    const rr = lin(0, R, 201);
+    if ($('view').value === 'u') {
+      MP.plot($('cCmp'), { series: [
+        { x: rr.map(r => r / R), y: rr.map(r => 1 - (r / R) ** 2), label: 'exact', color: '#1f2328' },
+        { x: p.r.map(r => r / R), y: p.u.map(u => u / UM), mode: 'dots', r: N > 64 ? 1.8 : 3.5, label: 'OpenFOAM' }],
+        xlabel: 'r / R', ylabel: 'u / u_max', xlim: [0, 1], ylim: [0, 1.05], legend: 'bl' });
+    } else {
+      MP.plot($('cCmp'), { series: [{ x: p.r.map(r => r / R), y: p.u.map((u, i) => (u - UM * (1 - (p.r[i] / R) ** 2)) / UM), mode: 'both', r: 2.5, label: '(u - u_exact)/u_max' }],
+        xlabel: 'r / R', ylabel: '(u - u_exact) / u_max', xlim: [0, 1], legend: 'br', padx: false });
+    }
+    $('cmpOut').textContent = `n_r = ${N}\n\nmax |u - u_exact| / u_max = ${e3(C.Linf_u[k])}\n  (axis cell: ${e3(C.axis_err[k])})\nL2 error / u_max          = ${e3(C.L2_u[k])}\n\n` +
+      `flow rate Q    error ${pc(C.err_Q[k])}\nwall shear     error ${e3(C.err_tau[k])}  (exact force balance)\nfriction f     error ${pc(C.err_f[k])}\n` +
+      `dissipation - G Q_h  ${e3(C.Phi_minus_GQ[k])}  (discrete identity)`;
+  }
+  ['mesh', 'view'].forEach(id => { $(id).addEventListener('input', drawCmp); $(id).addEventListener('change', drawCmp); });
+
+  // --- 5. start-up
+  const times = Object.keys(D.startup).map(Number).sort((a, b) => a - b);
+  $('time').max = times.length - 1;
+  function drawSt() {
+    const t = times[Math.min(+$('time').value, times.length - 1)], d = D.startup[String(t)], nt = +$('nt').value;
+    $('time_val').textContent = t.toFixed(2) + ' s'; $('nt_val').textContent = nt;
+    const rr = lin(0, R, 121);
+    const ser = [{ x: rr.map(r => r / R), y: rr.map(r => 1 - (r / R) ** 2), color: '#6e7781', dash: [5, 4], label: 'steady' }];
+    times.forEach(tt => { if (tt < t) ser.push({ x: rr.map(r => r / R), y: rr.map(r => startup(r, tt, nt) / UM), color: '#d0d7de', width: 1 }); });
+    ser.push({ x: rr.map(r => r / R), y: rr.map(r => startup(r, t, nt) / UM), color: '#1f2328', label: `Bessel series (${nt} terms)` });
+    ser.push({ x: d.r.map(r => r / R), y: d.u.map(u => u / UM), mode: 'dots', r: 2.5, label: `OpenFOAM (n_r = ${meshes[meshes.length - 1]})` });
+    MP.plot($('cSt'), { series: ser, xlabel: 'r / R', ylabel: 'u / u_max', xlim: [0, 1], ylim: [0, 1.05], legend: 'tr' });
+    const err = Math.max(...d.u.map((u, i) => Math.abs(u - startup(d.r[i], t, 60))));
+    $('stOut').textContent = `t = ${t.toFixed(2)} s   (nu t / R^2 = ${(NU * t / R ** 2).toFixed(3)})\n\n` +
+      `centreline u/u_max: OpenFOAM ${(d.u[0] / UM).toFixed(4)}, series ${(startup(d.r[0], t, 60) / UM).toFixed(4)}\n` +
+      `max |u_OF - u_series| = ${e3(err / UM)} u_max\n\nslowest mode exp(-${(LAM[0] ** 2).toFixed(3)} nu t/R^2) = ${Math.exp(-(LAM[0] ** 2) * NU * t / R ** 2).toFixed(4)}\n` +
+      `term n = ${nt}: lambda = ${LAM[nt - 1].toFixed(3)}, factor ${e3(Math.exp(-(LAM[nt - 1] ** 2) * NU * t / R ** 2))}\n\nThe wall region reaches its final shear first;\nthe centre lags because momentum must diffuse in.`;
+  }
+  ['time', 'nt'].forEach(id => $(id).addEventListener('input', drawSt));
+  let timer = null;
+  $('play').addEventListener('click', e => {
+    if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'play'; return; }
+    e.target.textContent = 'stop';
+    timer = setInterval(() => { $('time').value = (+$('time').value + 1) % (+$('time').max + 1); drawSt(); }, 500);
+  });
+
+  // --- 6. convergence
+  function drawConv() {
+    const h = meshes.map(n => 1 / n), e0 = C.L2_u[0];
+    MP.plot($('cConv'), { series: [
+      { x: h, y: C.L2_u, mode: 'both', label: 'L2(u)/u_max' },
+      { x: h, y: C.Linf_u, mode: 'both', label: 'max error / u_max' },
+      { x: h, y: C.err_Q.map(Math.abs), mode: 'both', label: '|Q error|' },
+      { x: h, y: C.err_f.map(Math.abs), mode: 'both', label: '|f error|' },
+      { x: [h[0], h[h.length - 1]], y: [e0, e0 * (h[h.length - 1] / h[0]) ** 2], color: '#1f2328', dash: [3, 3], width: 1, label: 'slope 2' }],
+      logx: true, logy: true, xlabel: 'dr / R = 1 / n_r', ylabel: 'relative error', legend: 'br', title: 'grid convergence' });
+    const o = (k, key) => k === 0 ? '-' : Math.log2(Math.abs(C[key][k - 1] / C[key][k])).toFixed(3);
+    let t = '<tr><th>n_r</th><th>L2(u)/u_max</th><th>order</th><th>Q error</th><th>order</th><th>τ_w error</th></tr>';
+    meshes.forEach((N, k) => { t += `<tr><td class="num">${N}</td><td class="num">${e3(C.L2_u[k])}</td><td class="num">${o(k, 'L2_u')}</td><td class="num">${pc(C.err_Q[k])}</td><td class="num">${o(k, 'err_Q')}</td><td class="num">${e3(C.err_tau[k])}</td></tr>`; });
+    $('convTab').innerHTML = t;
+    const n = meshes.length - 1;
+    $('take').innerHTML =
+      `<li><b>Matches:</b> the parabola at order ${o(n, 'L2_u')} (max error ${e3(C.Linf_u[n])} $u_{max}$ on ${meshes[n]} cells); $Q$ and $f = 64/Re$ at order ${o(n, 'err_Q')}; wall shear and the power balance $\\Phi = GQ$ exact to round-off; the start-up follows the Bessel series.</li>` +
+      `<li><b>Does not match exactly:</b> cell values, mostly in the triangular axis cell; and any wedge sum scaled by 72 instead of $\\pi/\\tan 2.5°$ would be 0.07 % off.</li>` +
+      `<li><b>Why it matters:</b> $Q \\propto R^4$ makes the radius the dominant design variable in laminar pipe flow, and $\\tau_w = \\frac R2(-dp/dx)$ is a force balance that every pipe-flow code must satisfy.</li>`;
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('take')]).catch(() => {});
+  }
+  function all() { drawRef(); drawCmp(); drawSt(); drawConv(); }
+  window.addEventListener('resize', all); all();
+})();
+</script>
+</body>
+</html>
