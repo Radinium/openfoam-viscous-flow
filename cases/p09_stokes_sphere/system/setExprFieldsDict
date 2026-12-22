@@ -1,0 +1,31 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P9: start from the exact Stokes solution (a = 0.5, U = 1, nu = 1e5), so
+  SIMPLEC only has to remove the small discretisation error.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setExprFieldsDict;
+}
+
+expressions
+(
+    U
+    {
+        field       U;
+        dimensions  [0 1 -1 0 0 0 0];
+        expression
+        #{
+            (1 - 0.375/mag(pos()) - 0.03125/pow(mag(pos()), 3))*vector(1, 0, 0)
+          - (0.375/pow(mag(pos()), 3) - 0.09375/pow(mag(pos()), 5))*pos().x()*pos()
+        #};
+    }
+    p
+    {
+        field       p;
+        dimensions  [0 2 -2 0 0 0 0];
+        expression  #{ -75000*pos().x()/pow(mag(pos()), 3) #};
+    }
+);
