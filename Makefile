@@ -4,14 +4,14 @@
 # make p19          P19 porous channel (injection/suction)
 # make p15          P15 Stokes' first problem (and p15-post)
 # make p22          P22 Falkner-Skan wedge flows (and p22-post)
-# make p22          P22 Falkner-Skan wedge flows (and p22-post)
 # make p14          P14 Hiemenz stagnation-point flow (and p14-post)
 # make p16          P16 stagnation-point heat transfer (and p16-post)
+# make p13          P13 (and p13-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p15 p19 p14 p16 p22
+PROBLEMS = p01 p13 p14 p15 p16 p19 p22
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -56,6 +56,12 @@ p16:
 
 p16-post:
 	$(PY) post/p16_post.py
+p13:
+	cases/p13_hagen_poiseuille/Allrun
+	$(MAKE) p13-post
+
+p13-post:
+	$(PY) post/p13_post.py
 
 docker:
 	docker build -t $(IMAGE) .
