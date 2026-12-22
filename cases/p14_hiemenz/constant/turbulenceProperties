@@ -1,0 +1,12 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P14: Hiemenz plane stagnation-point flow (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties;
+}
+
+simulationType  laminar;

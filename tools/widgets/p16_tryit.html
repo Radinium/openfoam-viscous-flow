@@ -1,0 +1,44 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>log<sub>10</sub>&nbsp;Pr <input id="p16-pr" type="range" min="-2" max="2" step="0.05" value="-0.15"> <span id="p16-pr-v"></span></label>
+ <label>show velocity f' <input id="p16-fp" type="checkbox" checked></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p16-c1" style="width:48%;min-width:280px;height:330px"></canvas>
+ <canvas id="p16-c2" style="width:52%;min-width:300px;height:330px"></canvas>
+</div>
+<div id="p16-out" style="font-family:monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+/*@include tools/widgets/p16_core.js@*/
+  const cache = {}; const tab = Pr => cache[Pr] || (cache[Pr] = thetaTable(Pr));
+  // G(Pr) curve, computed once
+  const lp = [], Gs = []; for (let l = -2; l <= 2.0001; l += 0.1) { lp.push(Math.pow(10, l)); Gs.push(tab(Math.pow(10, l)).G); }
+  const G43 = 0.8929795115692492;
+  function draw() {
+    const Pr = Math.pow(10, +$("p16-pr").value); $("p16-pr-v").textContent = Pr.toPrecision(3);
+    const T = tab(Pr), emax = Math.min(EMAX, Math.max(6, 4 / Math.sqrt(Pr)));
+    const step = Math.max(1, Math.round(emax / h / 600)), ee = [], tt = [], ff = [];
+    for (let k = 0; k <= n && E[k] <= emax; k += step) { ee.push(E[k]); tt.push(T.th[k]); ff.push(FP[k]); }
+    let dT = 0; for (let k = 0; k <= n; k++) if (T.th[k] < 0.01) { dT = E[k]; break; }
+    const s1 = [{x: tt, y: ee, color: "#d62728", label: "theta = (T - T_inf)/(T_w - T_inf)"},
+                {x: [0, 1], y: [dT, dT], color: "#d62728", dash: [3, 3], width: 1, label: "delta_T (theta = 0.01)"}];
+    if ($("p16-fp").checked) s1.push({x: ff, y: ee, color: "#1f77b4", label: "u/(a x) = f'"},
+                                    {x: [0, 1], y: [2.3794, 2.3794], color: "#1f77b4", dash: [3, 3], width: 1, label: "delta_99"});
+    mp.plot($("p16-c1"), {xlabel: "[-]", ylabel: "eta = y sqrt(a/nu)", xlim: [0, 1.05], ylim: [0, emax], series: s1});
+    mp.plot($("p16-c2"), {xlabel: "Pr", ylabel: "G = Nu_x / Re_x^1/2", logx: true, logy: true, xlim: [0.01, 100], ylim: [0.05, 5],
+      series: [{x: lp, y: Gs, color: "#222", label: "exact G(Pr)"},
+               {x: lp, y: lp.map(p => Math.sqrt(2 * p / Math.PI)), color: "#2ca02c", dash: [5, 4], label: "Pr -> 0: sqrt(2 Pr/pi)"},
+               {x: lp, y: lp.map(p => Math.cbrt(FPP0 * p / 6) / G43), color: "#9467bd", dash: [5, 4], label: "Pr -> inf: (f''(0) Pr/6)^1/3 / Gamma(4/3)"},
+               {x: [0.7, 1, 7], y: [0.495866, 0.570465, 1.178375], mode: "dots", hollow: true, color: "#ff7f0e", r: 5, label: "simpleFoam cases (exact values)"},
+               {x: [Pr], y: [T.G], mode: "dots", color: "#d62728", r: 5, label: "current Pr"}]});
+    $("p16-out").textContent = `Pr = ${Pr.toPrecision(3)}:  G = -theta'(0) = ${T.G.toFixed(5)},  Nu_x = ${T.G.toFixed(4)} Re_x^1/2 (uniform h along the wall)\n` +
+      `thermal layer delta_T = ${dT.toFixed(2)} sqrt(nu/a),  velocity layer delta_99 = 2.38 sqrt(nu/a),  ratio ${(dT / 2.3794).toFixed(2)}`;
+  }
+  $("p16-pr").addEventListener("input", draw); $("p16-fp").addEventListener("change", draw);
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
