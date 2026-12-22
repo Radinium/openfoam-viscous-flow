@@ -9,3 +9,7 @@ Keep this package dependency-light (numpy, matplotlib, pandas, ipywidgets): it a
 runs in the browser under JupyterLite (Pyodide).
 """
 from . import env, num, ui  # noqa: F401
+
+import warnings as _w
+# Pyodide's matplotlib build warns on every figure that float pixel sizes are deprecated. Harmless; hide it.
+_w.filterwarnings("ignore", message=r"The \w+ parameter as float was deprecated")

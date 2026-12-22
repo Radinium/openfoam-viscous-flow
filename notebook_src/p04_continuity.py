@@ -93,15 +93,15 @@ import p04_continuity as ref4         # ref/p04_continuity.py: wall shapes, u, v
 # %% [markdown]
 # ### 3. Try it
 #
-# Three small squares of fluid are released near the inlet and tracked point by point with RK4 (or one,
-# placed with $\eta_0 = y_0/h(x_0)$). Switch the model to "$v = 0$" to see what happens without the
+# Small squares of fluid are tracked point by point with RK4: yours, released at $x_0$ and
+# $\eta_0 = y_0/h(x_0)$ (element 1, dark outline), plus three preset ones near the inlet. Switch the model to "$v = 0$" to see what happens without the
 # continuity-consistent $v$: the elements change area and pile up against the wall (an outline turns red
 # if it gets through). The plot
 # below the channel shows $h(x)$, $\bar u(x)$ and their product, which continuity keeps fixed.
 
 # %%
 def p4_play(shape="taper", model="ok", beta=0.5, background="none", size=0.25, t=1.0, presets=True,
-            x0=0.25, eta0=0.0, stream=True):
+            x0=0.8, eta0=0.3, stream=True):
     F = ref4.field(shape, beta, model)
     fig, (ax, bx) = plt.subplots(2, 1, figsize=(10, 7.2), height_ratios=[2.2, 1], sharex=True)
     xs = np.linspace(0, ref4.L, 401)
@@ -127,23 +127,26 @@ def p4_play(shape="taper", model="ok", beta=0.5, background="none", size=0.25, t
                     ax.plot(xs, 0*xs + yy, color="0.55", lw=.7)
     ax.fill_between(xs, hx, 1.05, color="0.75"); ax.fill_between(xs, -1.05, -hx, color="0.75")
     ax.plot(xs, hx, "k", xs, -hx, "k", lw=1.5)
-    seeds = [(0.25, e*F["h"](0.25)) for e in (-.55, 0, .55)] if presets else [(x0, eta0*F["h"](x0))]
+    seeds = [(x0, eta0*F["h"](x0))] + ([(0.25, e*F["h"](0.25)) for e in (-.55, 0, .55)] if presets else [])
     n = max(2, int(t/0.01))
     for k, (cx, cy) in enumerate(seeds):
         sx, sy = num.square(cx, cy, size, 40)
         if not F["inside"](sx, sy).all():
-            print(f"element {k + 1}: does not fit inside the channel at x0 = {cx:.2f}; make it smaller or move it")
+            ax.plot(np.r_[sx, sx[0]], np.r_[sy, sy[0]], "--", color="#cf222e", lw=1, zorder=5)
+            print(f"element {k + 1} at ({cx:.2f}, {cy:.2f}): does not fit inside the channel there "
+                  "(dashed); make it smaller or move it")
             continue
         T, X, Y = num.track(F["V"], sx, sy, 0.0, t, n)
         crossed = (~F["inside"](X, Y) & (X > 0) & (X < ref4.L)).any()
         xb, yb = X[-1], Y[-1]
         ax.fill(xb, yb, color="#ffebe9" if crossed else "#ddf4ff", alpha=.85, zorder=4)
-        ax.plot(np.r_[xb, xb[0]], np.r_[yb, yb[0]], color="#cf222e" if crossed else "#0969da", lw=1.2, zorder=5)
+        ax.plot(np.r_[xb, xb[0]], np.r_[yb, yb[0]], color="#cf222e" if crossed else ("#1f2328" if k == 0 else "#0969da"),
+                lw=1.8 if k == 0 else 1.2, zorder=5)
         a = num.shoelace(xb, yb)/num.shoelace(sx, sy)
         if xb.max() >= ref4.L:
-            print(f"element {k + 1}: partly past the exit (the field is not defined there)")
+            print(f"element {k + 1} from ({cx:.2f}, {cy:.2f}): partly past the exit (the field is not defined there)")
         else:
-            print(f"element {k + 1}: area A/A0 = {a:.5f}" + ("  (crossed a wall)" if crossed else ""))
+            print(f"element {k + 1} from ({cx:.2f}, {cy:.2f}): area A/A0 = {a:.5f}" + ("  (crossed a wall)" if crossed else ""))
     ax.set(xlim=(0, ref4.L), ylim=(-1.05, 1.05), ylabel="y", title=f"{F['name']}, β = {beta:.2f}, t = {t:.2f}")
     flux = num.simpson(lambda yy: F["u"](xs[:, None], yy), -hx, hx, 64)
     ub = flux/(2*hx)
@@ -161,8 +164,8 @@ ui.panel(p4_play, extra=[ui.play(p4_t)],
          beta=ui.slider(0.0, 0.7, 0.05, 0.5, "closure β"),
          background=ui.choice([("none", "none"), ("u", "u"), ("v", "v"), ("div V", "div")], "background"),
          size=ui.slider(0.1, 0.5, 0.05, 0.25, "element size"), t=p4_t,
-         presets=ui.toggle(True, "3 preset elements"),
-         x0=ui.slider(0.05, 3.5, 0.05, 0.25, "x₀ (presets off)"), eta0=ui.slider(-0.9, 0.9, 0.05, 0.0, "η₀ = y₀/h (presets off)"),
+         presets=ui.toggle(True, "add 3 preset elements"),
+         x0=ui.slider(0.05, 3.5, 0.05, 0.8, "x₀"), eta0=ui.slider(-0.9, 0.9, 0.05, 0.3, "η₀ = y₀/h"),
          stream=ui.toggle(True, "streamlines"));
 
 # %% [markdown]

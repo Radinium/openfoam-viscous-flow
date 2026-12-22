@@ -18,4 +18,24 @@ for w in "$PWD"/_lite_wheels/*.whl; do args+=(--piplite-wheels "$w"); done
 [ -n "${PYODIDE:-}" ] && args+=(--pyodide "$PYODIDE")
 jupyter lite build "${args[@]}"
 rm -rf _lite_content _lite_wheels
+# Keep the older stand-alone pages (docs/) online next to the notebook; the landing page is
+# docs/index.html with a link to the notebook added at the top.
+cp afd_problems.ipynb _site/afd_problems.ipynb
+for f in docs/*; do [ "$(basename "$f")" = index.html ] || cp -r "$f" _site/; done
+python - <<'PY'
+import re
+from pathlib import Path
+idx = Path("docs/index.html").read_text(encoding="utf-8")
+# JupyterLite reads its settings from the root page, so carry its config block over.
+lite = Path("_site/index.html").read_text(encoding="utf-8")
+cfg = re.search(r'<script id="jupyter-config-data".*?</script>', lite, re.S).group(0)
+idx = idx.replace("</head>", cfg + "\n</head>", 1)
+banner = ('<p style="font-size:1.1em;padding:.8em 1em;background:#ddf4ff;border-radius:8px">'
+          '<b><a href="lab/index.html?path=afd_problems.ipynb">Open the interactive notebook</a></b> '
+          '(all problems, runs in your browser, no install) &middot; '
+          '<a href="afd_problems.ipynb" download>download afd_problems.ipynb</a></p>')
+i = idx.find("</h1>")
+idx = idx[:i + 5] + "\n" + banner + idx[i + 5:] if i >= 0 else banner + idx
+Path("_site/index.html").write_text(idx, encoding="utf-8")
+PY
 echo "built _site/ (open _site/lab/index.html?path=afd_problems.ipynb through a web server)"

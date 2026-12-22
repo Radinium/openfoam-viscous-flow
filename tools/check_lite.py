@@ -1,6 +1,6 @@
 """Headless check of the JupyterLite build: run every cell, then drive every control.
 
-    tools/build_lite.sh && python tools/check_lite.py [_site] [--only p02]
+    tools/build_lite.sh && python tools/check_lite.py [_site] [--only p5]
 
 Serves the site on localhost, opens afd_problems.ipynb in Chrome (playwright, system
 Chrome: set CHROME=/path if not /usr/bin/google-chrome), runs all cells and waits for
@@ -93,17 +93,16 @@ def main():
         tbs = page.evaluate("""() => Array.from(document.querySelectorAll('.jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"], .jp-RenderedText[data-mime-type="application/vnd.jupyter.error"]'))
                                    .map(e => e.innerText.slice(0, 600))""")
         for t in tbs:
-            if "Traceback" in t or "Error" in t:
-                fails.append("python error: " + t)
+            fails.append("stderr (error or warning): " + t)
         panels = page.query_selector_all(".afd-panel")
         print(f"{len(panels)} interactive panels")
         for i, panel in enumerate(panels):
             panel.scroll_into_view_if_needed()
             src = panel.evaluate("(p) => p.closest('.jp-CodeCell').querySelector('.jp-InputArea-editor').innerText")
             import re
-            m = re.search(r"ui\.panel\(\s*(\w+)", src)
+            m = re.search(r"ui\.panel\(\s*(\w+)", src) or re.search(r"def (\w+)", src)
             fn = m.group(1) if m else f"panel{i}"
-            if ONLY and not fn.startswith(ONLY.replace("p0", "p")) and ONLY not in fn:
+            if ONLY and not fn.startswith(ONLY.lower().rstrip("_") + "_"):     # --only p5 -> panels drawn by p5_*
                 continue
             page.wait_for_timeout(500)
             sliders = panel.query_selector_all(".widget-slider")
@@ -145,7 +144,7 @@ def main():
                     fails.append(f"panel {i}: play button did not change the output")
         tbs = page.evaluate("""() => Array.from(document.querySelectorAll('.widget-output .jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"]'))
                                    .map(e => e.innerText.slice(0, 600))""")
-        fails += ["python error in a panel: " + t for t in tbs if "Error" in t]
+        fails += ["stderr in a panel (error or warning): " + t for t in tbs]
         b.close()
     fails += ["JS error: " + e for e in errors]
     print("\n".join(fails) if fails else "all controls live, no errors")
