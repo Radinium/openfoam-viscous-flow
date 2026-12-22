@@ -6,6 +6,8 @@ draw(**values) makes one matplotlib figure (and may print). The panel redraws it
 control changes. Sliders update on release (continuous_update=False) so the browser kernel
 keeps up. Without ipywidgets (e.g. a plain script) the panel draws once with the defaults.
 """
+import warnings
+
 import matplotlib.pyplot as plt
 
 try:
@@ -71,9 +73,11 @@ def panel(draw, extra=(), columns=2, **controls):
 
 def _wrap(draw):
     def f(**kw):
-        draw(**kw)
-        if plt.get_fignums():
-            plt.show()
+        with warnings.catch_warnings():         # Pyodide's matplotlib warns about float pixel sizes
+            warnings.simplefilter("ignore", DeprecationWarning)
+            draw(**kw)
+            if plt.get_fignums():
+                plt.show()
     return f
 
 

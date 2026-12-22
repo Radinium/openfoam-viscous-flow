@@ -109,15 +109,15 @@ import p03_kinematics as ref3        # ref/p03_kinematics.py: fields, exact grad
 # flow the $x$-line never turns, while the $y$-line turns by $\arctan(\dot\gamma t)$, not $\dot\gamma t$).
 # So compare them at small $t$. The red and blue bars are the principal strain-rate axes at the
 # element's centre (stretching and compression). Grey curves are streamlines (contours of $\psi$,
-# equally spaced, so closer lines mean faster flow). Use the field's three preset elements, or switch
-# them off and place one with $(x_0, y_0)$. The readout gives $\nabla\mathbf V$, $S$, $\omega_z$, the
-# principal rates and $\Phi/\mu$ at the centre of the first element.
+# equally spaced, so closer lines mean faster flow). Your element starts at $(x_0, y_0)$; the field's
+# three preset elements can be added. The readout gives $\nabla\mathbf V$, $S$, $\omega_z$, the
+# principal rates and $\Phi/\mu$ at the centre of your element (element 1).
 
 # %%
-def p3_play(field="couette", background="none", size=0.4, t=2.0, presets=True, x0=0.0, y0=0.5, stream=True):
+def p3_play(field="couette", background="none", size=0.4, t=2.0, presets=True, x0=-1.5, y0=0.5, stream=True):
     F = ref3.FIELDS[field]
     V = lambda x, y, t=0: F["V"](x, y)
-    seeds = F["seeds"] if presets else [(x0, y0)]
+    seeds = [(x0, y0)] + (F["seeds"] if presets else [])     # your element first, then the presets
     fig, ax = plt.subplots(figsize=(10, 6.2))
     gx, gy = np.meshgrid(np.linspace(-3, 3, 241), np.linspace(-2, 2, 161))
     m = F["mask"](gx, gy)
@@ -141,7 +141,7 @@ def p3_play(field="couette", background="none", size=0.4, t=2.0, presets=True, x
     n = max(2, int(t/0.02))
     for k, (cx, cy) in enumerate(seeds):
         if F["mask"](np.array(cx), np.array(cy)):
-            print(f"element {k + 1}: start point is outside the flow, skipped"); continue
+            print(f"element {k + 1} at ({cx:.2f}, {cy:.2f}): start point is outside the flow, skipped"); continue
         bx, by = num.square(cx, cy, size, 40)
         s = np.linspace(-size/2, size/2, 21)
         px = np.r_[bx, cx + s, cx + 0*s, cx]
@@ -152,7 +152,7 @@ def p3_play(field="couette", background="none", size=0.4, t=2.0, presets=True, x
         lx, ly = (X[-1, nb:nb + 21], Y[-1, nb:nb + 21]), (X[-1, nb + 21:nb + 42], Y[-1, nb + 21:nb + 42])
         ccx, ccy = X[:, -1], Y[:, -1]                       # centre path
         ax.fill(xb, yb, color="#ddf4ff", alpha=.8, zorder=4)
-        ax.plot(np.r_[xb, xb[0]], np.r_[yb, yb[0]], color="#0969da", lw=1, zorder=5)
+        ax.plot(np.r_[xb, xb[0]], np.r_[yb, yb[0]], color="#1f2328" if k == 0 else "#0969da", lw=1.8 if k == 0 else 1, zorder=5)
         ax.plot(*lx, color="#bc4c00", lw=2, zorder=6)
         ax.plot(*ly, color="#8250df", lw=2, zorder=6)
         ax.plot(ccx, ccy, ":", color="0.4", lw=1)
@@ -187,8 +187,8 @@ ui.panel(p3_play, extra=[ui.play(p3_t)],
          field=ui.choice([(f["name"], k) for k, f in ref3.FIELDS.items()], "field"),
          background=ui.choice([("none", "none"), ("vorticity ω_z", "omega"), ("dissipation Φ/μ", "phi")], "background"),
          size=ui.slider(0.1, 0.8, 0.05, 0.4, "element size"), t=p3_t,
-         presets=ui.toggle(True, "the field's 3 preset elements"),
-         x0=ui.slider(-2.8, 2.8, 0.05, 0.0, "x₀ (presets off)"), y0=ui.slider(-1.8, 1.8, 0.05, 0.5, "y₀ (presets off)"),
+         presets=ui.toggle(True, "add the field's 3 preset elements"),
+         x0=ui.slider(-2.8, 2.8, 0.05, -1.5, "x₀"), y0=ui.slider(-1.8, 1.8, 0.05, 0.5, "y₀"),
          stream=ui.toggle(True, "streamlines"));
 
 # %% [markdown]
