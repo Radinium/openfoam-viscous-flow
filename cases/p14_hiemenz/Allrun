@@ -1,0 +1,23 @@
+#!/bin/sh
+# P14 grid study: simpleFoam on nested graded meshes, exact Hiemenz velocity
+# on the top (inflow) and outlet patches.
+# Usage: ./Allrun [nY ...]     (default: 20 40 80 160; nX = nY/2)
+# Needs an OpenFOAM ESI v2412 environment with a C++ compiler (codedFixedValue).
+cd "${0%/*}" || exit 1
+
+levels="${*:-20 40 80 160}"
+for N in $levels
+do
+    nX=$((N/2))
+    # nested grading: refining by 2 keeps the ratio of neighbouring cells r^(1/2)
+    run=runs/N$(printf '%04d' "$N")
+    echo "== nY=$N  nX=$nX  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nX .*/nX      $nX;/; s/^nY .*/nY      $N;/" "$run"/system/meshParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -funcs "(writeCellCentres writeCellVolumes)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

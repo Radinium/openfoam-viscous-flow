@@ -1,0 +1,38 @@
+{
+  "solver": "simpleFoam + scalarTransport function objects (OpenFOAM ESI v2412)",
+  "a_1_s": 1.0,
+  "nu_m2_s": 0.01,
+  "levels_nY": [
+    20,
+    40,
+    80,
+    160
+  ],
+  "Pr0.7": {
+    "G_exact": 0.49586568617544663,
+    "G_finest": 0.4958479503682862,
+    "G_rel_err_finest": -3.5767361313499e-05,
+    "order_G_last": 2.041965852189343,
+    "L2_theta_finest": 1.1323545123247635e-05,
+    "order_L2_theta_last": 2.049232507964829,
+    "G_spread_along_wall_finest": 0.00010640032884107682
+  },
+  "Pr1": {
+    "G_exact": 0.5704652537539857,
+    "G_finest": 0.5704442696304903,
+    "G_rel_err_finest": -3.6784227185227e-05,
+    "order_G_last": 2.0411022096891065,
+    "L2_theta_finest": 1.1278839833295362e-05,
+    "order_L2_theta_last": 2.058038839434807,
+    "G_spread_along_wall_finest": 0.00013504538650090607
+  },
+  "Pr7": {
+    "G_exact": 1.178375012574447,
+    "G_finest": 1.178324649928511,
+    "G_rel_err_finest": -4.273906472784805e-05,
+    "order_G_last": 2.0466755399703986,
+    "L2_theta_finest": 1.2388532264508882e-05,
+    "order_L2_theta_last": 2.1814199914648316,
+    "G_spread_along_wall_finest": 0.0003804914555446259
+  }
+}
