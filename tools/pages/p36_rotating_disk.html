@@ -198,14 +198,15 @@ $$2F + H' = 0, \qquad F'' = F^2 - G^2 + HF', \qquad G'' = 2FG + HG', \qquad P' =
       `<td class="num">${f4(conv.Fp0[i])}</td><td class="num">${f4(conv.Gp0[i])}</td><td class="num">${f4(conv.Hinf[i])}</td><td class="num">${x(conv.err_torque[i])}</td></tr>`);
     t += `<tr><td>exact</td><td></td><td></td><td></td><td></td><td class="num">${f4(exact.Fp0)}</td><td class="num">${f4(exact.Gp0)}</td><td class="num">${f4(exact.Htop)}</td><td class="num">0</td></tr>`;
     $("ctab").innerHTML = t + "</table>";
-    const k = conv.nr.length - 1, pc = v => (100 * Math.abs(v)).toFixed(v && Math.abs(v) < 1e-3 ? 3 : 2) + "%";
-    $("cbox").innerHTML = `<p><b>Reading the results</b> (finest mesh, n<sub>r</sub> = ${conv.nr[k]}).</p><ul>` +
+    const last = conv.nr.length - 1, i64 = conv.nr.indexOf(64), k = i64 >= 0 ? i64 : last, pc = v => (100 * Math.abs(v)).toFixed(v && Math.abs(v) < 1e-3 ? 3 : 2) + "%";
+    $("cbox").innerHTML = `<p><b>Reading the results</b> (orders from n<sub>r</sub> = ${conv.nr[k - 1]} to ${conv.nr[k]}).</p><ul>` +
       `<li><b>Swirl</b> $v_\\theta$: $L_2$ error ${x(conv.L2_G[k])} of $\\Omega R$, order ${o(conv.p_L2_G[k])}.</li>` +
       `<li><b>Radial and axial</b> velocities: order ${o(conv.p_L2far_F[k])} and ${o(conv.p_L2far_H[k])} away from the axis. The prism cells on the axis converge more slowly, which pulls the all-cell orders down (${o(conv.p_L2_F[k])}, ${o(conv.p_L2_H[k])}).</li>` +
       `<li><b>Pressure</b> $P$: order ${o(conv.p_L2far_Pi[k])} for $R/4 < r < 0.9R$. Next to the axis and the outer patch it is only first order (all cells: ${o(conv.p_L2_Pi[k])}).</li>` +
       `<li><b>Wall gradients</b> from a quadratic through the wall and two cells are first order: $F'(0)$ = ${f4(conv.Fp0[k])} (${pc(conv.err_Fp0[k] / exact.Fp0)} high). Richardson on the last two meshes gives ${f4(conv.Fp0_rich[k])} (exact ${f4(exact.Fp0)}). $G'(0)$ is much less sensitive: the fit gives ${f4(conv.Gp0[k])}, ${pc((conv.Gp0[k] - exact.Gp0) / exact.Gp0)} off.</li>` +
       `<li><b>Torque</b> summed over the disk faces: ${pc(conv.err_torque[k])} off the exact torque on the same faceted disk, order ${o(conv.p_err_torque[k])}.</li>` +
-      `<li><b>Pumping</b>: $H$ in the top cells ${f4(conv.Hinf[k])} against ${f4(exact.Htop)} for the truncated domain ($H(\\infty)$ = ${f4(book.Hinf)}).</li></ul>`;
+      `<li><b>Pumping</b>: $H$ in the top cells ${f4(conv.Hinf[k])} against ${f4(exact.Htop)} for the truncated domain ($H(\\infty)$ = ${f4(book.Hinf)}).</li>` +
+      (last > k ? `<li><b>Error floor at n<sub>r</sub> = ${conv.nr[last]}:</b> the field errors stop falling at about ${x(conv.L2far_G[last])} of $\\Omega R$ (swirl, away from the axis), so the orders above come from the coarser pair. The floor is a few parts per million of the disk speed. Its source is not pinned down: candidates are the linear interpolation of the mapped outer profile and the last digits of the steady solve (residuals $10^{-11}$, and the solution still drifted by $3\\times10^{-6}$ m/s RMS between iterations 7 000 and 16 000).</li>` : "") + `</ul>`;
     if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$("cbox")]);
   }
   $("cmesh").addEventListener("change", drawCmp); $("cq").addEventListener("change", drawCmp);
