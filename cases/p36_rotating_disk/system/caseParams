@@ -1,0 +1,17 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P36: von Karman rotating disk (simpleFoam, axisymmetric, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// SI units. Omega = 1 rad/s, nu = 1e-4 m^2/s -> length scale sqrt(nu/Omega) = 0.01 m
+R       0.1;     // outer radius of the domain [m]  (Omega R^2/nu = 100)
+Z       0.12;    // domain height [m]  (zeta = 12)
+nr      16;      // radial cells     (overwritten by Allrun)
+nz      48;      // axial cells      (overwritten by Allrun)
+gz      20;      // last/first axial cell size (cells cluster at the disk)
