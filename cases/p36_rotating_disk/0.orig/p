@@ -1,0 +1,24 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P36: von Karman rotating disk (simpleFoam, axisymmetric, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+// kinematic pressure p/rho [m^2/s^2], zero at the disk centre.
+// Exact: p = nu Omega Pi(zeta), Pi = H' - H^2/2, independent of r.
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    disk   { type fixedFluxPressure; value uniform 0; }  // dp/dz != 0 at the wall
+    top    { type fixedValue; value uniform @PTOP@; }   // nu Omega Pi(Z), set by Allrun
+    outer  { type fixedFluxPressure; value uniform 0; }  // U is fixed here; zeroGradient would make p O(h)
+    front  { type wedge; }
+    back   { type wedge; }
+    axis   { type empty; }
+}

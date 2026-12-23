@@ -1,0 +1,19 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P21: Blasius flat plate, delta, delta*, theta, Cf, CD (simpleFoam, OpenFOAM
+  ESI v2412). Same layout as cases/p20_flat_plate, run at Re_L = 1e5.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Scaled problem: U = 1 m/s, plate length L = 1 m, so Re_L = 1/nu.
+// Allrun overwrites these per run.
+ReL     100000;
+nu      1e-5;        // = U L / Re_L [m^2/s]
+H       0.158;        // domain height = 50/sqrt(Re_L) (about 10 delta_99 at x = L)
+XU      0.158;        // slip section upstream of the leading edge (= H)
+XD      0.158;        // symmetry (wake) section behind the trailing edge (= H)
