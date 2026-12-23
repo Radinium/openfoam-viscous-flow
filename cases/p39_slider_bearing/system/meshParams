@@ -1,0 +1,13 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P39: plane slider bearing, Reynolds lubrication (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+nX      100;        // cells along the pad (overwritten by Allrun)
+nY      10;         // cells across the film (overwritten by Allrun)
