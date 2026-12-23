@@ -1,0 +1,34 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P12b: Taylor vortices, axisymmetric with swirl (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setExprFieldsDict;
+}
+
+// Start from circular Couette flow plus a small Taylor-vortex-shaped kick.
+expressions
+(
+    U
+    {
+        field       U;
+        dimensions  [0 1 -1 0 0 0 0];
+        variables
+        (
+            "r = mag(vector(pos().x(), pos().y(), 0))"
+            "A = -OMEGA/3"
+            "B = OMEGA/3"
+            "s = sin(pi()*(r - 0.5)/0.5)"
+            "ut = A*r + B/r"
+            "ur = 1e-3*s*cos(2*pi()*pos().z())"
+            "uz = -1e-3*0.5/pi()*sin(2*pi()*pos().z())*(s/r + pi()/0.5*cos(pi()*(r - 0.5)/0.5))"
+        );
+        expression
+        #{
+            vector(ur*pos().x()/r - ut*pos().y()/r, ur*pos().y()/r + ut*pos().x()/r, uz)
+        #};
+    }
+);

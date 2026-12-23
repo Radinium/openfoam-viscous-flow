@@ -1,0 +1,51 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P12: flow between rotating concentric cylinders (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+#include "caseParams"
+
+application     simpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         20000;
+deltaT          1;
+writeControl    timeStep;
+writeInterval   20000;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+
+functions
+{
+    torque
+    {
+        type            forces;
+        libs            (forces);
+        writeControl    onEnd;
+        patches         (inner outer);
+        rho             rhoInf;
+        rhoInf          1;
+        CofR            (0 0 0);
+        log             true;
+    }
+    torqueInner
+    {
+        $torque;
+        patches         (inner);
+    }
+    torqueOuter
+    {
+        $torque;
+        patches         (outer);
+    }
+}
