@@ -1,0 +1,26 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P17: Stokes' second problem, oscillating plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     icoFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         3;        // three periods
+deltaT          0.01;     // overwritten by Allrun (dt halves with the cell size)
+writeControl    runTime;
+writeInterval   0.125;    // 8 phases per period
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;

@@ -2,3 +2,11 @@ cases/*/runs/
 __pycache__/
 .ipynb_checkpoints/
 *.pyc
+# generated: tools/build_notebook.py, tools/build_lite.sh, tools/check_lite.py
+afd_problems.ipynb
+_site/
+_check/
+_lite_content/
+_lite_wheels/
+.jupyterlite.doit.db
+tools/lite/.cache/

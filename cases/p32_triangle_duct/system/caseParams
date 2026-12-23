@@ -1,0 +1,16 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P32: laminar flow in an equilateral-triangle duct (laplacianFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Allrun overwrites N per run.
+a       1;       // side of the triangle [m]
+nu      0.01;    // kinematic viscosity [m^2/s]
+K       0.36;    // -(1/rho) dp/dx [m/s^2]; centreline speed K h^2/(27 nu) = 1 m/s
+N       16;      // cells per block edge (3 blocks)

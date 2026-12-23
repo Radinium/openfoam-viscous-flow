@@ -1,0 +1,18 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P32: laminar flow in an equilateral-triangle duct (laplacianFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    T { solver PCG; preconditioner DIC; tolerance 1e-14; relTol 0; }
+}
+
+// iterate the explicit non-orthogonal correction to convergence (max angle 28 deg)
+SIMPLE { nNonOrthogonalCorrectors 40; }
