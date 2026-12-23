@@ -1,0 +1,49 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P11: Couette flow with viscous heating (simpleFoam + laplacianFoam, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    p
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-14;
+        relTol          0;
+    }
+    pFinal
+    {
+        $p;
+    }
+    T
+    {
+        $p;                            // pure Laplacian: symmetric
+    }
+    U
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-15;
+        relTol          0;
+    }
+}
+
+PISO
+{
+    nCorrectors     2;
+    nNonOrthogonalCorrectors 0;
+    pRefCell        0;
+    pRefValue       0;
+}
+
+SIMPLE                             // laplacianFoam reads this
+{
+    nNonOrthogonalCorrectors 0;
+}

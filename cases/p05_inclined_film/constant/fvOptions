@@ -1,0 +1,31 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P5: gravity-driven film on an inclined plane (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// Gravity as a body force per unit mass (kinematic momentum equation).
+// x along the plate (downhill), y normal to it. Only the along-plate part
+// g sin(beta) is applied here. The normal part -g cos(beta) is balanced
+// exactly by the hydrostatic pressure p_hyd = g cos(beta) (h - y), so it is
+// taken out analytically (p here is p - p_hyd, like p_rgh in buoyant solvers).
+// Putting the full vector here also works but leaves spurious wall-normal
+// velocities near the wall and the surface (see error-log.md).
+#include "$FOAM_CASE/system/caseParams"
+
+gravity
+{
+    type            vectorSemiImplicitSource;
+    active          yes;
+    selectionMode   all;
+    volumeMode      specific;
+    sources
+    {
+        U           (( #eval{ $g*sin(degToRad($beta)) } 0 0 ) 0);
+    }
+}

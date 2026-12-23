@@ -4,6 +4,7 @@
 # make p19          P19 porous channel (injection/suction)
 # make p33          P33 power-law Poiseuille/Couette
 # make p15          P15 Stokes' first problem (and p15-post)
+# make p11          P11 Couette viscous heating (and p11-post)
 # make p22          P22 Falkner-Skan wedge flows (and p22-post)
 # make p14          P14 Hiemenz stagnation-point flow (and p14-post)
 # make p16          P16 stagnation-point heat transfer (and p16-post)
@@ -16,12 +17,14 @@
 # make p35          P35 laminar plane jet and wake (and p35-post)
 # make p20          P20/P23/P24 laminar flat plate, Re sweep + grid study (and p20-post)
 # make p37          P37 belt drag-out film (and p37-post)
+# make p08          P08 (and p08-post)
+# make p05          P5 inclined film (and p05-post)
 # make p38          P38 porous cylinder radial flow (and p38-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p10 p12 p13 p14 p15 p16 p17 p19 p20 p22 p31 p32 p33 p35 p37 p38 p41
+PROBLEMS = p01 p05 p08 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p27 p31 p32 p33 p35 p37 p38 p41
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -47,10 +50,16 @@ p15:
 p15-post:
 	$(PY) post/p15_post.py
 
+p11:
+	cases/p11_couette_heating/Allrun
+	cases/p11_couette_heating/Allrun sweep
+	$(MAKE) p11-post
+
+p11-post:
+	$(PY) post/p11_post.py
 p22:
 	cases/p22_falkner_skan/Allrun
 	$(MAKE) p22-post
-
 p22-post:
 	$(PY) post/p22_post.py
 p14:
@@ -106,13 +115,21 @@ p20:
 	$(MAKE) p20-post
 p20-post:
 	$(PY) post/p20_post.py
-
 p37:
 	cases/p37_belt_dragout/Allrun
 	$(MAKE) p37-post
-
 p37-post:
 	$(PY) post/p37_post.py
+p08:
+	cases/p08_channel_vorticity/Allrun
+	$(MAKE) p08-post
+p08-post:
+	$(PY) post/p08_post.py
+p05:
+	cases/p05_inclined_film/Allrun
+	$(MAKE) p05-post
+p05-post:
+	$(PY) post/p05_post.py
 
 p38:
 	cases/p38_porous_cylinder/Allrun
@@ -146,3 +163,12 @@ p31:
 	$(MAKE) p31-post
 p31-post:
 	$(PY) post/p31_post.py
+p27:
+	cases/p27_shear_layer/Allrun
+	$(MAKE) p27-post
+p27-post:
+	$(PY) post/p27_post.py
+# P40 momentum integral with transpiration (no OpenFOAM): exact BL solve + page build
+p40:
+	$(PY) post/p40_post.py
+	$(PY) post/p40_build_page.py
