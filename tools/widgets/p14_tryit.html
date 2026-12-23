@@ -1,0 +1,62 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>strain rate a [1/s] <input id="p14-a" type="range" min="0.1" max="10" step="0.1" value="1"> <span id="p14-a-v"></span></label>
+ <label>log<sub>10</sub>&nbsp;&nu; [m²/s] <input id="p14-nu" type="range" min="-6" max="-1" step="0.25" value="-2"> <span id="p14-nu-v"></span></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p14-c1" style="width:45%;min-width:280px;height:330px"></canvas>
+ <canvas id="p14-c2" style="width:55%;min-width:300px;height:330px"></canvas>
+</div>
+<div id="p14-out" style="font-family:monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  // f''' + f f'' + 1 - f'^2 = 0 by RK4 from the known f''(0); table on 0 <= eta <= 7
+  const FPP0 = 1.2325876568203682, BETA = 0.6479004743896875, h = 0.005, n = 1400;
+  const E = [], F = [], FP = [];
+  (function () {
+    let y = [0, 0, FPP0];
+    const rhs = s => [s[1], s[2], -s[0] * s[2] - 1 + s[1] * s[1]];
+    const add = (a, b, c) => a.map((v, i) => v + c * b[i]);
+    for (let k = 0; k <= n; k++) {
+      E.push(k * h); F.push(y[0]); FP.push(y[1]);
+      const k1 = rhs(y), k2 = rhs(add(y, k1, h / 2)), k3 = rhs(add(y, k2, h / 2)), k4 = rhs(add(y, k3, h));
+      y = y.map((v, i) => v + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+    }
+  })();
+  const fAt = e => { if (e >= 7) return e - BETA; const k = Math.min(Math.floor(e / h), n - 1), t = e / h - k; return F[k] + t * (F[k + 1] - F[k]); };
+  function draw() {
+    const a = +$("p14-a").value, nu = Math.pow(10, +$("p14-nu").value), ell = Math.sqrt(nu / a);
+    $("p14-a-v").textContent = a.toFixed(1); $("p14-nu-v").textContent = nu.toExponential(2);
+    const d99 = 2.3794 * ell, H = 5 * ell, X = 5 * ell;
+    // left: profile u/(a x) and v/sqrt(a nu) against y
+    mp.plot($("p14-c1"), {xlabel: "[-]", ylabel: "y [mm]", xlim: [0, 2.5], ylim: [0, H * 1e3],
+      series: [{x: FP, y: E.map(e => e * ell * 1e3), label: "u/(a x) = f'"},
+               {x: F, y: E.map(e => e * ell * 1e3), label: "-v/sqrt(a nu) = f"},
+               {x: [0, 2.5], y: [d99 * 1e3, d99 * 1e3], color: "#888", dash: [4, 4], width: 1, label: "delta99"}]});
+    // right: streamlines psi = sqrt(a nu) x f(eta) = const (viscous) and the inviscid psi = a x y
+    const ser = [];
+    for (let j = 1; j <= 8; j++) {
+      const c = Math.sqrt(a * nu) * X * fAt(5) * j / 9;           // psi levels
+      const xs = [], ys = [], xi = [], yi = [];
+      for (let k = 1; k <= 400; k++) {
+        const e = 5 * k / 400, fx = c / (Math.sqrt(a * nu) * fAt(e));
+        if (fx <= X * 1.001) { xs.push(fx * 1e3); ys.push(e * ell * 1e3); }
+        const yy = e * ell, xx = c / (a * yy);
+        if (xx <= X * 1.001) { xi.push(xx * 1e3); yi.push(yy * 1e3); }
+      }
+      ser.push({x: xs, y: ys, color: "#1f77b4", label: j === 1 ? "streamlines, Hiemenz" : undefined});
+      ser.push({x: xi, y: yi, color: "#bbb", dash: [4, 3], width: 1, label: j === 1 ? "inviscid psi = a x y" : undefined});
+    }
+    ser.push({x: [0, X * 1e3], y: [d99 * 1e3, d99 * 1e3], color: "#d62728", dash: [2, 3], width: 1, label: "delta99 (same for all x)"});
+    mp.plot($("p14-c2"), {xlabel: "x [mm]", ylabel: "y [mm]", xlim: [0, X * 1e3], ylim: [0, H * 1e3], series: ser});
+    $("p14-out").textContent =
+      `viscous length sqrt(nu/a) = ${(ell * 1e3).toPrecision(4)} mm:  delta99 = ${(d99 * 1e3).toPrecision(4)} mm,  delta* = ${(BETA * ell * 1e3).toPrecision(4)} mm (independent of x)\n` +
+      `wall shear tau_w/rho = ${FPP0.toFixed(4)} x a^1.5 nu^0.5 x = ${(FPP0 * Math.pow(a, 1.5) * Math.sqrt(nu)).toExponential(3)} x  [m²/s² with x in m]`;
+  }
+  ["p14-a", "p14-nu"].forEach(id => $(id).addEventListener("input", draw));
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>

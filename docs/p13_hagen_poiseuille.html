@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P13: Hagen-Poiseuille flow in a round pipe</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .ex { margin: 18px 0; }
+  /* playground */
+  .play { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: crosshair; touch-action: none; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 12px; font-size: .88rem; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .chk { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .chk label { margin: 0; color: var(--fg); }
+  .ctrl { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 18px; margin: 8px 0; font-size:.92rem; }
+  @media (max-width: 760px) { .ctrl { grid-template-columns: 1fr; } }
+  .ctrl label { display:block; color: var(--muted); }
+  .ctrl input[type=range], .ctrl select { width: 100%; }
+  .ctrl b { color: var(--fg); font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 500; }
+  .plots { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .plots { grid-template-columns: 1fr; } }
+  canvas.plot { width:100%; height: 320px; cursor: default; }
+  canvas.tall { height: 420px; }
+  .btn { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .warn { color: var(--orange); font-weight: 600; }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P13: Hagen-Poiseuille flow in a round pipe</h1>
+<p class="goal">Goal: derive the parabolic pipe profile, the flow rate $Q \propto R^4$, the wall shear, the laminar friction factor $f = 64/Re$ and the energy balance, and check OpenFOAM (<code>pimpleFoam</code> on an axisymmetric wedge, ESI v2412) against them on five meshes, including the start-up from rest. Every plot is live.</p>
+
+<h2>1. Notes</h2>
+<p>Steady, laminar, fully developed flow in a straight pipe of radius $R$ driven by a constant pressure gradient: $u = u(r)$, $v = w = 0$. The axial momentum equation in cylindrical coordinates reduces to</p>
+$$0 = -\frac{dp}{dx} + \mu\,\frac1r\frac{d}{dr}\!\left(r\frac{du}{dr}\right), \qquad u(R) = 0, \quad u(0) \text{ finite}.$$
+<p>Integrating once, $r\,du/dr = \frac{1}{2\mu}\frac{dp}{dx}r^2 + C_1$, and $C_1 = 0$ so that $du/dr$ stays finite on the axis. Integrating again and applying no slip:</p>
+$$u(r) = u_{max}\left(1 - \frac{r^2}{R^2}\right), \qquad u_{max} = -\frac{R^2}{4\mu}\frac{dp}{dx} = \frac{GR^2}{4\nu}, \qquad G = -\frac1\rho\frac{dp}{dx}.$$
+<ul>
+<li><b>Flow rate</b>: $Q = \int_0^R u\,2\pi r\,dr = \dfrac{\pi R^4}{8\mu}\left(-\dfrac{dp}{dx}\right)$, so $\bar u = Q/\pi R^2 = u_{max}/2$. Halving the radius cuts the flow 16 times at the same pressure drop.</li>
+<li><b>Wall shear</b>: $\tau_w = \mu\left|\dfrac{du}{dr}\right|_R = \dfrac{2\mu u_{max}}{R} = \dfrac{R}{2}\left(-\dfrac{dp}{dx}\right)$. The second form is just the force balance on a slug of fluid, $\pi R^2\Delta p = 2\pi RL\,\tau_w$, and holds for turbulent flow too.</li>
+<li><b>Friction factor</b> (Darcy): $f = \dfrac{-dp/dx\;D}{\frac12\rho\bar u^2} = \dfrac{8\tau_w}{\rho\bar u^2} = \dfrac{64}{Re}$, with $Re = \bar uD/\nu$.</li>
+<li><b>Energy</b>: the pumping power per unit length, $Q(-dp/dx)$, equals the viscous dissipation $\int_0^R\mu(du/dr)^2\,2\pi r\,dr = 2\pi\mu u_{max}^2$. All the work done by the pressure becomes heat.</li>
+<li><b>Validity</b>: laminar up to $Re \approx 2300$ in ordinary pipes; fully developed only beyond the entrance length $L_e \approx 0.06\,Re\,D$.</li>
+</ul>
+<h3>Start-up from rest</h3>
+<p>If $G$ is switched on at $t = 0$, separation of variables in $r$ gives Bessel functions (Szymanski, 1932):</p>
+$$\frac{u}{u_{max}} = 1 - \eta^2 - \sum_{n=1}^\infty \frac{8\,J_0(\lambda_n\eta)}{\lambda_n^3 J_1(\lambda_n)}\,e^{-\lambda_n^2\nu t/R^2}, \qquad \eta = \frac rR, \quad J_0(\lambda_n) = 0.$$
+<p>The slowest mode, $\lambda_1 = 2.405$, decays with time constant $R^2/(5.78\,\nu)$.</p>
+
+<h2>2. Reference solution: explore it</h2>
+<div class="ctrl">
+  <div><label>pipe diameter $D$: <b id="dia_val"></b></label><input type="range" id="dia" min="-1" max="2" step="0.05" value="1"></div>
+  <div><label>mean velocity $\bar u$: <b id="um_val"></b></label><input type="range" id="um" min="-3" max="0.5" step="0.05" value="-1"></div>
+  <div><label>fluid</label><select id="fluid"><option value="water">water, 20 °C</option><option value="oil">engine oil, 40 °C</option><option value="blood">blood (as Newtonian)</option><option value="glyc">glycerol, 20 °C</option><option value="air">air, 20 °C</option></select></div>
+</div>
+<div class="plots">
+  <canvas id="cRef" class="plot"></canvas>
+  <canvas id="cMoody" class="plot"></canvas>
+</div>
+<div class="readout" id="refOut"></div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+<tr><th>Item</th><th>Choice</th></tr>
+<tr><td>Solver</td><td><code>pimpleFoam</code> (laminar) from rest to $t = 5$ s (29 times the slowest time constant, 0.17 s), backward time stepping, $\Delta t = 5$ ms, PISO 2 correctors</td></tr>
+<tr><td>Parameters</td><td>$R = 10$ mm, $\nu = 10^{-4}$ m$^2$/s, $u_{max} = 10$ mm/s, so $G = 4\nu u_{max}/R^2 = 0.04$ m/s$^2$ and $Re = \bar uD/\nu = 1$</td></tr>
+<tr><td>Mesh</td><td>5° axisymmetric wedge (<code>front</code>/<code>back</code> of type <code>wedge</code>, axis collapsed), uniform in $r$, $n_r$ = 8, 16, 32, 64, 128; one cell along $x$ (<code>cyclic</code>, length $R$). Wall points at $(R, \pm R\tan 2.5°)$ so the mid-plane radius is exactly $R$ (see P9)</td></tr>
+<tr><td>Pressure gradient</td><td><code>vectorSemiImplicitSource</code> adds $G$ along $x$; with cyclic $x$ the solver's own $p$ stays zero (level fixed by <code>pRefCell</code>)</td></tr>
+<tr><td>Wall</td><td><code>noSlip</code>; <code>p</code> <code>zeroGradient</code>; <code>wallShearStress</code></td></tr>
+<tr><td>Full pipe</td><td>sums over the wedge are multiplied by $\pi/\tan 2.5° = 71.95$ (a wedge cell at radius $r$ is $2r\tan 2.5°$ wide, the full ring $2\pi r$), not by $360/5 = 72$</td></tr>
+</table>
+
+<h2>4. Comparison with the exact profile</h2>
+<div class="ctrl">
+  <div><label>mesh: <b id="mesh_val"></b></label><input type="range" id="mesh" min="0" max="4" step="1" value="0"></div>
+  <div><label>show</label><select id="view"><option value="u">velocity profile</option><option value="e">error u − u_exact</option></select></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cCmp" class="plot"></canvas>
+  <div class="readout" id="cmpOut"></div>
+</div>
+<p>The cell centres are volume centroids, which on a wedge sit slightly outside the middle of each radial interval ($\bar r = \frac23\frac{r_2^3-r_1^3}{r_2^2-r_1^2}$); the comparison is made there. The error is largest in the axis cell, a triangle in the meridian plane, and falls as $1/n_r^2$ everywhere.</p>
+
+<h2>5. Start-up from rest</h2>
+<div class="ctrl">
+  <div><label>time $t$: <b id="time_val"></b></label><input type="range" id="time" min="0" max="9" step="1" value="0"></div>
+  <div><label>&nbsp;</label><button class="btn" id="play">play</button></div>
+  <div><label>series terms: <b id="nt_val"></b></label><input type="range" id="nt" min="1" max="30" step="1" value="30"></div>
+</div>
+<div class="plots">
+  <canvas id="cSt" class="plot"></canvas>
+  <div class="readout" id="stOut"></div>
+</div>
+
+<h2>6. Grid convergence and balances</h2>
+<div class="plots">
+  <canvas id="cConv" class="plot"></canvas>
+  <div><table id="convTab"></table></div>
+</div>
+<p>The wall shear equals $GR/2$ to round-off on every mesh, and the discrete dissipation $\sum_f \nu A_f(\Delta u)^2/\delta_f$ equals $G\,Q_h$ to round-off: both are exact consequences of the finite-volume momentum balance, so they hold whatever the grid error is. The flow rate and the friction factor (through $\bar u$) carry the second-order profile error.</p>
+
+<h2>7. Exercises</h2>
+<div class="ex"><b>E1.</b> A syringe needle has $D = 0.26$ mm and $L = 12$ mm. How much pressure does it take to push water through it at 0.1 mL/s, and is the flow laminar?
+<details><summary>Answer</summary><p>$\bar u = Q/(\pi D^2/4) = 10^{-7}/(5.31\times10^{-8}) = 1.88$ m/s, $Re = \bar uD/\nu = 1.88\times2.6\times10^{-4}/10^{-6} = 490$: laminar. $\Delta p = \frac{128\mu LQ}{\pi D^4} = \frac{128\times10^{-3}\times0.012\times10^{-7}}{\pi\times(2.6\times10^{-4})^4} = 1.07\times10^5$ Pa, about one atmosphere (entrance effects add more: $L_e \approx 0.06\,Re\,D = 7.6$ mm, a large part of the needle).</p></details></div>
+<div class="ex"><b>E2.</b> Show that the pumping power equals the dissipation.
+<details><summary>Answer</summary><p>$du/dr = -2u_{max}r/R^2$, so $\int_0^R\mu\left(\frac{du}{dr}\right)^2 2\pi r\,dr = \mu\frac{4u_{max}^2}{R^4}\,2\pi\frac{R^4}{4} = 2\pi\mu u_{max}^2$. The pumping power is $Q(-dp/dx) = \frac{\pi R^2u_{max}}{2}\cdot\frac{4\mu u_{max}}{R^2} = 2\pi\mu u_{max}^2$. Equal.</p></details></div>
+<div class="ex"><b>E3.</b> Why is $\tau_w = \frac R2(-dp/dx)$ true for turbulent pipe flow as well, but $f = 64/Re$ is not?
+<details><summary>Answer</summary><p>The first is a force balance on a fluid slug: the pressure force on its ends equals the shear force on its side, whatever the velocity profile. The second needs the profile itself, $\tau_w = 4\mu\bar u/R$, which only the laminar parabola gives; a turbulent profile is much steeper at the wall, so $f$ is larger (e.g. Blasius $0.316\,Re^{-1/4}$).</p></details></div>
+
+<h2>8. Takeaways</h2>
+<ul id="take"></ul>
+
+<footer>P13 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: the OpenFOAM results are embedded, the plots are drawn in your browser with plain JavaScript, and MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+/* miniplot.js: tiny dependency-free canvas plotting for the problem pages.
+   MP.plot(canvas, {series, xlabel, ylabel, title, logx, logy, xlim, ylim, legend})
+   series item: {x:[], y:[], color, label, mode:'line'|'dots'|'both', dash:[], width, r}
+   MP.field(canvas, {nx, ny, data (row-major, ny rows), extent:[x0,x1,y0,y1], vmin, vmax,
+                     cmap:'div'|'seq', mask(x,y)->bool, overlay(ctx, X, Y)})
+   MP.colors: palette. All drawing is redone on every call (cheap). */
+(function () {
+  const MP = {};
+  MP.colors = ['#1f6feb', '#cf222e', '#1a7f37', '#bc4c00', '#8250df', '#0a7f8f', '#6e7781'];
+
+  function setup(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function niceStep(span, n) {
+    const raw = span / Math.max(n, 1), p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / p;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+  }
+  function fmt(v, step) {
+    if (v === 0) return '0';
+    const a = Math.abs(v);
+    if (a >= 1e4 || a < 1e-3) return v.toExponential(0).replace('e+', 'e');
+    const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    return v.toFixed(Math.min(d, 6));
+  }
+  function supTxt(e) {
+    const m = { '-': '\u207b', '0': '\u2070', '1': '\u00b9', '2': '\u00b2', '3': '\u00b3', '4': '\u2074',
+                '5': '\u2075', '6': '\u2076', '7': '\u2077', '8': '\u2078', '9': '\u2079' };
+    return '10' + String(e).split('').map(c => m[c]).join('');
+  }
+
+  MP.plot = function (canvas, o) {
+    const { ctx, w, h } = setup(canvas);
+    const L = 62, R = 12, T = o.title ? 26 : 12, B = 44;
+    const pw = w - L - R, ph = h - T - B;
+    const tx = o.logx ? Math.log10 : (v => v), ty = o.logy ? Math.log10 : (v => v);
+    let xs = [], ys = [];
+    for (const s of o.series) for (let i = 0; i < s.x.length; i++) {
+      const X = s.x[i], Y = s.y[i];
+      if (!isFinite(X) || !isFinite(Y) || (o.logx && X <= 0) || (o.logy && Y <= 0)) continue;
+      xs.push(tx(X)); ys.push(ty(Y));
+    }
+    let [x0, x1] = o.xlim ? o.xlim.map(tx) : [Math.min(...xs), Math.max(...xs)];
+    let [y0, y1] = o.ylim ? o.ylim.map(ty) : [Math.min(...ys), Math.max(...ys)];
+    if (!(x1 > x0)) { x0 -= 0.5; x1 += 0.5; }
+    if (!(y1 > y0)) { const d = Math.abs(y0) * 0.1 || 0.5; y0 -= d; y1 += d; }
+    if (!o.ylim) { const d = (y1 - y0) * 0.05; y0 -= d; y1 += d; }
+    if (!o.xlim && o.padx) { const d = (x1 - x0) * 0.04; x0 -= d; x1 += d; }
+    const X = v => L + (tx(v) - x0) / (x1 - x0) * pw;
+    const Y = v => T + (1 - (ty(v) - y0) / (y1 - y0)) * ph;
+
+    ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#59636e'; ctx.strokeStyle = '#eaeef2'; ctx.lineWidth = 1;
+    // grid + ticks
+    function ticks(a0, a1, log, n) {
+      const out = [];
+      if (log) {
+        for (let e = Math.ceil(a0 - 1e-9); e <= Math.floor(a1 + 1e-9); e++) out.push({ v: e, lab: supTxt(e) });
+        if (out.length < 2) { const s = niceStep(Math.pow(10, a1) - Math.pow(10, a0), n);
+          out.length = 0; for (let v = Math.ceil(Math.pow(10, a0) / s) * s; v <= Math.pow(10, a1); v += s) out.push({ v: Math.log10(v), lab: fmt(v, s) }); }
+      } else {
+        const s = niceStep(a1 - a0, n);
+        for (let v = Math.ceil(a0 / s - 1e-9) * s; v <= a1 + 1e-9 * s; v += s) out.push({ v, lab: fmt(Math.abs(v) < s * 1e-9 ? 0 : v, s) });
+      }
+      return out;
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const t of ticks(x0, x1, o.logx, Math.max(3, pw / 80))) {
+      const px = L + (t.v - x0) / (x1 - x0) * pw;
+      ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke();
+      ctx.fillText(t.lab, px, T + ph + 4);
+    }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const t of ticks(y0, y1, o.logy, Math.max(3, ph / 50))) {
+      const py = T + (1 - (t.v - y0) / (y1 - y0)) * ph;
+      ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(L + pw, py); ctx.stroke();
+      ctx.fillText(t.lab, L - 4, py);
+    }
+    ctx.strokeStyle = '#8c959f'; ctx.strokeRect(L, T, pw, ph);
+    ctx.fillStyle = '#1f2328'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    if (o.xlabel) ctx.fillText(o.xlabel, L + pw / 2, h - 4);
+    if (o.title) { ctx.font = '600 13px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText(o.title, L + pw / 2, 4); ctx.font = '12px system-ui, sans-serif'; }
+    if (o.ylabel) { ctx.save(); ctx.translate(13, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(o.ylabel, 0, 0); ctx.restore(); }
+
+    // data
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+    o.series.forEach((s, k) => {
+      const c = s.color || MP.colors[k % MP.colors.length], mode = s.mode || 'line';
+      ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = s.width || 1.8; ctx.setLineDash(s.dash || []);
+      if (mode !== 'dots') {
+        ctx.beginPath(); let pen = false;
+        for (let i = 0; i < s.x.length; i++) {
+          const ok = isFinite(s.x[i]) && isFinite(s.y[i]) && !(o.logx && s.x[i] <= 0) && !(o.logy && s.y[i] <= 0);
+          if (!ok) { pen = false; continue; }
+          const px = X(s.x[i]), py = Y(s.y[i]);
+          if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+          pen = true;
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      if (mode !== 'line') {
+        const r = s.r || 3;
+        for (let i = 0; i < s.x.length; i++) {
+          if (!isFinite(s.x[i]) || !isFinite(s.y[i]) || (o.logx && s.x[i] <= 0) || (o.logy && s.y[i] <= 0)) continue;
+          ctx.beginPath(); ctx.arc(X(s.x[i]), Y(s.y[i]), r, 0, 2 * Math.PI);
+          if (s.hollow) { ctx.lineWidth = 1.3; ctx.stroke(); } else ctx.fill();
+        }
+      }
+    });
+    ctx.restore();
+
+    // legend
+    const lab = o.series.filter(s => s.label);
+    if (lab.length && o.legend !== false) {
+      ctx.font = '12px system-ui, sans-serif';
+      const lw = Math.max(...lab.map(s => ctx.measureText(s.label).width)) + 34, lh = 17;
+      const pos = o.legend || 'tr';
+      const bx = pos.includes('l') ? L + 8 : L + pw - lw - 8;
+      const by = pos.includes('b') ? T + ph - lab.length * lh - 10 : T + 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.strokeStyle = '#d0d7de';
+      ctx.fillRect(bx, by, lw, lab.length * lh + 6); ctx.strokeRect(bx, by, lw, lab.length * lh + 6);
+      lab.forEach((s, i) => {
+        const k = o.series.indexOf(s), c = s.color || MP.colors[k % MP.colors.length], yy = by + 12 + i * lh;
+        ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = s.width || 1.8;
+        if ((s.mode || 'line') !== 'dots') { ctx.setLineDash(s.dash || []); ctx.beginPath(); ctx.moveTo(bx + 6, yy); ctx.lineTo(bx + 24, yy); ctx.stroke(); ctx.setLineDash([]); }
+        if ((s.mode || 'line') !== 'line') { ctx.beginPath(); ctx.arc(bx + 15, yy, 3, 0, 2 * Math.PI); s.hollow ? ctx.stroke() : ctx.fill(); }
+        ctx.fillStyle = '#1f2328'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s.label, bx + 30, yy);
+      });
+    }
+    return { X, Y, L, T, pw, ph };
+  };
+
+  // diverging blue-white-red and sequential (viridis-like) colour maps
+  function cmapDiv(t) {
+    t = Math.min(1, Math.max(0, t));
+    const a = [33, 102, 172], m = [247, 247, 247], b = [178, 24, 43];
+    const [p, q, s] = t < 0.5 ? [a, m, t * 2] : [m, b, (t - 0.5) * 2];
+    return p.map((v, i) => Math.round(v + (q[i] - v) * s));
+  }
+  const VIR = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+  function cmapSeq(t) {
+    t = Math.min(1, Math.max(0, t)) * (VIR.length - 1);
+    const i = Math.min(VIR.length - 2, Math.floor(t)), s = t - i;
+    return VIR[i].map((v, k) => Math.round(v + (VIR[i + 1][k] - v) * s));
+  }
+  MP.cmap = { div: cmapDiv, seq: cmapSeq };
+
+  MP.field = function (canvas, o) {
+    const { ctx, w, h } = setup(canvas);
+    const [x0, x1, y0, y1] = o.extent;
+    const L = 46, R = 70, T = o.title ? 24 : 10, B = 36;
+    let pw = w - L - R, ph = h - T - B;
+    if (o.equal) { const s = Math.min(pw / (x1 - x0), ph / (y1 - y0)); pw = s * (x1 - x0); ph = s * (y1 - y0); }
+    const X = x => L + (x - x0) / (x1 - x0) * pw, Y = y => T + (1 - (y - y0) / (y1 - y0)) * ph;
+    const cm = o.cmap === 'seq' ? cmapSeq : cmapDiv;
+    const dpr = window.devicePixelRatio || 1;
+    const iw = Math.max(1, Math.round(pw * dpr)), ih = Math.max(1, Math.round(ph * dpr));
+    const img = ctx.createImageData(iw, ih);
+    for (let j = 0; j < ih; j++) {
+      const yv = y1 - (j + 0.5) / ih * (y1 - y0);
+      for (let i = 0; i < iw; i++) {
+        const xv = x0 + (i + 0.5) / iw * (x1 - x0);
+        const k = 4 * (j * iw + i);
+        if (o.mask && o.mask(xv, yv)) { img.data[k] = img.data[k + 1] = img.data[k + 2] = 200; img.data[k + 3] = 255; continue; }
+        const v = o.value(xv, yv);
+        const c = cm((v - o.vmin) / (o.vmax - o.vmin));
+        img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, Math.round(L * dpr), Math.round(T * dpr));
+    ctx.strokeStyle = '#8c959f'; ctx.strokeRect(L, T, pw, ph);
+    ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#1f2328';
+    if (o.title) { ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = '600 13px system-ui, sans-serif'; ctx.fillText(o.title, L + pw / 2, 4); ctx.font = '12px system-ui, sans-serif'; }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    if (o.xlabel) ctx.fillText(o.xlabel, L + pw / 2, T + ph + 18);
+    ctx.fillStyle = '#59636e';
+    const sx = niceStep(x1 - x0, 5), sy = niceStep(y1 - y0, 4);
+    for (let v = Math.ceil(x0 / sx) * sx; v <= x1 + 1e-9; v += sx) ctx.fillText(fmt(v, sx), X(v), T + ph + 3);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = Math.ceil(y0 / sy) * sy; v <= y1 + 1e-9; v += sy) ctx.fillText(fmt(v, sy), L - 4, Y(v));
+    if (o.ylabel) { ctx.save(); ctx.translate(11, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillStyle = '#1f2328'; ctx.fillText(o.ylabel, 0, 0); ctx.restore(); }
+    // colour bar
+    const cbx = L + pw + 12, cbw = 12;
+    for (let j = 0; j < ph; j++) { const c = cm(1 - j / ph); ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(cbx, T + j, cbw, 1.5); }
+    ctx.strokeStyle = '#8c959f'; ctx.strokeRect(cbx, T, cbw, ph);
+    ctx.fillStyle = '#59636e'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const sv = (o.vmax - o.vmin);
+    [0, 0.5, 1].forEach(f => ctx.fillText(fmt(o.vmin + f * sv, sv / 4), cbx + cbw + 3, T + (1 - f) * ph));
+    if (o.overlay) { ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); o.overlay(ctx, X, Y); ctx.restore(); }
+    return { X, Y, L, T, pw, ph };
+  };
+
+  // contour lines of f on a grid (marching squares, straight segments)
+  MP.contours = function (ctx, X, Y, f, ext, n, levels, style) {
+    const [x0, x1, y0, y1] = ext, nx = n, ny = Math.round(n * (y1 - y0) / (x1 - x0)) || n;
+    const gx = i => x0 + i / nx * (x1 - x0), gy = j => y0 + j / ny * (y1 - y0);
+    const F = [];
+    for (let j = 0; j <= ny; j++) { const r = []; for (let i = 0; i <= nx; i++) r.push(f(gx(i), gy(j))); F.push(r); }
+    ctx.strokeStyle = (style && style.color) || '#1f2328'; ctx.lineWidth = (style && style.width) || 0.8;
+    for (const lv of levels) {
+      ctx.beginPath();
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const v = [F[j][i], F[j][i + 1], F[j + 1][i + 1], F[j + 1][i]];
+        if (v.some(q => !isFinite(q))) continue;
+        const p = [[gx(i), gy(j)], [gx(i + 1), gy(j)], [gx(i + 1), gy(j + 1)], [gx(i), gy(j + 1)]];
+        const pts = [];
+        for (let e = 0; e < 4; e++) {
+          const a = v[e] - lv, b = v[(e + 1) % 4] - lv;
+          if ((a < 0) !== (b < 0)) { const s = a / (a - b), A = p[e], Bp = p[(e + 1) % 4]; pts.push([A[0] + s * (Bp[0] - A[0]), A[1] + s * (Bp[1] - A[1])]); }
+        }
+        for (let k = 0; k + 1 < pts.length; k += 2) { ctx.moveTo(X(pts[k][0]), Y(pts[k][1])); ctx.lineTo(X(pts[k + 1][0]), Y(pts[k + 1][1])); }
+      }
+      ctx.stroke();
+    }
+  };
+
+  // bind a range input to a label and a callback; returns the input
+  MP.slider = function (id, onchange, fmtfn) {
+    const el = document.getElementById(id), out = document.getElementById(id + '_val');
+    const upd = () => { if (out) out.textContent = fmtfn ? fmtfn(+el.value) : el.value; onchange(+el.value); };
+    el.addEventListener('input', upd);
+    return { el, update: upd };
+  };
+  window.MP = MP;
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = {"params":{"R":0.01,"nu":0.0001,"Umax":0.01,"G":0.04000000000000001,"Re":1.0,"wedge":5.0},"summary":{"solver":"pimpleFoam to steady state, axisymmetric 5 deg wedge (OpenFOAM ESI v2412)","R_m":0.01,"nu_m2_s":0.0001,"Umax_m_s":0.01,"G_m_s2":0.04000000000000001,"Re":1.0,"meshes":[8,16,32,64,128],"finest":{"nr":128,"Linf_u":4.220457171886377e-05,"L2_u":1.137396267907352e-05,"err_Q":3.0515444323864216e-05,"err_f":-6.102810818386928e-05},"order_last":{"L2_u":2.0001442673246848,"err_Q":1.9997413120681582},"max_abs_err_tau_all":1.300015650684827e-11,"max_abs_Phi_minus_GQ_all":1.7985946065834924e-11},"conv":{"nr":[8.0,16.0,32.0,64.0,128.0],"L2_u":[0.0029064765,0.000728132,0.00018203352,4.55004e-05,1.1373963e-05],"Linf_u":[0.0037345679,0.0013473924,0.00044964518,0.00014061429,4.2204572e-05],"axis_err":[-0.0035857661,-0.0013473924,-0.00044964518,-0.00014061429,-4.2204572e-05],"max_abs_v":[9.1016708e-19,1.1696887e-18,2.5567341e-18,2.1354805e-18,3.1777438e-18],"Q":[1.5829389e-06,1.5738548e-06,1.5715626e-06,1.570988e-06,1.5708443e-06],"err_Q":[0.0077302327,0.0019471025,0.00048784976,0.00012203989,3.0515444e-05],"tau_w":[0.0002,0.0002,0.0002,0.0002,0.0002],"err_tau":[-3.0020431e-13,-9.0016883e-13,-3.0501157e-12,-7.0001782e-12,-1.3000157e-11],"f":[63.021886,63.751497,63.937601,63.984382,63.996094],"err_f":[-0.015283026,-0.0038828609,-0.000974986,-0.00024403512,-6.1028108e-05],"Phi":[6.3317558e-08,6.2954193e-08,6.2862506e-08,6.2839521e-08,6.283377e-08],"err_Phi":[0.0077302327,0.0019471025,0.00048784976,0.00012203988,3.0515426e-05],"Phi_minus_GQ":[-3.8358206e-13,-1.2290169e-12,-4.2170711e-12,-9.7082342e-12,-1.7985946e-11],"p_L2_u":[NaN,1.9969993,1.9999959,2.000253,2.0001443],"p_err_Q":[NaN,1.989183,1.99682,1.9990841,1.9997413],"p_err_f":[NaN,1.9767383,1.9936666,1.9982927,1.999543]},"profiles":{"8":{"r":[0.000833333,0.00194444,0.00316667,0.00440476,0.00564815,0.00689394,0.00814103,0.00938889],"u":[0.009894697895,0.009616920117,0.009005809006,0.008077237577,0.006833851334,0.005276612277,0.003405982906,0.001222222222]},"16":{"r":[0.000416667,0.000972222,0.00158333,0.00220238,0.00282407,0.00344697,0.00407051,0.00469444,0.00531863,0.00594298,0.00656746,0.00719203,0.00781667,0.00844136,0.00906609,0.00969086],"u":[0.009969164965,0.00989972052,0.009746942743,0.009514799885,0.009203953325,0.00881464356,0.008346986218,0.007801046047,0.00717686304,0.006474463659,0.005693866333,0.004835084414,0.003898127892,0.002883004436,0.001789720059,0.0006182795699]},"32":{"r":[0.000208333,0.000486111,0.000791667,0.00110119,0.00141204,0.00172348,0.00203526,0.00234722,0.00265931,0.00297149,0.00328373,0.00359601,0.00390833,0.00422068,0.00453305,0.00484543,0.00515783,0.00547024,0.00578266,0.00609509,0.00640752,0.00671996,0.00703241,0.00734486,0.00765731,0.00796977,0.00828223,0.0085947,0.00890716,0.00921963,0.0095321,0.00984458],"u":[0.00999116327,0.009973802159,0.009935607715,0.009877572001,0.00979986036,0.009702532919,0.009585618584,0.009449133541,0.009293087789,0.009117487944,0.008922338612,0.008707643133,0.008473404002,0.008219623138,0.007946302044,0.007653441922,0.007341043746,0.007009108321,0.006657636313,0.006286628286,0.005896084717,0.005486006016,0.005056392536,0.004607244585,0.004138562431,0.003650346311,0.003142596435,0.002615312987,0.002068496134,0.001502146025,0.0009162627938,0.0003108465608]},"64":{"r":[0.000104167,0.000243056,0.000395833,0.000550595,0.000706019,0.000861742,0.00101763,0.00117361,0.00132966,0.00148575,0.00164187,0.00179801,0.00195417,0.00211034,0.00226652,0.00242272,0.00257891,0.00273512,0.00289133,0.00304754,0.00320376,0.00335998,0.0035162,0.00367243,0.00382866,0.00398489,0.00414112,0.00429735,0.00445358,0.00460982,0.00476605,0.00492229,0.00507853,0.00523476,0.005391,0.00554724,0.00570348,0.00585972,0.00601596,0.0061722,0.00632845,0.00648469,0.00664093,0.00679717,0.00695342,0.00710966,0.00726591,0.00742215,0.00757839,0.00773464,0.00789088,0.00804713,0.00820337,0.00835962,0.00851586,0.00867211,0.00882836,0.0089846,0.00914085,0.00929709,0.00945334,0.00960959,0.00976583,0.00992208],"u":[0.009997508788,0.00999316851,0.009983619899,0.00996911097,0.00994968306,0.0099253512,0.009896122616,0.009862001355,0.009822989917,0.009779089956,0.009730302623,0.009676628753,0.009618068971,0.009554623755,0.009486293481,0.00941307845,0.009334978907,0.00925199505,0.009164127048,0.009071375041,0.008973739149,0.008871219474,0.008763816104,0.008651529116,0.008534358578,0.008412304548,0.008285367079,0.008153546217,0.008016842004,0.007875254476,0.007728783668,0.00757742961,0.007421192329,0.00726007185,0.007094068195,0.006923181386,0.006747411441,0.006566758377,0.006381222212,0.00619080296,0.005995500634,0.005795315247,0.005590246812,0.005380295338,0.005165460837,0.004945743318,0.00472114279,0.004491659261,0.004257292739,0.004018043231,0.003773910745,0.003524895287,0.003270996863,0.003012215478,0.002748551139,0.00248000385,0.002206573617,0.001928260444,0.001645064335,0.001356985294,0.001064023327,0.000766178435,0.0004634506234,0.000155839895]},"128":{"r":[5.20833e-05,0.000121528,0.000197917,0.000275298,0.000353009,0.000430871,0.000508814,0.000586806,0.000664828,0.000742873,0.000820933,0.000899004,0.000977083,0.00105517,0.00113326,0.00121136,0.00128946,0.00136756,0.00144566,0.00152377,0.00160188,0.00167999,0.0017581,0.00183621,0.00191433,0.00199244,0.00207056,0.00214867,0.00222679,0.00230491,0.00238303,0.00246114,0.00253926,0.00261738,0.0026955,0.00277362,0.00285174,0.00292986,0.00300798,0.0030861,0.00316422,0.00324234,0.00332047,0.00339859,0.00347671,0.00355483,0.00363295,0.00371107,0.0037892,0.00386732,0.00394544,0.00402356,0.00410169,0.00417981,0.00425793,0.00433605,0.00441418,0.0044923,0.00457042,0.00464855,0.00472667,0.00480479,0.00488292,0.00496104,0.00503916,0.00511729,0.00519541,0.00527353,0.00535166,0.00542978,0.0055079,0.00558603,0.00566415,0.00574228,0.0058204,0.00589852,0.00597665,0.00605477,0.0061329,0.00621102,0.00628914,0.00636727,0.00644539,0.00652352,0.00660164,0.00667976,0.00675789,0.00683601,0.00691414,0.00699226,0.00707038,0.00714851,0.00722663,0.00730476,0.00738288,0.00746101,0.00753913,0.00761725,0.00769538,0.0077735,0.00785163,0.00792975,0.00800788,0.008086,0.00816412,0.00824225,0.00832037,0.0083985,0.00847662,0.00855475,0.00863287,0.008711,0.00878912,0.00886724,0.00894537,0.00902349,0.00910162,0.00917974,0.00925787,0.00933599,0.00941412,0.00949224,0.00957037,0.00964849,0.00972661,0.00980474,0.00988286,0.00996099],"u":[0.009999306687,0.009998221617,0.009995834465,0.009992207233,0.009987350255,0.00998126729,0.009973960144,0.009965429829,0.009955676969,0.009944701979,0.009932505146,0.009919086678,0.009904446733,0.009888585429,0.00987150286,0.009853199103,0.009833674217,0.009812928253,0.009790961252,0.00976777325,0.009743364277,0.009717734359,0.009690883516,0.009662811769,0.009633519134,0.009603005627,0.00957127126,0.009538316044,0.009504139991,0.009468743109,0.009432125407,0.009394286893,0.009355227572,0.009314947452,0.009273446539,0.009230724836,0.00918678235,0.009141619084,0.009095235043,0.00904763023,0.008998804648,0.008948758302,0.008897491193,0.008845003325,0.008791294699,0.00873636532,0.008680215188,0.008622844305,0.008564252675,0.008504440298,0.008443407176,0.008381153312,0.008317678706,0.00825298336,0.008187067275,0.008119930453,0.008051572894,0.007981994601,0.007911195574,0.007839175814,0.007765935322,0.007691474099,0.007615792146,0.007538889464,0.007460766053,0.007381421915,0.00730085705,0.007219071459,0.007136065143,0.007051838102,0.006966390336,0.006879721847,0.006791832635,0.006702722701,0.006612392044,0.006520840666,0.006428068567,0.006334075748,0.006238862208,0.006142427949,0.006044772971,0.005945897273,0.005845800858,0.005744483724,0.005641945873,0.005538187304,0.005433208018,0.005327008015,0.005219587296,0.005110945861,0.00500108371,0.004890000844,0.004777697262,0.004664172965,0.004549427954,0.004433462228,0.004316275787,0.004197868633,0.004078240765,0.003957392183,0.003835322888,0.003712032879,0.003587522158,0.003461790724,0.003334838577,0.003206665718,0.003077272146,0.002946657862,0.002814822867,0.002681767159,0.002547490741,0.00241199361,0.002275275768,0.002137337216,0.001998177952,0.001857797977,0.001716197291,0.001573375895,0.001429333788,0.001284070971,0.001137587444,0.0009898832068,0.0008409582593,0.000690812602,0.0005394462349,0.0003868591581,0.0002330513717,7.802287582e-05]}},"startup":{"0.05":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0019942374,0.0019941863,0.0019940608,0.0019938605,0.0019935826,0.0019932227,0.0019927756,0.0019922345,0.0019915914,0.0019908367,0.0019899593,0.0019889465,0.0019877838,0.0019864546,0.0019849404,0.0019832202,0.0019812708,0.0019790661,0.0019765772,0.0019737719,0.001970615,0.0019670673,0.001963086,0.001958624,0.0019536297,0.0019480469,0.0019418144,0.0019348656,0.0019271284,0.0019185248,0.0019089707,0.0018983755,0.0018866422,0.0018736667,0.0018593379,0.0018435376,0.0018261401,0.0018070122,0.0017860132,0.0017629949,0.0017378014,0.0017102693,0.0016802277,0.0016474987,0.0016118969,0.0015732303,0.0015313004,0.0014859023,0.0014368253,0.0013838533,0.0013267652,0.0012653354,0.0011993346,0.0011285298,0.0010526857,0.00097156444,0.00088492717,0.00079253408,0.00069414541,0.00058952206,0.00047842639,0.00036062289,0.00023587897,0.0001039656]},"0.1":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0038484188,0.003847894,0.0038466094,0.0038445753,0.0038417845,0.0038382253,0.0038338823,0.0038287366,0.0038227659,0.0038159445,0.0038082434,0.0037996299,0.0037900681,0.0037795186,0.0037679385,0.0037552814,0.0037414976,0.0037265335,0.0037103323,0.0036928335,0.0036739731,0.0036536833,0.0036318931,0.0036085277,0.0035835087,0.0035567542,0.0035281789,0.0034976937,0.0034652062,0.0034306206,0.0033938374,0.0033547541,0.0033132647,0.00326926,0.0032226277,0.0031732524,0.0031210157,0.0030657965,0.0030074709,0.0029459122,0.0028809914,0.0028125772,0.0027405361,0.0026647324,0.0025850289,0.0025012863,0.0024133643,0.0023211209,0.0022244133,0.0021230977,0.0020170297,0.0019060645,0.001790057,0.0016688622,0.0015423354,0.0014103322,0.0012727092,0.0011293238,0.0009800347,0.00082470198,0.00066318744,0.00049535481,0.00032106998,0.00014020121]},"0.15":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.005358273,0.0053571001,0.005354232,0.005349699,0.0053434966,0.0053356144,0.0053260381,0.0053147498,0.0053017284,0.0052869494,0.0052703853,0.0052520056,0.0052317765,0.0052096613,0.0051856201,0.0051596103,0.005131586,0.0051014987,0.0050692968,0.005034926,0.0049983292,0.0049594467,0.0049182157,0.0048745712,0.0048284456,0.0047797684,0.0047284672,0.0046744669,0.0046176901,0.0045580573,0.0044954867,0.0044298947,0.0043611955,0.0042893015,0.0042141232,0.0041355695,0.0040535477,0.0039679636,0.0038787214,0.0037857244,0.0036888743,0.003588072,0.0034832174,0.0033742095,0.0032609467,0.0031433266,0.0030212466,0.0028946036,0.0027632943,0.0026272152,0.0024862632,0.0023403349,0.0021893275,0.0020331387,0.0018716665,0.0017048098,0.0015324682,0.0013545423,0.0011709338,0.00098154572,0.00078628217,0.00058504889,0.00037775316,0.00016430396]},"0.2":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0065163967,0.0065146663,0.0065104364,0.0065037553,0.0064946225,0.0064830308,0.0064689691,0.0064524234,0.0064333771,0.0064118109,0.006387703,0.0063610292,0.0063317627,0.0062998745,0.0062653331,0.0062281047,0.0061881533,0.0061454407,0.0060999262,0.0060515673,0.0060003193,0.0059461353,0.0058889665,0.0058287622,0.0057654696,0.0056990344,0.0056294002,0.0055565089,0.0054803011,0.0054007155,0.0053176892,0.0052311581,0.0051410568,0.0050473181,0.0049498742,0.0048486558,0.0047435924,0.004634613,0.0045216452,0.004404616,0.0042834517,0.0041580779,0.0040284196,0.0038944012,0.003755947,0.0036129808,0.0034654262,0.0033132068,0.0031562459,0.002994467,0.0028277939,0.0026561505,0.0024794608,0.0022976497,0.0021106421,0.0019183637,0.0017207411,0.0015177012,0.0013091722,0.0010950829,0.00087536324,0.00064994429,0.00041875826,0.00018173861]},"0.25":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0073895719,0.0073874083,0.0073821203,0.0073737706,0.0073623619,0.0073478897,0.0073303461,0.0073097209,0.0072860013,0.007259173,0.0072292193,0.0071961218,0.0071598603,0.0071204128,0.0070777552,0.0070318619,0.0069827057,0.0069302574,0.0068744862,0.0068153599,0.0067528446,0.0066869047,0.0066175032,0.0065446018,0.0064681606,0.0063881384,0.0063044926,0.0062171794,0.0061261538,0.0060313695,0.0059327793,0.0058303348,0.0057239866,0.0056136844,0.0054993768,0.0053810119,0.0052585368,0.0051318981,0.0050010414,0.004865912,0.0047264547,0.0045826136,0.0044343326,0.0042815553,0.0041242248,0.0039622844,0.0037956767,0.0036243449,0.0034482316,0.0032672798,0.0030814326,0.0028906332,0.0026948252,0.0024939523,0.0022879588,0.0020767894,0.0018603893,0.0016387043,0.0014116808,0.0011792658,0.00094140743,0.00069805423,0.00044915585,0.00019466281]},"0.3":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0080447088,0.0080422174,0.0080361289,0.0080265167,0.0080133862,0.0079967349,0.0079765576,0.0079528467,0.0079255929,0.0078947854,0.0078604119,0.0078224584,0.00778091,0.0077357498,0.0076869601,0.0076345216,0.0075784136,0.0075186143,0.0074551008,0.0073878486,0.0073168322,0.0072420251,0.0071633994,0.0070809262,0.0069945758,0.006904317,0.006810118,0.0067119458,0.0066097667,0.006503546,0.0063932482,0.006278837,0.0061602754,0.0060375255,0.005910549,0.0057793069,0.0056437595,0.0055038667,0.005359588,0.0052108823,0.0050577081,0.0049000237,0.0047377871,0.004570956,0.0043994878,0.00422334,0.0040424699,0.0038568347,0.0036663917,0.0034710981,0.0032709114,0.003065789,0.0028556889,0.0026405689,0.0024203875,0.0021951031,0.001964675,0.0017290624,0.0014882255,0.0012421247,0.00099072093,0.00073397601,0.00047185222,0.00020431259]},"0.35":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0085355696,0.0085328321,0.0085261423,0.008515582,0.0085011583,0.0084828706,0.0084607154,0.0084346872,0.0084047794,0.0083709839,0.0083332915,0.0082916919,0.0082461739,0.0081967249,0.0081433315,0.0080859794,0.0080246531,0.0079593363,0.0078900116,0.0078166609,0.0077392651,0.0076578041,0.0075722572,0.0074826028,0.0073888184,0.0072908808,0.0071887661,0.0070824497,0.0069719062,0.0068571097,0.0067380335,0.0066146504,0.0064869328,0.0063548523,0.0062183801,0.006077487,0.0059321434,0.0057823192,0.005627984,0.0054691071,0.0053056573,0.0051376036,0.0049649143,0.0047875578,0.0046055024,0.004418716,0.0042271668,0.0040308227,0.0038296517,0.0036236218,0.0034127012,0.0031968581,0.0029760609,0.002750278,0.0025194785,0.0022836311,0.0020427054,0.001796671,0.0015454979,0.0012891565,0.0010276178,0.00076085287,0.0004888337,0.00021153257]},"0.4":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0089032001,0.0089002781,0.0088931377,0.0088818668,0.0088664739,0.0088469598,0.0088233221,0.0087955574,0.0087636605,0.0087276257,0.0086874461,0.0086431141,0.0085946212,0.0085419582,0.008485115,0.0084240808,0.0083588441,0.0082893928,0.0082157137,0.0081377934,0.0080556174,0.0079691709,0.0078784383,0.0077834034,0.0076840493,0.0075803587,0.0074723137,0.0073598959,0.0072430862,0.0071218652,0.0069962131,0.0068661093,0.0067315332,0.0065924636,0.0064488789,0.0063007572,0.0061480763,0.0059908137,0.0058289467,0.0056624522,0.005491307,0.0053154877,0.0051349706,0.0049497322,0.0047597485,0.0045649957,0.0043654499,0.004161087,0.0039518832,0.0037378144,0.0035188568,0.0032949866,0.0030661802,0.0028324139,0.0025936645,0.0023499088,0.0021011237,0.0018472867,0.0015883752,0.0013243671,0.0010552406,0.00078097425,0.00050154688,0.0002169378]},"0.45":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0091785056,0.0091754453,0.0091679675,0.0091561643,0.0091400455,0.0091196127,0.0090948648,0.0090657993,0.0090324126,0.0089947006,0.0089526581,0.0089062795,0.0088555585,0.0088004882,0.0087410611,0.0086772691,0.0086091037,0.0085365556,0.0084596153,0.0083782724,0.0082925163,0.0082023359,0.0081077194,0.0080086547,0.0079051292,0.00779713,0.0076846437,0.0075676563,0.0074461537,0.0073201214,0.0071895444,0.0070544075,0.0069146951,0.0067703914,0.0066214802,0.0064679451,0.0063097695,0.0061469366,0.0059794293,0.0058072303,0.0056303223,0.0054486877,0.0052623089,0.0050711681,0.0048752476,0.0046745293,0.0044689954,0.0042586279,0.0040434089,0.0038233205,0.0035983448,0.0033684639,0.0031336602,0.002893916,0.0026492138,0.0023995363,0.0021448663,0.0018851867,0.0016204808,0.0013507321,0.0010759241,0.00079604071,0.00051106624,0.00022098512]},"0.5":{"r":[5.20833e-05,0.000197917,0.000353009,0.000508814,0.000664828,0.000820933,0.000977083,0.00113326,0.00128946,0.00144566,0.00160188,0.0017581,0.00191433,0.00207056,0.00222679,0.00238303,0.00253926,0.0026955,0.00285174,0.00300798,0.00316422,0.00332047,0.00347671,0.00363295,0.0037892,0.00394544,0.00410169,0.00425793,0.00441418,0.00457042,0.00472667,0.00488292,0.00503916,0.00519541,0.00535166,0.0055079,0.00566415,0.0058204,0.00597665,0.0061329,0.00628914,0.00644539,0.00660164,0.00675789,0.00691414,0.00707038,0.00722663,0.00738288,0.00753913,0.00769538,0.00785163,0.00800788,0.00816412,0.00832037,0.00847662,0.00863287,0.00878912,0.00894537,0.00910162,0.00925787,0.00941412,0.00957037,0.00972661,0.00988286],"u":[0.0093846653,0.0093815016,0.009373771,0.0093615692,0.0093449068,0.0093237861,0.0092982067,0.0092681671,0.0092336647,0.0091946966,0.009151259,0.0091033478,0.0090509582,0.0089940851,0.008932723,0.0088668658,0.0087965071,0.00872164,0.0086422574,0.0085583515,0.0084699144,0.0083769377,0.0082794127,0.0081773303,0.0080706811,0.0079594553,0.0078436429,0.0077232336,0.0075982168,0.0074685815,0.0073343165,0.0071954105,0.0070518518,0.0069036285,0.0067507286,0.0065931397,0.0064308495,0.0062638452,0.0060921142,0.0059156435,0.0057344201,0.0055484308,0.0053576626,0.0051621019,0.0049617356,0.0047565502,0.0045465323,0.0043316684,0.0041119452,0.0038873491,0.0036578668,0.003423485,0.0031841904,0.0029399697,0.00269081,0.0024366982,0.0021776214,0.0019135669,0.0016445221,0.0013704746,0.0010914121,0.00080732271,0.00051819448,0.00022401582]}}};
+  const Pr = D.params, R = Pr.R, NU = Pr.nu, UM = Pr.Umax, G = Pr.G;
+  const $ = id => document.getElementById(id);
+  const e3 = v => (+v).toExponential(3), pc = v => (100 * v).toFixed(4) + ' %';
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+
+  // Bessel J0, J1 (rational approximations, abs. error < 1e-8) and the zeros of J0
+  function J0(x) {
+    const ax = Math.abs(x);
+    if (ax < 8) { const y = x * x;
+      return (57568490574.0 + y * (-13362590354.0 + y * (651619640.7 + y * (-11214424.18 + y * (77392.33017 + y * -184.9052456))))) /
+             (57568490411.0 + y * (1029532985.0 + y * (9494680.718 + y * (59272.64853 + y * (267.8532712 + y))))); }
+    const z = 8 / ax, y = z * z, xx = ax - 0.785398164;
+    const a1 = 1 + y * (-0.1098628627e-2 + y * (0.2734510407e-4 + y * (-0.2073370639e-5 + y * 0.2093887211e-6)));
+    const a2 = -0.1562499995e-1 + y * (0.1430488765e-3 + y * (-0.6911147651e-5 + y * (0.7621095161e-6 - y * 0.934935152e-7)));
+    return Math.sqrt(0.636619772 / ax) * (Math.cos(xx) * a1 - z * Math.sin(xx) * a2);
+  }
+  function J1(x) {
+    const ax = Math.abs(x);
+    if (ax < 8) { const y = x * x;
+      return x * (72362614232.0 + y * (-7895059235.0 + y * (242396853.1 + y * (-2972611.439 + y * (15704.48260 + y * -30.16036606))))) /
+             (144725228442.0 + y * (2300535178.0 + y * (18583304.74 + y * (99447.43394 + y * (376.9991397 + y))))); }
+    const z = 8 / ax, y = z * z, xx = ax - 2.356194491;
+    const a1 = 1 + y * (0.183105e-2 + y * (-0.3516396496e-4 + y * (0.2457520174e-5 + y * -0.240337019e-6)));
+    const a2 = 0.04687499995 + y * (-0.2002690873e-3 + y * (0.8449199096e-5 + y * (-0.88228987e-6 + y * 0.105787412e-6)));
+    const v = Math.sqrt(0.636619772 / ax) * (Math.cos(xx) * a1 - z * Math.sin(xx) * a2);
+    return x < 0 ? -v : v;
+  }
+  const LAM = [];
+  for (let n = 1; n <= 60; n++) { let x = (n - 0.25) * Math.PI; for (let k = 0; k < 20; k++) x += J0(x) / J1(x); LAM.push(x); }
+  function startup(r, t, nterms) {
+    const eta = r / R; let s = 0;
+    for (let n = 0; n < nterms; n++) { const l = LAM[n]; s += 8 * J0(l * eta) / (l ** 3 * J1(l)) * Math.exp(-l * l * NU * t / (R * R)); }
+    return UM * (1 - eta * eta - s);
+  }
+
+  // --- 2. explore: a real pipe
+  const FL = { water: { rho: 998, mu: 1.0e-3, name: 'water' }, oil: { rho: 870, mu: 0.10, name: 'engine oil' }, blood: { rho: 1060, mu: 3.5e-3, name: 'blood' },
+               glyc: { rho: 1261, mu: 1.41, name: 'glycerol' }, air: { rho: 1.204, mu: 1.81e-5, name: 'air' } };
+  function drawRef() {
+    const Dm = 1e-3 * 10 ** +$('dia').value, ub = 10 ** +$('um').value, F = FL[$('fluid').value];
+    $('dia_val').textContent = Dm < 0.01 ? (Dm * 1e3).toFixed(2) + ' mm' : (Dm * 100).toFixed(2) + ' cm';
+    $('um_val').textContent = ub < 0.1 ? (ub * 1e3).toFixed(1) + ' mm/s' : ub.toFixed(3) + ' m/s';
+    const Rp = Dm / 2, nu = F.mu / F.rho, Re = ub * Dm / nu, dpdx = 8 * F.mu * ub / Rp ** 2, tw = 4 * F.mu * ub / Rp;
+    const Q = Math.PI * Rp * Rp * ub, f = 64 / Re, Le = 0.06 * Re * Dm, lam = Re < 2300;
+    const eta = lin(-1, 1, 161);
+    MP.plot($('cRef'), { series: [
+      { x: eta.map(e => 2 * ub * (1 - e * e)), y: eta, label: 'u(r), laminar', width: 2.5 },
+      { x: [ub, ub], y: [-1, 1], color: '#6e7781', dash: [5, 4], label: 'mean velocity' },
+      { x: eta.map(e => ub * 1.224 * Math.pow(Math.max(1 - Math.abs(e), 0), 1 / 7)), y: eta, color: '#bc4c00', dash: [2, 3], label: lam ? '1/7 power law (if it were turbulent)' : '1/7 power law (turbulent)' }],
+      xlabel: 'u [m/s]', ylabel: 'r / R', xlim: [0, 3.3 * ub], ylim: [-1, 1], legend: 'tr', title: lam ? 'laminar: Hagen-Poiseuille holds' : 'Re > 2300: likely turbulent' });
+    const ReV = lin(1, 8, 160).map(v => 10 ** v);
+    MP.plot($('cMoody'), { series: [
+      { x: ReV.filter(r => r < 4000), y: ReV.filter(r => r < 4000).map(r => 64 / r), label: 'laminar 64/Re', color: '#1f6feb' },
+      { x: ReV.filter(r => r > 3000 && r < 1e5), y: ReV.filter(r => r > 3000 && r < 1e5).map(r => 0.316 * r ** -0.25), label: 'Blasius 0.316 Re^-1/4 (smooth, turbulent)', color: '#bc4c00', dash: [5, 4] },
+      { x: [Re], y: [lam ? f : 0.316 * Re ** -0.25], mode: 'dots', r: 5, color: '#cf222e', label: 'this pipe' }],
+      logx: true, logy: true, xlabel: 'Re = u D / nu', ylabel: 'Darcy f', xlim: [10, 1e5], ylim: [0.01, 10], legend: 'bl', title: 'friction factor' });
+    $('refOut').textContent = `${F.name}: rho = ${F.rho} kg/m^3, mu = ${F.mu} Pa s, nu = ${e3(nu)} m^2/s\n` +
+      `Re = ${e3(Re)}  ${lam ? '(laminar)' : '(above 2300: expect turbulence, the formulas below no longer hold)'}\n\n` +
+      `u_max = 2 u_mean = ${e3(2 * ub)} m/s\nQ = ${e3(Q)} m^3/s = ${e3(Q * 6e4)} L/min\n-dp/dx = 8 mu u_mean / R^2 = ${e3(dpdx)} Pa/m  (${e3(dpdx / 1e5)} bar/m)\n` +
+      `tau_w = ${e3(tw)} Pa,  f = 64/Re = ${e3(f)}\npumping power per metre = Q (-dp/dx) = ${e3(Q * dpdx)} W/m\nentrance length 0.06 Re D = ${e3(Le)} m`;
+  }
+  ['dia', 'um', 'fluid'].forEach(id => { $(id).addEventListener('input', drawRef); $(id).addEventListener('change', drawRef); });
+
+  // --- 4. comparison
+  const C = D.conv, meshes = C.nr;
+  function drawCmp() {
+    const k = +$('mesh').value, N = meshes[k], p = D.profiles[String(N)];
+    $('mesh_val').textContent = 'n_r = ' + N;
+    const rr = lin(0, R, 201);
+    if ($('view').value === 'u') {
+      MP.plot($('cCmp'), { series: [
+        { x: rr.map(r => r / R), y: rr.map(r => 1 - (r / R) ** 2), label: 'exact', color: '#1f2328' },
+        { x: p.r.map(r => r / R), y: p.u.map(u => u / UM), mode: 'dots', r: N > 64 ? 1.8 : 3.5, label: 'OpenFOAM' }],
+        xlabel: 'r / R', ylabel: 'u / u_max', xlim: [0, 1], ylim: [0, 1.05], legend: 'bl' });
+    } else {
+      MP.plot($('cCmp'), { series: [{ x: p.r.map(r => r / R), y: p.u.map((u, i) => (u - UM * (1 - (p.r[i] / R) ** 2)) / UM), mode: 'both', r: 2.5, label: '(u - u_exact)/u_max' }],
+        xlabel: 'r / R', ylabel: '(u - u_exact) / u_max', xlim: [0, 1], legend: 'br', padx: false });
+    }
+    $('cmpOut').textContent = `n_r = ${N}\n\nmax |u - u_exact| / u_max = ${e3(C.Linf_u[k])}\n  (axis cell: ${e3(C.axis_err[k])})\nL2 error / u_max          = ${e3(C.L2_u[k])}\n\n` +
+      `flow rate Q    error ${pc(C.err_Q[k])}\nwall shear     error ${e3(C.err_tau[k])}  (exact force balance)\nfriction f     error ${pc(C.err_f[k])}\n` +
+      `dissipation - G Q_h  ${e3(C.Phi_minus_GQ[k])}  (discrete identity)`;
+  }
+  ['mesh', 'view'].forEach(id => { $(id).addEventListener('input', drawCmp); $(id).addEventListener('change', drawCmp); });
+
+  // --- 5. start-up
+  const times = Object.keys(D.startup).map(Number).sort((a, b) => a - b);
+  $('time').max = times.length - 1;
+  function drawSt() {
+    const t = times[Math.min(+$('time').value, times.length - 1)], d = D.startup[String(t)], nt = +$('nt').value;
+    $('time_val').textContent = t.toFixed(2) + ' s'; $('nt_val').textContent = nt;
+    const rr = lin(0, R, 121);
+    const ser = [{ x: rr.map(r => r / R), y: rr.map(r => 1 - (r / R) ** 2), color: '#6e7781', dash: [5, 4], label: 'steady' }];
+    times.forEach(tt => { if (tt < t) ser.push({ x: rr.map(r => r / R), y: rr.map(r => startup(r, tt, nt) / UM), color: '#d0d7de', width: 1 }); });
+    ser.push({ x: rr.map(r => r / R), y: rr.map(r => startup(r, t, nt) / UM), color: '#1f2328', label: `Bessel series (${nt} terms)` });
+    ser.push({ x: d.r.map(r => r / R), y: d.u.map(u => u / UM), mode: 'dots', r: 2.5, label: `OpenFOAM (n_r = ${meshes[meshes.length - 1]})` });
+    MP.plot($('cSt'), { series: ser, xlabel: 'r / R', ylabel: 'u / u_max', xlim: [0, 1], ylim: [0, 1.05], legend: 'tr' });
+    const err = Math.max(...d.u.map((u, i) => Math.abs(u - startup(d.r[i], t, 60))));
+    $('stOut').textContent = `t = ${t.toFixed(2)} s   (nu t / R^2 = ${(NU * t / R ** 2).toFixed(3)})\n\n` +
+      `centreline u/u_max: OpenFOAM ${(d.u[0] / UM).toFixed(4)}, series ${(startup(d.r[0], t, 60) / UM).toFixed(4)}\n` +
+      `max |u_OF - u_series| = ${e3(err / UM)} u_max\n\nslowest mode exp(-${(LAM[0] ** 2).toFixed(3)} nu t/R^2) = ${Math.exp(-(LAM[0] ** 2) * NU * t / R ** 2).toFixed(4)}\n` +
+      `term n = ${nt}: lambda = ${LAM[nt - 1].toFixed(3)}, factor ${e3(Math.exp(-(LAM[nt - 1] ** 2) * NU * t / R ** 2))}\n\nThe wall region reaches its final shear first;\nthe centre lags because momentum must diffuse in.`;
+  }
+  ['time', 'nt'].forEach(id => $(id).addEventListener('input', drawSt));
+  let timer = null;
+  $('play').addEventListener('click', e => {
+    if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'play'; return; }
+    e.target.textContent = 'stop';
+    timer = setInterval(() => { $('time').value = (+$('time').value + 1) % (+$('time').max + 1); drawSt(); }, 500);
+  });
+
+  // --- 6. convergence
+  function drawConv() {
+    const h = meshes.map(n => 1 / n), e0 = C.L2_u[0];
+    MP.plot($('cConv'), { series: [
+      { x: h, y: C.L2_u, mode: 'both', label: 'L2(u)/u_max' },
+      { x: h, y: C.Linf_u, mode: 'both', label: 'max error / u_max' },
+      { x: h, y: C.err_Q.map(Math.abs), mode: 'both', label: '|Q error|' },
+      { x: h, y: C.err_f.map(Math.abs), mode: 'both', label: '|f error|' },
+      { x: [h[0], h[h.length - 1]], y: [e0, e0 * (h[h.length - 1] / h[0]) ** 2], color: '#1f2328', dash: [3, 3], width: 1, label: 'slope 2' }],
+      logx: true, logy: true, xlabel: 'dr / R = 1 / n_r', ylabel: 'relative error', legend: 'br', title: 'grid convergence' });
+    const o = (k, key) => k === 0 ? '-' : Math.log2(Math.abs(C[key][k - 1] / C[key][k])).toFixed(3);
+    let t = '<tr><th>n_r</th><th>L2(u)/u_max</th><th>order</th><th>Q error</th><th>order</th><th>τ_w error</th></tr>';
+    meshes.forEach((N, k) => { t += `<tr><td class="num">${N}</td><td class="num">${e3(C.L2_u[k])}</td><td class="num">${o(k, 'L2_u')}</td><td class="num">${pc(C.err_Q[k])}</td><td class="num">${o(k, 'err_Q')}</td><td class="num">${e3(C.err_tau[k])}</td></tr>`; });
+    $('convTab').innerHTML = t;
+    const n = meshes.length - 1;
+    $('take').innerHTML =
+      `<li><b>Matches:</b> the parabola at order ${o(n, 'L2_u')} (max error ${e3(C.Linf_u[n])} $u_{max}$ on ${meshes[n]} cells); $Q$ and $f = 64/Re$ at order ${o(n, 'err_Q')}; wall shear and the power balance $\\Phi = GQ$ exact to round-off; the start-up follows the Bessel series.</li>` +
+      `<li><b>Does not match exactly:</b> cell values, mostly in the triangular axis cell; and any wedge sum scaled by 72 instead of $\\pi/\\tan 2.5°$ would be 0.07 % off.</li>` +
+      `<li><b>Why it matters:</b> $Q \\propto R^4$ makes the radius the dominant design variable in laminar pipe flow, and $\\tau_w = \\frac R2(-dp/dx)$ is a force balance that every pipe-flow code must satisfy.</li>`;
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('take')]).catch(() => {});
+  }
+  function all() { drawRef(); drawCmp(); drawSt(); drawConv(); }
+  window.addEventListener('resize', all); all();
+})();
+</script>
+</body>
+</html>

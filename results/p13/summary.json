@@ -1,0 +1,28 @@
+{
+  "solver": "pimpleFoam to steady state, axisymmetric 5 deg wedge (OpenFOAM ESI v2412)",
+  "R_m": 0.01,
+  "nu_m2_s": 0.0001,
+  "Umax_m_s": 0.01,
+  "G_m_s2": 0.04000000000000001,
+  "Re": 1.0,
+  "meshes": [
+    8,
+    16,
+    32,
+    64,
+    128
+  ],
+  "finest": {
+    "nr": 128,
+    "Linf_u": 4.220457171886377e-05,
+    "L2_u": 1.137396267907352e-05,
+    "err_Q": 3.0515444323864216e-05,
+    "err_f": -6.102810818386928e-05
+  },
+  "order_last": {
+    "L2_u": 2.0001442673246848,
+    "err_Q": 1.9997413120681582
+  },
+  "max_abs_err_tau_all": 1.300015650684827e-11,
+  "max_abs_Phi_minus_GQ_all": 1.7985946065834924e-11
+}

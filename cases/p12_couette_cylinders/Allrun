@@ -1,0 +1,21 @@
+#!/bin/sh
+# P12 grid study: simpleFoam on nested annulus O-grids.
+# Usage: ./Allrun [nR ...]     (default: 8 16 32 64; N_theta = 8 nR)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+
+levels="${*:-8 16 32 64}"
+for N in $levels
+do
+    nQ=$((2*N))
+    run=runs/R$(printf '%03d' "$N")
+    echo "== nR=$N  N_theta=$((4*nQ))  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nQ .*/nQ      $nQ;/; s/^nR .*/nR      $N;/" "$run"/system/meshParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -funcs "(writeCellCentres writeCellVolumes)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done
