@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P39: plane slider bearing, Reynolds lubrication (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    p
+    {
+        solver          GAMG;
+        smoother        DICGaussSeidel;
+        tolerance       1e-13;
+        relTol          0.01;
+        maxIter         200;
+    }
+    U
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-14;
+        relTol          0.01;
+    }
+}
+
+SIMPLE
+{
+    consistent      yes;                  // SIMPLEC
+    nNonOrthogonalCorrectors 1;           // the pad is inclined (slope 2.4e-3)
+    residualControl { p 1e-9; U 1e-10; }
+}
+
+relaxationFactors
+{
+    equations { U 0.9; ".*" 1; }
+}
