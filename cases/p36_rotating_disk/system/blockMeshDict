@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P36: von Karman rotating disk (simpleFoam, axisymmetric, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// 5-degree wedge around the z axis (the disk axis). One block whose
+// theta-direction edge collapses on the axis -> prism cells at r = 0.
+#include "caseParams"
+c   0.99904822158185780;   // cos(2.5 deg)
+s   0.04361938736533600;   // sin(2.5 deg)
+Rc  #eval{ $R*$c };
+Rs  #eval{ $R*$s };
+
+scale 1;
+vertices
+(
+    (0 0 0)       ($Rc $Rs 0)     ($Rc $Rs $Z)     (0 0 $Z)     // 0-3: theta = +2.5 deg
+    ($Rc -$Rs 0)  ($Rc -$Rs $Z)                                // 4-5: theta = -2.5 deg
+);
+blocks ( hex (0 1 2 3 0 4 5 3) ($nr $nz 1) simpleGrading (1 $gz 1) );
+boundary
+(
+    disk   { type wall;  faces ((0 4 1 0)); }
+    top    { type patch; faces ((3 2 5 3)); }
+    outer  { type patch; faces ((1 4 5 2)); }
+    front  { type wedge; faces ((0 1 2 3)); }
+    back   { type wedge; faces ((0 3 5 4)); }
+    axis   { type empty; faces ((0 3 3 0)); }
+);
