@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P38: Radial flow from a porous cylinder</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .93rem; }
+  th, td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .play { display: grid; grid-template-columns: 1fr 260px; gap: 14px; align-items: start; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .play, .two { grid-template-columns: 1fr; } }
+  canvas { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button, .btn { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: .92rem; margin: 6px 0; }
+  .ctl label { color: var(--muted); }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+</style>
+<style>#ctab td,#ctab th{white-space:nowrap;padding:3px 6px}</style>
+</head>
+<body>
+<main>
+
+<h1>P38: Radial flow from a porous cylinder</h1>
+<p class="goal">Goal: fluid is blown out of (or sucked into) a porous cylinder, $v_r = U_0R/r$. Find the vorticity, the pressure and the stresses. Then let the cylinder turn inside a fixed porous outer cylinder: the swirl now depends on a Reynolds number in a way pure rotation never does. Verify both with OpenFOAM in three configurations on four meshes.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Pure radial flow</h3>
+<p>Steady, incompressible, plane flow with $v_r = v_r(r)$ only. Continuity in polar form, $\frac{1}{r}\frac{d(rv_r)}{dr} = 0$, gives $rv_r$ = const, so with the wall value $U_0$ at $r = R$:</p>
+$$v_r = \frac{U_0R}{r} = \frac{Q}{r}, \qquad Q = U_0R\ \ (\text{volume flux }2\pi Q\text{ per unit length}).$$
+<p><b>Vorticity:</b> $\omega_z = \frac1r\frac{\partial(rv_\theta)}{\partial r} - \frac1r\frac{\partial v_r}{\partial\theta} = 0$. The flow is irrotational: a line source (or sink).</p>
+<p><b>Viscous term:</b> $\nabla^2\mathbf v = \nabla(\nabla\cdot\mathbf v) - \nabla\times\vec\omega = 0$, so viscosity drops out of the momentum equation entirely, even though $\mu \ne 0$. This is an exact Navier-Stokes solution for any Reynolds number.</p>
+<p><b>Pressure:</b> what is left is Euler's equation, $\rho v_r\,dv_r/dr = -dp/dr$, i.e. Bernoulli: $p + \tfrac12\rho v_r^2$ = const,</p>
+$$p(r) = p_\infty - \frac{\rho Q^2}{2r^2}.$$
+<p>The same for blowing and suction: pressure is lowest at the wall either way.</p>
+<p><b>Stresses:</b> $\tau_{r\theta} = \mu\left[r\frac{d}{dr}\left(\frac{v_\theta}{r}\right) + \frac1r\frac{\partial v_r}{\partial\theta}\right] = 0$, no shear. But the normal viscous stresses are not zero: $\tau_{rr} = 2\mu\,dv_r/dr = -2\mu Q/r^2$ and $\tau_{\theta\theta} = 2\mu v_r/r = +2\mu Q/r^2$. Viscosity stretches fluid elements in $\theta$ and squeezes them in $r$, but these stresses have zero divergence, so they produce no net force. The wall feels $\sigma_{rr} = -p + \tau_{rr}$.</p>
+
+<h3>Adding swirl: rotating porous cylinder</h3>
+<p>Let the inner cylinder turn at $\Omega$ and put a fixed porous cylinder at $R_2$ that passes the same flow. Now $v_\theta(r)$ obeys the $\theta$-momentum equation, where radial convection of angular momentum competes with viscous diffusion:</p>
+$$\frac{Q}{r}\left(\frac{dv_\theta}{dr} + \frac{v_\theta}{r}\right) = \nu\left(\frac{d^2v_\theta}{dr^2} + \frac1r\frac{dv_\theta}{dr} - \frac{v_\theta}{r^2}\right).$$
+<p>Try $v_\theta = r^n$: $Re\,(n+1) = n^2 - 1$ with $Re = Q/\nu$, so $n = -1$ or $n = 1 + Re$:</p>
+$$v_\theta = \frac{A}{r} + B\,r^{1+Re}, \qquad v_\theta(R) = \Omega R,\quad v_\theta(R_2) = 0 .$$
+<p>For $Re = 0$ this is circular Couette flow ($A/r + Br$). Blowing ($Re &gt; 0$) carries the wall's angular momentum outwards and the swirl fills the gap; suction ($Re &lt; 0$) squeezes it against the inner wall into a thin layer. The $A/r$ part is a free vortex and carries no vorticity: $\omega_z = B(2 + Re)\,r^{Re}$. The shear stress is $\tau_{r\theta} = \mu(-2A/r^2 + Re\,B\,r^{Re})$, and the pressure follows from the radial balance $dp/dr = \rho(v_\theta^2/r + Q^2/r^3)$. (For $Re = -2$ and $Re = -1$ the two powers coincide or vanish and a $\ln r$ appears; the page below handles that.)</p>
+
+<h2>2. Try it</h2>
+<p>Move the sliders; the left picture shows tracers in the gap (top view). With $\Omega = 0$ they move straight out; with swirl they spiral.</p>
+<div class="play">
+  <div>
+    <canvas id="anim"></canvas>
+    <div class="two" style="margin-top:12px">
+      <canvas id="tv"></canvas>
+      <canvas id="tp"></canvas>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <canvas id="tw"></canvas>
+      <canvas id="tt"></canvas>
+    </div>
+  </div>
+  <div class="panel">
+    <label>Wall Reynolds number $Re = U_0R/\nu$ = <b id="reo"></b></label><input id="re" type="range" min="-6" max="6" step="0.1" value="3">
+    <label>Inner cylinder spin $\Omega$ = <b id="omo"></b></label><input id="om" type="range" min="0" max="1" step="0.01" value="0.2">
+    <label>Outer radius $R_2/R$ = <b id="r2o"></b></label><input id="r2" type="range" min="1.5" max="8" step="0.1" value="4">
+    <button id="pause">Pause</button><button id="nos">No swirl</button>
+    <div class="readout" id="ro"></div>
+  </div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+  <tr><th>Item</th><th>Choice</th></tr>
+  <tr><td>Solver</td><td><code>simpleFoam</code>, laminar (OpenFOAM ESI v2412)</td></tr>
+  <tr><td>Domain</td><td>annulus $R = 0.5$ m to $R_2 = 2$ m, one cell deep (<code>empty</code>), $\nu = 0.01$ m²/s</td></tr>
+  <tr><td>Configurations</td><td><b>radial</b>: $Re = 3$, $\Omega = 0$; <b>blow</b>: $Re = 3$, $\Omega = 0.2$ rad/s; <b>suck</b>: $Re = -3$, $\Omega = 0.2$ rad/s ($Q = Re\,\nu$)</td></tr>
+  <tr><td>Mesh</td><td>log-polar O-grid, $r_k = R(R_2/R)^{k/n_r}$, $N_\theta$ = 64, 128, 256, 512 around and $n_r = N_\theta/4$ (1 024 to 65 536 cells), refinement ratio 2</td></tr>
+  <tr><td>Walls</td><td>both porous: <code>exprFixedValue</code> with the exact $(v_r, v_\theta)$ at the face centres</td></tr>
+  <tr><td>Pressure</td><td><code>fixedFluxPressure</code> on both walls, level pinned with <code>pRefCell</code>; compared after removing the mean offset</td></tr>
+  <tr><td>Schemes</td><td><code>bounded Gauss linear</code> convection, <code>Gauss linear corrected</code> Laplacian; SIMPLEC to residuals $10^{-11}$/$10^{-12}$</td></tr>
+  <tr><td>Post</td><td>vorticity from the <code>vorticity</code> function object; wall shear on the inner cylinder from a quadratic in $r$ of $v_\theta/r$ through the wall value and the first two rings of cells</td></tr>
+</table>
+<div class="box trap"><b>Pressure pitfall found on the way.</b> The first version fixed $p = 0$ on the outer wall, where the velocity was also fixed. With both fixed, the pressure correction cannot change the boundary flux, so the solver ends up with zero pressure gradient in the last cell. The pressure was only first order, even though the velocity was second order. With <code>fixedFluxPressure</code> on both walls and a reference cell instead, the interior pressure converges at order 1.9. Only the two rings of cells next to each wall keep an $O(h)$ error (see the error plot below), which pulls the overall $L_2$ order down to 1.4 to 1.6. That is a local boundary effect of the pressure-velocity coupling, not a modelling error.</div>
+
+<h2>4. Comparison</h2>
+<div class="ctl"><label>Configuration:</label><select id="ccfg"><option value="radial">radial (Re = 3, Ω = 0)</option><option value="blow" selected>blow (Re = 3, Ω = 0.2)</option><option value="suck">suck (Re = −3, Ω = 0.2)</option></select>
+<label>Mesh:</label><select id="cmesh"><option>64</option><option selected>128</option><option>256</option><option>512</option></select>
+<label>Quantity:</label><select id="cq"><option value="vr">v_r</option><option value="vt" selected>v_θ</option><option value="p">p/ρ</option><option value="w">vorticity</option></select></div>
+<div class="two">
+  <canvas id="cmp"></canvas>
+  <canvas id="cerr"></canvas>
+</div>
+<h3>Grid convergence</h3>
+<canvas id="conv" style="max-width:640px"></canvas>
+<div id="ctab" style="font-size:.8rem;overflow-x:auto"></div>
+<div class="box"><p><b>Reading the table.</b> Velocities: order 2.0 (swirl) to 2.2 (radial). Pressure: interior order about 1.9; overall lower because of the wall rings. Wall shear: from a quadratic fit through the wall value and two rings of cells, first order (1.0% off for blowing and 1.5% for suction on 512 cells): the cell values carry an $O(h^2)$ error, and dividing by the cell size costs one order (same lesson as P19 and P37). Richardson extrapolation of the last two meshes brings it to 0.07% or better. Pure radial flow: vorticity and shear are zero to $10^{-9}$ or better, round-off.</p></div>
+
+<h2>5. Exercises</h2>
+<div class="ex"><b>E1.</b> For pure radial flow, show that the net viscous force on any ring $R_a &lt; r &lt; R_b$ is zero even though $\tau_{rr}$ and $\tau_{\theta\theta}$ are not. What viscous force acts on the inner cylinder per unit area?
+<details><summary>Answer</summary><p>Radial component of $\nabla\cdot\tau$: $\frac1r\frac{d(r\tau_{rr})}{dr} - \frac{\tau_{\theta\theta}}{r} = \frac1r\frac{d}{dr}\left(-\frac{2\mu Q}{r}\right) - \frac{2\mu Q}{r^3} = \frac{2\mu Q}{r^3} - \frac{2\mu Q}{r^3} = 0$. On the wall the fluid exerts $\tau_{rr} = -2\mu Q/R^2$ per unit area, pulling the wall outwards for blowing ($Q &gt; 0$). It is uniform around the cylinder, so the net force is zero, but it adds to the normal stress the wall material must carry.</p></details></div>
+<div class="ex"><b>E2.</b> A porous cylinder of radius 10 mm blows water ($\nu = 10^{-6}$ m²/s, $\rho$ = 1000 kg/m³) at $U_0$ = 1 mm/s into a large tank. How much lower is the pressure at the wall than far away? What is $Re$?
+<details><summary>Answer</summary><p>$Q = U_0R = 10^{-5}$ m²/s, $Re = Q/\nu$ = <b>10</b>. $p_\infty - p_w = \rho Q^2/2R^2 = \tfrac12\rho U_0^2$ = <b>5×10⁻⁴ Pa</b>: tiny, it is just the dynamic pressure at the wall.</p></details></div>
+<div class="ex"><b>E3.</b> Use the slider: at $Re = -3$ (suction) how thick is the swirl layer next to the inner cylinder, as a fraction of the gap? Explain physically why suction makes the torque on the inner cylinder larger than in plain Couette flow ($Re = 0$), and blowing smaller.
+<details><summary>Answer</summary><p>For suction, $v_\theta = A/r + Br^{-2}$ (with $n = -2$): the fluid arriving from outside brings no swirl, and the inner wall's angular momentum can only diffuse outwards against the inflow, so $v_\theta$ falls off within a thin layer (roughly $R/|Re|$ for large $|Re|$). Steeper gradient, larger shear, larger torque. Blowing carries the wall's angular momentum outwards with the flow, so the swirl spreads over the gap, gradients relax and the torque on the inner cylinder drops. (Check the readout: torque per unit length $T = 2\pi R^2\tau_{r\theta}(R)$.)</p></details></div>
+
+<h2>6. Takeaways</h2>
+<ul>
+  <li><b>Matches:</b> radial velocity and swirl at second order in all three configurations; pressure at order 1.9 in the interior; the vorticity and shear of the pure radial flow are zero to round-off.</li>
+  <li><b>Pitfalls:</b> a fixed pressure on a patch whose velocity is also fixed makes the pressure first order: use <code>fixedFluxPressure</code> there. Wall shear from near-wall cell values is first order: extrapolate, or use the solver's own flux where the discrete balance makes it exact (P37).</li>
+  <li><b>Physics:</b> pure radial flow is irrotational, so viscosity does no net work on it, yet the normal viscous stresses are not zero. Add rotation and the swirl depends on $Re = Q/\nu$ through the power $r^{1+Re}$.</li>
+</ul>
+
+<footer>P38 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: all controls run in your browser; MathJax is loaded from cdnjs for the equations. This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com, and owner of the OPENFOAM® and OpenCFD® trade marks.</footer>
+</main>
+
+<script>
+/* miniplot: tiny dependency-free canvas line plots for the problem pages.
+   plot(canvas, {xlabel, ylabel, title, xlog, ylog, xlim:[a,b], ylim:[a,b],
+                 series:[{x:[], y:[], color, mode:'line'|'dots'|'both', dash:[], width, label, r}],
+                 hlines:[y...], legendPos:'tr'|'tl'|'br'|'bl'})
+   Returns {toPx, fromPx} so callers can draw extra marks. */
+(function (g) {
+  "use strict";
+  const COLORS = ["#1f6feb", "#cf222e", "#1a7f37", "#bc4c00", "#8250df", "#57606a", "#bf3989"];
+  function niceStep(span, n) {
+    const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+  }
+  function fmt(v) {
+    if (v === 0) return "0";
+    const a = Math.abs(v);
+    if (a >= 1e4 || a < 1e-3) { const e = Math.floor(Math.log10(a)); const m = v / Math.pow(10, e);
+      return (Math.abs(m - Math.round(m)) < 1e-9 ? Math.round(m) : m.toFixed(1)) + "e" + e; }
+    return String(+v.toPrecision(6));
+  }
+  function ticks(lo, hi, log) {
+    const out = [];
+    if (log) {
+      for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) {
+        const v = Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v);
+      }
+      if (out.length < 2) { for (const m of [2, 5]) for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) {
+        const v = m * Math.pow(10, e); if (v >= lo && v <= hi) out.push(v); } out.sort((a, b) => a - b); }
+      return out;
+    }
+    const s = niceStep(hi - lo, 5);
+    for (let v = Math.ceil(lo / s - 1e-9) * s; v <= hi + s * 1e-9; v += s) out.push(Math.abs(v) < s * 1e-9 ? 0 : v);
+    return out;
+  }
+  function range(series, key, log, lim) {
+    if (lim) return lim.slice();
+    let lo = Infinity, hi = -Infinity;
+    for (const s of series) for (const v of s[key]) {
+      if (!isFinite(v) || (log && v <= 0)) continue; lo = Math.min(lo, v); hi = Math.max(hi, v);
+    }
+    if (!isFinite(lo)) { lo = log ? 1 : 0; hi = log ? 10 : 1; }
+    if (lo === hi) { const d = Math.abs(lo) || 1; lo -= 0.1 * d; hi += 0.1 * d; }
+    if (log) { const a = Math.log10(lo), b = Math.log10(hi), p = 0.05 * (b - a);
+      return [Math.pow(10, a - p), Math.pow(10, b + p)]; }
+    const p = 0.05 * (hi - lo); return [lo - p, hi + p];
+  }
+  function plot(cv, o) {
+    const dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth || cv.width, H = Math.round(W * (o.aspect || 0.62));
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px";
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const series = (o.series || []).filter(s => s && s.x && s.x.length);
+    const xr = range(series, "x", o.xlog, o.xlim), yr = range(series, "y", o.ylog, o.ylim);
+    const L = 62, R = 12, T = o.title ? 26 : 10, B = 42;
+    const tx = v => o.xlog ? Math.log10(v) : v, ty = v => o.ylog ? Math.log10(v) : v;
+    const X = v => L + (tx(v) - tx(xr[0])) / (tx(xr[1]) - tx(xr[0])) * (W - L - R);
+    const Y = v => H - B - (ty(v) - ty(yr[0])) / (ty(yr[1]) - ty(yr[0])) * (H - T - B);
+    c.font = "12px system-ui, sans-serif"; c.strokeStyle = "#d0d7de"; c.fillStyle = "#59636e"; c.lineWidth = 1;
+    for (const v of ticks(xr[0], xr[1], o.xlog)) { const x = X(v); c.beginPath(); c.moveTo(x, T); c.lineTo(x, H - B); c.stroke();
+      c.textAlign = "center"; c.fillText(fmt(v), x, H - B + 15); }
+    for (const v of ticks(yr[0], yr[1], o.ylog)) { const y = Y(v); c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke();
+      c.textAlign = "right"; c.fillText(fmt(v), L - 5, y + 4); }
+    c.strokeStyle = "#8c959f"; c.strokeRect(L, T, W - L - R, H - T - B);
+    c.fillStyle = "#1f2328"; c.textAlign = "center";
+    if (o.xlabel) c.fillText(o.xlabel, (L + W - R) / 2, H - 8);
+    if (o.title) { c.font = "600 13px system-ui, sans-serif"; c.fillText(o.title, (L + W - R) / 2, 17); c.font = "12px system-ui, sans-serif"; }
+    if (o.ylabel) { c.save(); c.translate(13, (T + H - B) / 2); c.rotate(-Math.PI / 2); c.fillText(o.ylabel, 0, 0); c.restore(); }
+    c.save(); c.beginPath(); c.rect(L, T, W - L - R, H - T - B); c.clip();
+    for (const yv of (o.hlines || [])) { c.strokeStyle = "#8c959f"; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(L, Y(yv)); c.lineTo(W - R, Y(yv)); c.stroke(); c.setLineDash([]); }
+    series.forEach((s, i) => {
+      const col = s.color || COLORS[i % COLORS.length], mode = s.mode || "line";
+      c.strokeStyle = col; c.fillStyle = col; c.lineWidth = s.width || 1.8; c.setLineDash(s.dash || []);
+      const ok = k => isFinite(s.x[k]) && isFinite(s.y[k]) && (!o.xlog || s.x[k] > 0) && (!o.ylog || s.y[k] > 0);
+      if (mode !== "dots") { c.beginPath(); let pen = false;
+        for (let k = 0; k < s.x.length; k++) { if (!ok(k)) { pen = false; continue; }
+          const x = X(s.x[k]), y = Y(s.y[k]); pen ? c.lineTo(x, y) : c.moveTo(x, y); pen = true; }
+        c.stroke(); }
+      c.setLineDash([]);
+      if (mode !== "line") { const r = s.r || 2.6;
+        for (let k = 0; k < s.x.length; k++) if (ok(k)) { c.beginPath(); c.arc(X(s.x[k]), Y(s.y[k]), r, 0, 2 * Math.PI); c.fill(); } }
+    });
+    c.restore();
+    const lab = series.filter(s => s.label);
+    if (lab.length) {
+      c.font = "11.5px system-ui, sans-serif";
+      const w = Math.max(...lab.map(s => c.measureText(s.label).width)) + 34, h = 16 * lab.length + 6;
+      const pos = o.legendPos || "tr";
+      const lx = pos[1] === "r" ? W - R - w - 6 : L + 6, ly = pos[0] === "t" ? T + 6 : H - B - h - 6;
+      c.fillStyle = "rgba(255,255,255,0.88)"; c.fillRect(lx, ly, w, h); c.strokeStyle = "#d0d7de"; c.strokeRect(lx, ly, w, h);
+      lab.forEach((s, k) => {
+        const col = s.color || COLORS[series.indexOf(s) % COLORS.length], yy = ly + 13 + 16 * k;
+        c.strokeStyle = col; c.fillStyle = col; c.lineWidth = s.width || 1.8; c.setLineDash(s.dash || []);
+        if ((s.mode || "line") !== "dots") { c.beginPath(); c.moveTo(lx + 5, yy - 4); c.lineTo(lx + 25, yy - 4); c.stroke(); }
+        c.setLineDash([]);
+        if ((s.mode || "line") !== "line") { c.beginPath(); c.arc(lx + 15, yy - 4, 2.8, 0, 2 * Math.PI); c.fill(); }
+        c.fillStyle = "#1f2328"; c.textAlign = "left"; c.fillText(s.label, lx + 30, yy);
+      });
+    }
+    return { X, Y, xr, yr, ctx: c, W, H };
+  }
+  function linspace(a, b, n) { const o = new Array(n); for (let i = 0; i < n; i++) o[i] = a + (b - a) * i / (n - 1); return o; }
+  function bindRange(id, outId, fmtFn, cb) {
+    const el = document.getElementById(id), out = document.getElementById(outId);
+    const f = () => { if (out) out.textContent = fmtFn ? fmtFn(+el.value) : el.value; cb(); };
+    el.addEventListener("input", f); return f;
+  }
+  g.MP = { plot, linspace, fmt, COLORS, bindRange };
+})(window);
+
+</script>
+<script>
+const prof = {"radial_64":{"r":[0.5223236,0.5695979,0.6211509,0.6773698,0.7386771,0.805533,0.87844,0.9579456,1.044647,1.139196,1.242302,1.35474,1.477354,1.611066,1.75688,1.915891],"vr":[0.05744164,0.05259603,0.04819716,0.04420095,0.04053558,0.03717128,0.03408595,0.03125693,0.02866275,0.02628386,0.02410242,0.02210203,0.02026734,0.01858452,0.01704662,0.01565328],"vt":[-3.647663e-17,-1.164162e-16,-2.632104e-16,-2.407674e-16,-1.855341e-16,-3.566686e-16,-3.55188e-16,-3.678461e-16,-3.6603e-16,-3.728775e-16,-3.506276e-16,-3.110136e-16,-3.130498e-16,-2.357072e-16,-1.534705e-16,-4.601422e-17],"p":[-0.001562416,-0.001297184,-0.001056526,-0.0008688219,-0.0007134907,-0.0005820756,-0.0004713199,-0.0003782192,-0.0002999518,-0.0002341356,-0.0001787879,-0.0001322577,-9.317631e-05,-6.020331e-05,-3.15882e-05,-7.790864e-06],"w":[-2.170275e-15,-1.532493e-15,-1.679104e-15,-1.057355e-15,-4.685651e-16,-1.180859e-15,-5.67363e-16,-6.816989e-16,-5.89562e-16,-3.066869e-16,-2.64752e-16,1.457913e-17,1.499858e-16,3.76086e-16,5.708697e-16,7.249603e-16]},"radial_128":{"r":[0.5109944,0.5336181,0.5572433,0.5819146,0.6076782,0.6345824,0.6626778,0.692017,0.7226552,0.7546499,0.7880611,0.8229515,0.8593867,0.897435,0.9371679,0.9786598,1.021989,1.067236,1.114487,1.163829,1.215356,1.269165,1.325356,1.384034,1.44531,1.5093,1.576122,1.645903,1.718773,1.79487,1.874336,1.95732],"vr":[0.05870908,0.05619968,0.05380943,0.05152902,0.04934501,0.04725293,0.04524952,0.04333108,0.04149399,0.03973478,0.03805015,0.03643695,0.03489215,0.03341283,0.03199624,0.0306397,0.02934068,0.02809673,0.02690552,0.02576482,0.02467247,0.02362644,0.02262476,0.02166554,0.02074699,0.01986739,0.01902508,0.01821848,0.01744598,0.01670613,0.01599924,0.01532625],"vt":[-3.98171e-13,-1.25193e-12,-2.20586e-12,-3.259711e-12,-4.41166e-12,-5.658309e-12,-6.994223e-12,-8.412094e-12,-9.902242e-12,-1.145282e-11,-1.30492e-11,-1.467423e-11,-1.630772e-11,-1.792689e-11,-1.95056e-11,-2.101509e-11,-2.242348e-11,-2.369577e-11,-2.47943e-11,-2.567889e-11,-2.630662e-11,-2.66327e-11,-2.66104e-11,-2.619179e-11,-2.532799e-11,-2.397011e-11,-2.206964e-11,-1.95794e-11,-1.64544e-11,-1.26527e-11,-8.136282e-12,-2.872393e-12],"p":[-0.001622493,-0.001478064,-0.001337682,-0.001216574,-0.001106747,-0.001005627,-0.0009127774,-0.0008276503,-0.0007495985,-0.0006780244,-0.00061239,-0.0005522029,-0.0004970112,-0.0004464001,-0.0003999896,-0.0003574309,-0.0003184045,-0.000282617,-0.0002497998,-0.0002197063,-0.0001921104,-0.0001668049,-0.0001435996,-0.0001223204,-0.0001028072,-8.491296e-05,-6.850298e-05,-5.346163e-05,-3.96929e-05,-2.700232e-05,-1.489597e-05,-4.076078e-06],"w":[-3.752144e-11,-4.141583e-11,-4.551561e-11,-4.932499e-11,-5.279007e-11,-5.586131e-11,-5.849201e-11,-6.063479e-11,-6.2247e-11,-6.32881e-11,-6.372228e-11,-6.351825e-11,-6.264979e-11,-6.109629e-11,-5.884435e-11,-5.588509e-11,-5.221876e-11,-4.785154e-11,-4.279755e-11,-3.707862e-11,-3.072432e-11,-2.377216e-11,-1.626745e-11,-8.263186e-12,1.801319e-13,8.994786e-12,1.810624e-11,2.743361e-11,3.689061e-11,4.63878e-11,5.583032e-11,6.440477e-11]},"radial_256":{"r":[0.505456,0.516524,0.5278344,0.5393925,0.5512037,0.5632735,0.5756075,0.5882117,0.6010919,0.6142541,0.6277045,0.6414494,0.6554953,0.6698488,0.6845166,0.6995055,0.7148227,0.7304753,0.7464706,0.7628162,0.7795197,0.796589,0.814032,0.831857,0.8500723,0.8686864,0.8877082,0.9071464,0.9270104,0.9473093,0.9680526,0.9892502,1.010912,1.033048,1.055669,1.078785,1.102407,1.126547,1.151215,1.176423,1.202184,1.228508,1.255409,1.282899,1.310991,1.339698,1.369033,1.399011,1.429645,1.460951,1.492941,1.525632,1.559039,1.593178,1.628064,1.663714,1.700145,1.737373,1.775416,1.814293,1.854021,1.894619,1.936105,1.9785],"vr":[0.05935216,0.05807518,0.05682896,0.05561146,0.05441996,0.05325385,0.05211272,0.05099605,0.04990331,0.04883399,0.04778758,0.04676359,0.04576154,0.04478097,0.0438214,0.0428824,0.04196352,0.04106433,0.0401844,0.03932333,0.03848072,0.03765615,0.03684926,0.03605966,0.03528697,0.03453085,0.03379092,0.03306685,0.0323583,0.03166492,0.03098641,0.03032244,0.02967269,0.02903686,0.02841466,0.0278058,0.02720998,0.02662692,0.02605636,0.02549803,0.02495166,0.02441699,0.02389379,0.02338179,0.02288077,0.02239048,0.0219107,0.0214412,0.02098176,0.02053216,0.0200922,0.01966167,0.01924036,0.01882808,0.01842463,0.01802983,0.01764349,0.01726542,0.01689546,0.01653343,0.01617912,0.01583238,0.01549351,0.01516285],"vt":[-7.078036e-13,-2.177831e-12,-3.739026e-12,-5.39183e-12,-7.136293e-12,-8.97224e-12,-1.089942e-11,-1.291696e-11,-1.502372e-11,-1.721808e-11,-1.949819e-11,-2.186154e-11,-2.430532e-11,-2.682618e-11,-2.942027e-11,-3.208314e-11,-3.481004e-11,-3.759533e-11,-4.04331e-11,-4.331664e-11,-4.623874e-11,-4.91915e-11,-5.216646e-11,-5.515445e-11,-5.814556e-11,-6.112942e-11,-6.409479e-11,-6.702986e-11,-6.992204e-11,-7.275813e-11,-7.552423e-11,-7.82057e-11,-8.078729e-11,-8.325306e-11,-8.558638e-11,-8.777005e-11,-8.978617e-11,-9.161628e-11,-9.324138e-11,-9.464185e-11,-9.579763e-11,-9.668815e-11,-9.729242e-11,-9.758899e-11,-9.755624e-11,-9.717212e-11,-9.641445e-11,-9.526084e-11,-9.368887e-11,-9.167606e-11,-8.920001e-11,-8.62385e-11,-8.276952e-11,-7.877147e-11,-7.422307e-11,-6.91037e-11,-6.339333e-11,-5.707275e-11,-5.012359e-11,-4.252854e-11,-3.427141e-11,-2.533727e-11,-1.571291e-11,-5.385281e-12],"p":[-0.001654396,-0.001578929,-0.001502981,-0.001434135,-0.001368814,-0.001306056,-0.001245898,-0.001188299,-0.001133147,-0.001080333,-0.001029758,-0.0009813266,-0.000934949,-0.0008905376,-0.0008480091,-0.0008072837,-0.0007682849,-0.0007309395,-0.0006951774,-0.0006609316,-0.0006281376,-0.000596734,-0.0005666619,-0.0005378646,-0.0005102883,-0.0004838812,-0.0004585936,-0.0004343781,-0.0004111893,-0.0003889836,-0.0003677193,-0.0003473566,-0.0003278572,-0.0003091845,-0.0002913035,-0.0002741806,-0.0002577836,-0.0002420818,-0.0002270457,-0.0002126471,-0.0001988589,-0.0001856554,-0.0001730116,-0.0001609038,-0.0001493094,-0.0001382066,-0.0001275744,-0.0001173931,-0.0001076434,-9.830705e-05,-8.936654e-05,-8.080507e-05,-7.260659e-05,-6.475569e-05,-5.723764e-05,-5.003836e-05,-4.31443e-05,-3.654225e-05,-3.021962e-05,-2.416858e-05,-1.838663e-05,-1.28151e-05,-7.23898e-06,-2.074791e-06],"w":[-1.322411e-10,-1.396531e-10,-1.476118e-10,-1.55354e-10,-1.628633e-10,-1.701201e-10,-1.771011e-10,-1.837831e-10,-1.901419e-10,-1.961541e-10,-2.017972e-10,-2.070477e-10,-2.118861e-10,-2.162875e-10,-2.202339e-10,-2.237034e-10,-2.266788e-10,-2.291393e-10,-2.31069e-10,-2.324508e-10,-2.332692e-10,-2.335099e-10,-2.331593e-10,-2.322058e-10,-2.306381e-10,-2.284475e-10,-2.256253e-10,-2.221652e-10,-2.180621e-10,-2.133121e-10,-2.079133e-10,-2.018658e-10,-1.951701e-10,-1.878292e-10,-1.798483e-10,-1.712335e-10,-1.619923e-10,-1.521359e-10,-1.416745e-10,-1.306229e-10,-1.189954e-10,-1.068097e-10,-9.408442e-11,-8.08404e-11,-6.709996e-11,-5.288748e-11,-3.822884e-11,-2.315172e-11,-7.685391e-12,8.13894e-12,2.428908e-11,4.073047e-11,5.742784e-11,7.4344e-11,9.144057e-11,1.086778e-10,1.260149e-10,1.434095e-10,1.608188e-10,1.781982e-10,1.955036e-10,2.126859e-10,2.297116e-10,2.452267e-10]},"radial_512":{"r":[0.5027178,0.508192,0.5137259,0.51932,0.524975,0.5306916,0.5364704,0.5423122,0.5482176,0.5541873,0.560222,0.5663224,0.5724893,0.5787233,0.5850252,0.5913957,0.5978356,0.6043456,0.6109264,0.617579,0.624304,0.6311022,0.6379745,0.6449216,0.6519443,0.6590435,0.66622,0.6734747,0.6808083,0.6882218,0.6957161,0.7032919,0.7109503,0.718692,0.7265181,0.7344293,0.7424267,0.7505112,0.7586838,0.7669453,0.7752968,0.7837392,0.7922736,0.8009009,0.8096221,0.8184383,0.8273505,0.8363598,0.8454671,0.8546737,0.8639805,0.8733886,0.8828992,0.8925133,0.9022321,0.9120568,0.9219885,0.9320283,0.9421774,0.952437,0.9628084,0.9732927,0.9838911,0.994605,1.005436,1.016384,1.027452,1.03864,1.04995,1.061383,1.072941,1.084624,1.096435,1.108375,1.120444,1.132645,1.144979,1.157447,1.17005,1.182791,1.195671,1.208691,1.221853,1.235158,1.248608,1.262204,1.275949,1.289843,1.303889,1.318087,1.33244,1.346949,1.361617,1.376444,1.391432,1.406584,1.421901,1.437384,1.453036,1.468859,1.484853,1.501022,1.517368,1.533891,1.550594,1.567478,1.584547,1.601802,1.619244,1.636877,1.654701,1.67272,1.690934,1.709347,1.727961,1.746777,1.765798,1.785027,1.804464,1.824114,1.843977,1.864057,1.884355,1.904874,1.925617,1.946585,1.967782,1.98921],"vr":[0.05967556,0.05903142,0.0583951,0.05776613,0.05714391,0.05652835,0.05591943,0.05531706,0.05472119,0.05413173,0.05354863,0.0529718,0.05240119,0.05183673,0.05127834,0.05072597,0.05017955,0.04963902,0.04910431,0.04857536,0.0480521,0.04753449,0.04702245,0.04651592,0.04601485,0.04551918,0.04502885,0.0445438,0.04406397,0.04358932,0.04311977,0.04265529,0.04219581,0.04174127,0.04129164,0.04084684,0.04040684,0.03997158,0.03954101,0.03911507,0.03869372,0.03827692,0.0378646,0.03745672,0.03705324,0.0366541,0.03625926,0.03586868,0.0354823,0.03510009,0.03472199,0.03434796,0.03397797,0.03361196,0.03324989,0.03289172,0.03253741,0.03218692,0.0318402,0.03149722,0.03115793,0.0308223,0.03049028,0.03016184,0.02983694,0.02951554,0.0291976,0.02888308,0.02857195,0.02826417,0.02795971,0.02765853,0.02736059,0.02706587,0.02677431,0.0264859,0.0262006,0.02591836,0.02563917,0.02536299,0.02508978,0.02481951,0.02455215,0.02428768,0.02402605,0.02376724,0.02351122,0.02325796,0.02300743,0.02275959,0.02251442,0.0222719,0.02203199,0.02179466,0.02155989,0.02132764,0.0210979,0.02087064,0.02064582,0.02042342,0.02020342,0.01998579,0.0197705,0.01955754,0.01934686,0.01913846,0.0189323,0.01872836,0.01852662,0.01832705,0.01812963,0.01793434,0.01774115,0.01755004,0.01736099,0.01717398,0.01698898,0.01680598,0.01662495,0.01644586,0.01626871,0.01609346,0.0159201,0.01574861,0.01557896,0.01541113,0.01524522,0.01508133],"vt":[-1.304913e-12,-3.965665e-12,-6.71097e-12,-9.541101e-12,-1.245629e-11,-1.545677e-11,-1.854274e-11,-2.17143e-11,-2.497145e-11,-2.831419e-11,-3.17424e-11,-3.525588e-11,-3.885434e-11,-4.253739e-11,-4.630467e-11,-5.015558e-11,-5.408947e-11,-5.810565e-11,-6.220333e-11,-6.638153e-11,-7.063929e-11,-7.497544e-11,-7.938879e-11,-8.387799e-11,-8.844155e-11,-9.307799e-11,-9.778559e-11,-1.025625e-10,-1.074069e-10,-1.123167e-10,-1.172898e-10,-1.223238e-10,-1.274164e-10,-1.325649e-10,-1.377668e-10,-1.430191e-10,-1.48319e-10,-1.536633e-10,-1.590488e-10,-1.644721e-10,-1.699297e-10,-1.754179e-10,-1.809329e-10,-1.864707e-10,-1.920273e-10,-1.975982e-10,-2.031791e-10,-2.087655e-10,-2.143525e-10,-2.199353e-10,-2.255088e-10,-2.310678e-10,-2.36607e-10,-2.421207e-10,-2.476034e-10,-2.530491e-10,-2.584519e-10,-2.638055e-10,-2.691037e-10,-2.743398e-10,-2.795074e-10,-2.845995e-10,-2.896091e-10,-2.945293e-10,-2.993526e-10,-3.040716e-10,-3.086787e-10,-3.131662e-10,-3.175262e-10,-3.217505e-10,-3.258311e-10,-3.297596e-10,-3.335275e-10,-3.371261e-10,-3.405467e-10,-3.437805e-10,-3.468184e-10,-3.496513e-10,-3.522698e-10,-3.546646e-10,-3.568263e-10,-3.587452e-10,-3.604116e-10,-3.618158e-10,-3.629477e-10,-3.637974e-10,-3.643549e-10,-3.6461e-10,-3.645526e-10,-3.641722e-10,-3.634587e-10,-3.624016e-10,-3.609904e-10,-3.592149e-10,-3.570644e-10,-3.545286e-10,-3.515969e-10,-3.482588e-10,-3.445038e-10,-3.403215e-10,-3.357015e-10,-3.306333e-10,-3.251067e-10,-3.191113e-10,-3.126369e-10,-3.056735e-10,-2.98211e-10,-2.902395e-10,-2.817491e-10,-2.727304e-10,-2.631737e-10,-2.530697e-10,-2.424092e-10,-2.311832e-10,-2.193829e-10,-2.069999e-10,-1.940256e-10,-1.80452e-10,-1.662713e-10,-1.514759e-10,-1.360586e-10,-1.200123e-10,-1.033304e-10,-8.600666e-11,-6.80351e-11,-4.941015e-11,-3.01267e-11,-1.017953e-11],"p":[-0.001670801,-0.001632214,-0.001592696,-0.001555984,-0.001520359,-0.001485394,-0.001451147,-0.001417639,-0.001384851,-0.001352766,-0.001321368,-0.001290643,-0.001260576,-0.001231153,-0.001202361,-0.001174186,-0.001146615,-0.001119634,-0.001093232,-0.001067395,-0.001042112,-0.00101737,-0.0009931593,-0.0009694669,-0.0009462822,-0.0009235943,-0.0009013926,-0.0008796666,-0.0008584062,-0.0008376013,-0.0008172422,-0.0007973194,-0.0007778234,-0.0007587453,-0.0007400759,-0.0007218066,-0.0007039288,-0.000686434,-0.0006693141,-0.0006525611,-0.000636167,-0.0006201243,-0.0006044253,-0.0005890627,-0.0005740293,-0.000559318,-0.0005449219,-0.0005308344,-0.0005170487,-0.0005035584,-0.0004903571,-0.0004774388,-0.0004647972,-0.0004524266,-0.000440321,-0.0004284748,-0.0004168825,-0.0004055385,-0.0003944376,-0.0003835746,-0.0003729444,-0.000362542,-0.0003523624,-0.000342401,-0.0003326531,-0.000323114,-0.0003137793,-0.0003046446,-0.0002957057,-0.0002869583,-0.0002783984,-0.0002700219,-0.0002618249,-0.0002538035,-0.000245954,-0.0002382727,-0.000230756,-0.0002234003,-0.0002162023,-0.0002091585,-0.0002022657,-0.0001955205,-0.0001889199,-0.0001824607,-0.00017614,-0.0001699546,-0.0001639018,-0.0001579787,-0.0001521826,-0.0001465106,-0.0001409602,-0.0001355287,-0.0001302135,-0.0001250123,-0.0001199226,-0.0001149418,-0.0001100679,-0.0001052983,-0.000100631,-9.606366e-05,-9.15942e-05,-8.722051e-05,-8.294054e-05,-7.875228e-05,-7.465377e-05,-7.064308e-05,-6.671833e-05,-6.287768e-05,-5.911932e-05,-5.54415e-05,-5.184249e-05,-4.83206e-05,-4.487417e-05,-4.15016e-05,-3.820129e-05,-3.49717e-05,-3.181132e-05,-2.871865e-05,-2.569226e-05,-2.273072e-05,-1.983265e-05,-1.699653e-05,-1.422093e-05,-1.150663e-05,-8.856865e-06,-6.245926e-06,-3.568956e-06,-1.045478e-06],"w":[-4.848734e-10,-4.988877e-10,-5.140785e-10,-5.290924e-10,-5.439276e-10,-5.585772e-10,-5.730351e-10,-5.872835e-10,-6.013162e-10,-6.151179e-10,-6.286795e-10,-6.419901e-10,-6.550387e-10,-6.678101e-10,-6.80302e-10,-6.924909e-10,-7.04379e-10,-7.15945e-10,-7.271843e-10,-7.380831e-10,-7.486331e-10,-7.588203e-10,-7.686389e-10,-7.780741e-10,-7.871204e-10,-7.957616e-10,-8.039962e-10,-8.118055e-10,-8.191868e-10,-8.261269e-10,-8.32619e-10,-8.386519e-10,-8.442181e-10,-8.493096e-10,-8.539156e-10,-8.580313e-10,-8.616451e-10,-8.647523e-10,-8.67343e-10,-8.694121e-10,-8.709511e-10,-8.719534e-10,-8.724133e-10,-8.723235e-10,-8.716797e-10,-8.704745e-10,-8.687033e-10,-8.663621e-10,-8.634434e-10,-8.599463e-10,-8.558641e-10,-8.511936e-10,-8.459324e-10,-8.400763e-10,-8.336226e-10,-8.265698e-10,-8.189151e-10,-8.106565e-10,-8.017934e-10,-7.923251e-10,-7.822493e-10,-7.715685e-10,-7.602798e-10,-7.483866e-10,-7.358882e-10,-7.227859e-10,-7.090826e-10,-6.947791e-10,-6.798793e-10,-6.643849e-10,-6.483001e-10,-6.316285e-10,-6.143741e-10,-5.965414e-10,-5.781363e-10,-5.591631e-10,-5.396284e-10,-5.195383e-10,-4.988995e-10,-4.77719e-10,-4.560046e-10,-4.337642e-10,-4.110062e-10,-3.877391e-10,-3.639727e-10,-3.397165e-10,-3.149799e-10,-2.897745e-10,-2.641104e-10,-2.379988e-10,-2.114525e-10,-1.844822e-10,-1.571012e-10,-1.293228e-10,-1.011591e-10,-7.262485e-11,-4.37341e-11,-1.450032e-11,1.506022e-11,4.493367e-11,7.510346e-11,1.055542e-10,1.362695e-10,1.672325e-10,1.984265e-10,2.298344e-10,2.614377e-10,2.932197e-10,3.251611e-10,3.57244e-10,3.894492e-10,4.217578e-10,4.541503e-10,4.86607e-10,5.191082e-10,5.516334e-10,5.841626e-10,6.166747e-10,6.491496e-10,6.815653e-10,7.139015e-10,7.461361e-10,7.78248e-10,8.102151e-10,8.420162e-10,8.736267e-10,9.050352e-10,9.337172e-10]},"blow_64":{"r":[0.5223236,0.5695979,0.6211509,0.6773698,0.7386771,0.805533,0.87844,0.9579456,1.044647,1.139196,1.242302,1.35474,1.477354,1.611066,1.75688,1.915891],"vr":[0.05791272,0.05261015,0.04815815,0.04418963,0.04053246,0.03716709,0.03408143,0.03125291,0.02865923,0.02628075,0.02409966,0.02209952,0.02026485,0.01858064,0.0170366,0.01564152],"vt":[0.09518876,0.08729189,0.08002271,0.07331647,0.06711351,0.06135268,0.05596926,0.05089213,0.04603962,0.04131348,0.03659064,0.0317117,0.02646477,0.02056267,0.01361091,0.005062565],"p":[-0.005624341,-0.004525296,-0.003630142,-0.00293981,-0.002364371,-0.001878145,-0.001471033,-0.001132199,-0.0008517216,-0.0006215955,-0.0004354642,-0.0002883006,-0.000176152,-9.559643e-05,-4.229083e-05,-1.030561e-05],"w":[-0.007926827,-0.0002042215,-0.0008409596,-0.001598289,-0.002484752,-0.003564107,-0.004907946,-0.006602501,-0.008758288,-0.01151765,-0.01506399,-0.01963403,-0.02553372,-0.03315891,-0.04302154,-0.05435342]},"blow_128":{"r":[0.5109944,0.5336181,0.5572433,0.5819146,0.6076782,0.6345824,0.6626778,0.692017,0.7226552,0.7546499,0.7880611,0.8229515,0.8593867,0.897435,0.9371679,0.9786598,1.021989,1.067236,1.114487,1.163829,1.215356,1.269165,1.325356,1.384034,1.44531,1.5093,1.576122,1.645903,1.718773,1.79487,1.874336,1.95732],"vr":[0.05882468,0.05620352,0.05380201,0.05152746,0.04934501,0.04725266,0.04524911,0.0433307,0.04149364,0.03973445,0.03804984,0.03643665,0.03489186,0.03341256,0.03199598,0.03063946,0.02934045,0.02809651,0.02690532,0.02576462,0.02467229,0.02362627,0.02262459,0.02166538,0.02074683,0.01986721,0.01902487,0.01821822,0.01744563,0.01670559,0.01599824,0.01532532],"vt":[0.09770279,0.09354407,0.08955672,0.08573243,0.0820633,0.07854153,0.07515938,0.07190919,0.06878325,0.06577381,0.06287295,0.06007253,0.0573641,0.05473875,0.05218701,0.04969868,0.04726266,0.04486672,0.04249726,0.040139,0.03777464,0.03538442,0.03294564,0.03043205,0.02781318,0.02505348,0.02211135,0.01893794,0.0154758,0.01165719,0.007402118,0.002616019],"p":[-0.005841578,-0.005243059,-0.004715075,-0.004263201,-0.003850882,-0.003470991,-0.003122627,-0.002803655,-0.002511615,-0.002244303,-0.001999745,-0.001776138,-0.001571841,-0.001385357,-0.001215331,-0.001060531,-0.0009198456,-0.0007922741,-0.0006769166,-0.0005729683,-0.0004797114,-0.0003965072,-0.0003227874,-0.0002580441,-0.000201816,-0.0001536714,-0.0001131852,-7.99137e-05,-5.335477e-05,-3.27753e-05,-1.687733e-05,-4.933431e-06],"w":[-0.004886829,-0.0008328742,-0.001028554,-0.001247316,-0.001488389,-0.001756866,-0.002057486,-0.002395073,-0.002775104,-0.003203824,-0.003688315,-0.004236609,-0.004857829,-0.005562338,-0.006361912,-0.007269945,-0.008301665,-0.009474397,-0.01080785,-0.01232446,-0.01404974,-0.01601276,-0.01824658,-0.02078883,-0.02368238,-0.02697601,-0.03072526,-0.03499335,-0.03985227,-0.045384,-0.05168181,-0.05815517]},"blow_256":{"r":[0.505456,0.516524,0.5278344,0.5393925,0.5512037,0.5632735,0.5756075,0.5882117,0.6010919,0.6142541,0.6277045,0.6414494,0.6554953,0.6698488,0.6845166,0.6995055,0.7148227,0.7304753,0.7464706,0.7628162,0.7795197,0.796589,0.814032,0.831857,0.8500723,0.8686864,0.8877082,0.9071464,0.9270104,0.9473093,0.9680526,0.9892502,1.010912,1.033048,1.055669,1.078785,1.102407,1.126547,1.151215,1.176423,1.202184,1.228508,1.255409,1.282899,1.310991,1.339698,1.369033,1.399011,1.429645,1.460951,1.492941,1.525632,1.559039,1.593178,1.628064,1.663714,1.700145,1.737373,1.775416,1.814293,1.854021,1.894619,1.936105,1.9785],"vr":[0.0593806,0.05807609,0.05682733,0.05561118,0.05442003,0.05325385,0.05211269,0.05099602,0.04990329,0.04883396,0.04778755,0.04676356,0.04576152,0.04478094,0.04382138,0.04288238,0.0419635,0.04106431,0.04018438,0.03932331,0.0384807,0.03765613,0.03684924,0.03605964,0.03528695,0.03453083,0.0337909,0.03306683,0.03235828,0.03166491,0.0309864,0.03032242,0.02967267,0.02903685,0.02841465,0.02780578,0.02720996,0.02662691,0.02605635,0.02549802,0.02495165,0.02441698,0.02389378,0.02338178,0.02288076,0.02239047,0.02191069,0.02144119,0.02098175,0.02053215,0.02009219,0.01966166,0.01924035,0.01882806,0.01842461,0.01802981,0.01764346,0.0172654,0.01689543,0.01653339,0.01617908,0.01583233,0.01549343,0.01516278],"vt":[0.09888076,0.0967516,0.094667,0.09262591,0.09062731,0.08867017,0.08675348,0.08487624,0.08303747,0.08123618,0.0794714,0.07774215,0.07604748,0.07438642,0.072758,0.07116127,0.06959525,0.06805898,0.06655147,0.06507173,0.06361876,0.06219153,0.06078902,0.05941016,0.05805388,0.05671904,0.05540452,0.05410912,0.05283161,0.05157074,0.05032516,0.04909348,0.04787427,0.04666598,0.04546702,0.04427568,0.04309017,0.04190858,0.04072888,0.03954892,0.03836639,0.03717883,0.03598359,0.03477785,0.03355857,0.03232247,0.03106602,0.02978544,0.0284766,0.02713509,0.02575611,0.02433447,0.02286455,0.02134027,0.01975501,0.01810162,0.01637231,0.01455864,0.01265143,0.0106407,0.008515614,0.006264368,0.003874133,0.001330946],"p":[-0.00594775,-0.005635817,-0.005349279,-0.005091241,-0.004845062,-0.004608338,-0.004381553,-0.004164505,-0.003956744,-0.003757864,-0.003567494,-0.003385281,-0.003210885,-0.003043982,-0.002884259,-0.00273142,-0.002585182,-0.002445272,-0.00231143,-0.00218341,-0.002060973,-0.001943894,-0.001831958,-0.001724957,-0.001622695,-0.001524985,-0.001431649,-0.001342515,-0.001257422,-0.001176216,-0.00109875,-0.001024885,-0.0009544886,-0.0008874347,-0.0008236046,-0.0007628855,-0.0007051707,-0.0006503593,-0.0005983559,-0.0005490706,-0.0005024185,-0.0004583195,-0.000416698,-0.0003774829,-0.0003406067,-0.0003060058,-0.0002736196,-0.0002433903,-0.0002152622,-0.0001891811,-0.0001650939,-0.0001429473,-0.0001226869,-0.0001042562,-8.759504e-05,-7.263798e-05,-5.931218e-05,-4.753478e-05,-3.721037e-05,-2.82317e-05,-2.047659e-05,-1.374295e-05,-7.637316e-06,-2.327102e-06],"w":[-0.003052402,-0.0009826797,-0.00105923,-0.001140769,-0.001227129,-0.001318828,-0.001416296,-0.00151993,-0.001630157,-0.001747434,-0.001872249,-0.002005122,-0.002146609,-0.002297299,-0.002457823,-0.002628853,-0.002811106,-0.003005345,-0.003212386,-0.003433097,-0.003668406,-0.003919303,-0.004186841,-0.004472146,-0.004776419,-0.005100941,-0.005447078,-0.005816288,-0.006210126,-0.006630252,-0.007078436,-0.007556568,-0.008066663,-0.008610873,-0.009191492,-0.009810968,-0.01047192,-0.01117712,-0.01192956,-0.01273241,-0.01358906,-0.01450311,-0.01547843,-0.01651914,-0.01762962,-0.01881456,-0.02007897,-0.02142817,-0.02286787,-0.02440414,-0.02604346,-0.02779275,-0.02965941,-0.0316513,-0.03377683,-0.03604499,-0.03846533,-0.04104809,-0.04380415,-0.04674516,-0.04988353,-0.05323251,-0.05680623,-0.06027616]},"blow_512":{"r":[0.5027178,0.508192,0.5137259,0.51932,0.524975,0.5306916,0.5364704,0.5423122,0.5482176,0.5541873,0.560222,0.5663224,0.5724893,0.5787233,0.5850252,0.5913957,0.5978356,0.6043456,0.6109264,0.617579,0.624304,0.6311022,0.6379745,0.6449216,0.6519443,0.6590435,0.66622,0.6734747,0.6808083,0.6882218,0.6957161,0.7032919,0.7109503,0.718692,0.7265181,0.7344293,0.7424267,0.7505112,0.7586838,0.7669453,0.7752968,0.7837392,0.7922736,0.8009009,0.8096221,0.8184383,0.8273505,0.8363598,0.8454671,0.8546737,0.8639805,0.8733886,0.8828992,0.8925133,0.9022321,0.9120568,0.9219885,0.9320283,0.9421774,0.952437,0.9628084,0.9732927,0.9838911,0.994605,1.005436,1.016384,1.027452,1.03864,1.04995,1.061383,1.072941,1.084624,1.096435,1.108375,1.120444,1.132645,1.144979,1.157447,1.17005,1.182791,1.195671,1.208691,1.221853,1.235158,1.248608,1.262204,1.275949,1.289843,1.303889,1.318087,1.33244,1.346949,1.361617,1.376444,1.391432,1.406584,1.421901,1.437384,1.453036,1.468859,1.484853,1.501022,1.517368,1.533891,1.550594,1.567478,1.584547,1.601802,1.619244,1.636877,1.654701,1.67272,1.690934,1.709347,1.727961,1.746777,1.765798,1.785027,1.804464,1.824114,1.843977,1.864057,1.884355,1.904874,1.925617,1.946585,1.967782,1.98921],"vr":[0.0596826,0.05903164,0.05839472,0.05776607,0.05714393,0.05652836,0.05591942,0.05531706,0.05472119,0.05413173,0.05354863,0.0529718,0.05240119,0.05183672,0.05127834,0.05072597,0.05017955,0.04963902,0.04910431,0.04857535,0.0480521,0.04753449,0.04702244,0.04651592,0.04601485,0.04551918,0.04502885,0.0445438,0.04406397,0.04358932,0.04311977,0.04265529,0.0421958,0.04174127,0.04129163,0.04084684,0.04040684,0.03997158,0.039541,0.03911507,0.03869372,0.03827691,0.0378646,0.03745672,0.03705324,0.0366541,0.03625926,0.03586868,0.0354823,0.03510009,0.03472199,0.03434796,0.03397797,0.03361196,0.03324989,0.03289172,0.03253741,0.03218692,0.0318402,0.03149722,0.03115793,0.0308223,0.03049028,0.03016184,0.02983694,0.02951554,0.02919759,0.02888308,0.02857195,0.02826417,0.02795971,0.02765853,0.02736059,0.02706587,0.02677431,0.0264859,0.02620059,0.02591836,0.02563917,0.02536298,0.02508978,0.02481951,0.02455215,0.02428768,0.02402605,0.02376724,0.02351122,0.02325796,0.02300743,0.02275959,0.02251442,0.0222719,0.02203199,0.02179466,0.02155989,0.02132764,0.0210979,0.02087064,0.02064582,0.02042342,0.02020342,0.01998579,0.0197705,0.01955753,0.01934686,0.01913846,0.0189323,0.01872836,0.01852662,0.01832705,0.01812963,0.01793434,0.01774115,0.01755004,0.01736099,0.01717398,0.01698898,0.01680598,0.01662494,0.01644586,0.0162687,0.01609346,0.0159201,0.01574861,0.01557896,0.01541113,0.01524522,0.01508133],"vt":[0.09944801,0.0983714,0.09730613,0.09625209,0.09520913,0.09417713,0.09315596,0.09214548,0.09114557,0.0901561,0.08917694,0.08820797,0.08724905,0.08630008,0.08536092,0.08443144,0.08351153,0.08260106,0.08169991,0.08080795,0.07992508,0.07905115,0.07818606,0.07732969,0.0764819,0.07564259,0.07481163,0.0739889,0.07317428,0.07236764,0.07156888,0.07077787,0.06999448,0.0692186,0.0684501,0.06768886,0.06693475,0.06618766,0.06544746,0.06471402,0.06398722,0.06326692,0.06255301,0.06184535,0.06114381,0.06044825,0.05975855,0.05907457,0.05839616,0.0577232,0.05705554,0.05639304,0.05573555,0.05508292,0.054435,0.05379164,0.05315269,0.05251798,0.05188735,0.05126064,0.05063767,0.05001828,0.04940228,0.04878949,0.04817974,0.04757281,0.04696854,0.0463667,0.04576709,0.04516951,0.04457373,0.04397953,0.04338668,0.04279493,0.04220406,0.04161379,0.04102387,0.04043403,0.039844,0.03925347,0.03866217,0.03806977,0.03747596,0.03688041,0.03628277,0.03568271,0.03507984,0.03447379,0.03386416,0.03325055,0.03263253,0.03200966,0.03138148,0.03074752,0.03010729,0.02946027,0.02880593,0.02814372,0.02747306,0.02679335,0.02610397,0.02540427,0.02469358,0.02397119,0.02323638,0.02248838,0.0217264,0.02094962,0.02015717,0.01934817,0.01852167,0.01767672,0.01681229,0.01592733,0.01502074,0.01409137,0.01313803,0.01215947,0.01115439,0.01012144,0.00905921,0.007966216,0.006840926,0.005681737,0.004486976,0.003254899,0.001983686,0.0006714383],"p":[-0.005999962,-0.005840783,-0.005691559,-0.005553753,-0.005419333,-0.005287284,-0.005158001,-0.005031529,-0.004907789,-0.004786715,-0.004668249,-0.004552338,-0.004438927,-0.004327962,-0.004219393,-0.004113168,-0.004009238,-0.003907554,-0.003808068,-0.003710735,-0.003615509,-0.003522345,-0.0034312,-0.003342031,-0.003254797,-0.003169457,-0.003085972,-0.003004302,-0.002924409,-0.002846257,-0.002769809,-0.002695029,-0.002621883,-0.002550337,-0.002480357,-0.002411911,-0.002344967,-0.002279495,-0.002215463,-0.002152843,-0.002091605,-0.002031721,-0.001973164,-0.001915906,-0.001859921,-0.001805183,-0.001751667,-0.001699349,-0.001648204,-0.001598209,-0.001549342,-0.001501579,-0.001454898,-0.00140928,-0.001364702,-0.001321145,-0.001278589,-0.001237014,-0.001196402,-0.001156735,-0.001117994,-0.001080162,-0.001043222,-0.001007157,-0.0009719522,-0.0009375907,-0.0009040577,-0.0008713381,-0.0008394176,-0.0008082819,-0.0007779174,-0.0007483107,-0.0007194488,-0.0006913192,-0.0006639094,-0.0006372077,-0.0006112025,-0.0005858823,-0.0005612365,-0.0005372542,-0.0005139252,-0.0004912395,-0.0004691874,-0.0004477593,-0.0004269462,-0.0004067391,-0.0003871294,-0.0003681086,-0.0003496685,-0.0003318012,-0.0003144989,-0.000297754,-0.0002815591,-0.000265907,-0.0002507907,-0.000236203,-0.0002221373,-0.0002085866,-0.0001955444,-0.0001830039,-0.0001709585,-0.0001594015,-0.0001483262,-0.0001377259,-0.0001275936,-0.0001179222,-0.0001087044,-9.993279e-05,-9.159948e-05,-8.369628e-05,-7.621457e-05,-6.914524e-05,-6.247862e-05,-5.620438e-05,-5.031144e-05,-4.47879e-05,-3.962092e-05,-3.479657e-05,-3.029976e-05,-2.611407e-05,-2.222159e-05,-1.860261e-05,-1.523565e-05,-1.209935e-05,-9.172619e-06,-6.403098e-06,-3.656058e-06,-1.114034e-06],"w":[-0.00204652,-0.001001806,-0.001036249,-0.001071836,-0.001108543,-0.001146429,-0.00118554,-0.001225916,-0.001267599,-0.001310632,-0.001355062,-0.001400934,-0.001448297,-0.0014972,-0.001547695,-0.001599835,-0.001653675,-0.00170927,-0.001766681,-0.001825967,-0.00188719,-0.001950415,-0.002015709,-0.00208314,-0.002152778,-0.002224699,-0.002298976,-0.002375689,-0.002454918,-0.002536747,-0.002621262,-0.002708551,-0.002798707,-0.002891826,-0.002988004,-0.003087344,-0.003189949,-0.003295929,-0.003405395,-0.003518463,-0.003635251,-0.003755882,-0.003880485,-0.00400919,-0.004142133,-0.004279455,-0.004421299,-0.004567817,-0.004719161,-0.004875493,-0.005036976,-0.005203782,-0.005376086,-0.005554069,-0.005737921,-0.005927834,-0.006124009,-0.006326654,-0.006535981,-0.006752212,-0.006975575,-0.007206305,-0.007444647,-0.007690851,-0.007945178,-0.008207895,-0.008479281,-0.008759621,-0.009049211,-0.009348358,-0.009657376,-0.009976591,-0.01030634,-0.01064697,-0.01099885,-0.01136234,-0.01173782,-0.0121257,-0.01252639,-0.0129403,-0.01336787,-0.01380955,-0.01426582,-0.01473714,-0.01522403,-0.01572699,-0.01624655,-0.01678327,-0.0173377,-0.01791044,-0.01850209,-0.01911327,-0.01974463,-0.02039684,-0.02107057,-0.02176655,-0.02248552,-0.02322821,-0.02399544,-0.02478799,-0.02560671,-0.02645246,-0.02732614,-0.02822867,-0.02916099,-0.0301241,-0.03111902,-0.03214678,-0.03320848,-0.03430524,-0.03543821,-0.03660859,-0.03781761,-0.03906656,-0.04035675,-0.04168955,-0.04306635,-0.04448861,-0.04595784,-0.04747559,-0.04904345,-0.05066308,-0.05233619,-0.05406456,-0.05584999,-0.05769438,-0.05959968,-0.06139728]},"suck_64":{"r":[0.5223236,0.5695979,0.6211509,0.6773698,0.7386771,0.805533,0.87844,0.9579456,1.044647,1.139196,1.242302,1.35474,1.477354,1.611066,1.75688,1.915891],"vr":[-0.05659856,-0.05261982,-0.04826488,-0.04422582,-0.04054728,-0.03718171,-0.03409479,-0.03126392,-0.02866831,-0.02628837,-0.02410608,-0.02210493,-0.02027045,-0.01859032,-0.01704656,-0.01558504],"vt":[0.08875272,0.07206575,0.05827207,0.04688699,0.03750674,0.02979337,0.02346462,0.01828498,0.01405803,0.01062004,0.007834571,0.005588005,0.003785797,0.002349315,0.001213216,0.000323257],"p":[-0.003279376,-0.002288449,-0.001662419,-0.001251399,-0.0009510319,-0.0007263118,-0.0005575359,-0.0004291823,-0.0003300406,-0.0002523108,-0.0001905056,-0.0001407431,-0.000100351,-6.726577e-05,-3.835213e-05,-9.972424e-06],"w":[-0.2554735,-0.1822464,-0.1400809,-0.1076706,-0.08275423,-0.06360491,-0.04888858,-0.03757867,-0.02888648,-0.02220597,-0.01707141,-0.01312491,-0.01009146,-0.007759734,-0.005967294,-0.004517937]},"suck_128":{"r":[0.5109944,0.5336181,0.5572433,0.5819146,0.6076782,0.6345824,0.6626778,0.692017,0.7226552,0.7546499,0.7880611,0.8229515,0.8593867,0.897435,0.9371679,0.9786598,1.021989,1.067236,1.114487,1.163829,1.215356,1.269165,1.325356,1.384034,1.44531,1.5093,1.576122,1.645903,1.718773,1.79487,1.874336,1.95732],"vr":[-0.05850457,-0.05619747,-0.05382225,-0.0515325,-0.04934604,-0.04725421,-0.0452508,-0.0433322,-0.04149497,-0.03973564,-0.03805092,-0.03643763,-0.03489275,-0.03341337,-0.03199671,-0.03064013,-0.02934106,-0.02809707,-0.02690583,-0.02576509,-0.02467272,-0.02362667,-0.02262496,-0.02166573,-0.02074717,-0.01986755,-0.01902522,-0.01821857,-0.01744625,-0.01670722,-0.01599877,-0.01530764],"vt":[0.09468927,0.08548434,0.07710246,0.06947256,0.06252977,0.05621463,0.05047273,0.04525429,0.04051377,0.0362095,0.03230336,0.02876049,0.02554901,0.02263975,0.02000605,0.01762354,0.01546994,0.01352487,0.01176972,0.01018747,0.008762581,0.007480857,0.006329327,0.005296147,0.004370501,0.003542516,0.002803183,0.002144278,0.0015583,0.001038406,0.0005783557,0.0001724615],"p":[-0.003521874,-0.002934958,-0.002490434,-0.002142133,-0.001846976,-0.00159463,-0.001379721,-0.00119644,-0.001039639,-0.0009050796,-0.0007892496,-0.0006892173,-0.0006025339,-0.0005271539,-0.0004613673,-0.0004037437,-0.0003530848,-0.0003083861,-0.000268804,-0.0002336291,-0.0002022635,-0.0001742027,-0.0001490197,-0.0001263524,-0.0001058929,-8.737747e-05,-7.057769e-05,-5.53068e-05,-4.145556e-05,-2.887619e-05,-1.668503e-05,-3.501909e-06],"w":[-0.2588957,-0.22017,-0.1932572,-0.1696344,-0.1488981,-0.1306968,-0.1147206,-0.1006975,-0.08838878,-0.07758476,-0.06810151,-0.05977755,-0.05247116,-0.04605792,-0.04042865,-0.03548751,-0.03115037,-0.02734339,-0.02400175,-0.02106857,-0.01849392,-0.01623396,-0.01425023,-0.01250896,-0.01098051,-0.00963887,-0.008461196,-0.007427449,-0.006520035,-0.005723516,-0.005024334,-0.00437011]},"suck_256":{"r":[0.505456,0.516524,0.5278344,0.5393925,0.5512037,0.5632735,0.5756075,0.5882117,0.6010919,0.6142541,0.6277045,0.6414494,0.6554953,0.6698488,0.6845166,0.6995055,0.7148227,0.7304753,0.7464706,0.7628162,0.7795197,0.796589,0.814032,0.831857,0.8500723,0.8686864,0.8877082,0.9071464,0.9270104,0.9473093,0.9680526,0.9892502,1.010912,1.033048,1.055669,1.078785,1.102407,1.126547,1.151215,1.176423,1.202184,1.228508,1.255409,1.282899,1.310991,1.339698,1.369033,1.399011,1.429645,1.460951,1.492941,1.525632,1.559039,1.593178,1.628064,1.663714,1.700145,1.737373,1.775416,1.814293,1.854021,1.894619,1.936105,1.9785],"vr":[-0.05930243,-0.05807401,-0.05683172,-0.055612,-0.05441996,-0.05325394,-0.05211285,-0.05099617,-0.04990342,-0.04883409,-0.04778767,-0.04676368,-0.04576162,-0.04478104,-0.04382147,-0.04288247,-0.04196358,-0.04106439,-0.04018446,-0.03932339,-0.03848077,-0.0376562,-0.0368493,-0.0360597,-0.03528701,-0.03453088,-0.03379096,-0.03306688,-0.03235833,-0.03166495,-0.03098644,-0.03032246,-0.02967271,-0.02903689,-0.02841469,-0.02780582,-0.02721,-0.02662694,-0.02605638,-0.02549804,-0.02495167,-0.02441701,-0.0238938,-0.02338181,-0.02288078,-0.0223905,-0.02191071,-0.02144121,-0.02098177,-0.02053217,-0.02009221,-0.01966168,-0.01924037,-0.01882809,-0.01842464,-0.01802984,-0.01764349,-0.01726543,-0.01689547,-0.01653342,-0.01617917,-0.01583265,-0.01549337,-0.01515801],"vt":[0.09741194,0.09258752,0.08798267,0.08358773,0.0793935,0.07539114,0.07157223,0.06792867,0.06445275,0.06113707,0.05797456,0.05495844,0.05208224,0.04933977,0.04672511,0.04423258,0.04185676,0.03959246,0.03743472,0.03537879,0.03342013,0.0315544,0.02977745,0.02808529,0.02647414,0.02494035,0.02348045,0.02209111,0.02076916,0.01951155,0.01831538,0.01717787,0.01609635,0.01506829,0.01409125,0.01316291,0.01228105,0.01144354,0.01064836,0.009893553,0.009177275,0.008497747,0.007853275,0.007242236,0.006663081,0.00611433,0.005594567,0.00510244,0.004636656,0.00419598,0.003779233,0.003385286,0.003013062,0.002661532,0.002329713,0.002016666,0.001721493,0.001443337,0.00118138,0.0009348406,0.0007029716,0.0004850605,0.0002804266,8.842008e-05],"p":[-0.003626997,-0.003308899,-0.003045621,-0.002819444,-0.002611494,-0.002419271,-0.002242378,-0.00207965,-0.001929836,-0.001791824,-0.001664616,-0.0015473,-0.001439041,-0.001339077,-0.001246712,-0.00116131,-0.001082292,-0.001009128,-0.0009413329,-0.0008784649,-0.0008201199,-0.000765929,-0.0007155548,-0.0006686891,-0.0006250501,-0.0005843804,-0.0005464443,-0.0005110267,-0.0004779305,-0.0004469755,-0.0004179968,-0.0003908435,-0.0003653774,-0.0003414717,-0.0003190107,-0.0002978879,-0.0002780058,-0.0002592752,-0.0002416138,-0.0002249464,-0.0002092038,-0.0001943224,-0.0001802437,-0.0001669139,-0.0001542835,-0.0001423068,-0.0001309418,-0.0001201497,-0.0001098946,-0.0001001434,-9.08656e-05,-8.203283e-05,-7.361887e-05,-6.55994e-05,-5.795188e-05,-5.065538e-05,-4.369052e-05,-3.703884e-05,-3.068188e-05,-2.460652e-05,-1.882455e-05,-1.33226e-05,-7.724712e-06,-1.368098e-06],"w":[-0.2622088,-0.2421322,-0.2268863,-0.2126004,-0.1992139,-0.1866702,-0.1749164,-0.1639027,-0.1535825,-0.1439122,-0.1348507,-0.1263598,-0.1184036,-0.1109483,-0.1039625,-0.09741656,-0.09128279,-0.08553523,-0.08014958,-0.07510305,-0.07037427,-0.06594325,-0.06179123,-0.05790065,-0.05425504,-0.05083897,-0.04763801,-0.04463859,-0.04182803,-0.03919444,-0.03672667,-0.03441429,-0.03224751,-0.03021715,-0.02831464,-0.02653192,-0.02486144,-0.02329615,-0.02182941,-0.02045502,-0.01916717,-0.01796041,-0.01682963,-0.01577005,-0.01477718,-0.01384683,-0.01297505,-0.01215816,-0.01139271,-0.01067545,-0.01000335,-0.009373567,-0.008783437,-0.008230462,-0.007712303,-0.007226767,-0.006771802,-0.006345481,-0.005946002,-0.005571674,-0.005220913,-0.004892237,-0.004584253,-0.004274248]},"suck_512":{"r":[0.5027178,0.508192,0.5137259,0.51932,0.524975,0.5306916,0.5364704,0.5423122,0.5482176,0.5541873,0.560222,0.5663224,0.5724893,0.5787233,0.5850252,0.5913957,0.5978356,0.6043456,0.6109264,0.617579,0.624304,0.6311022,0.6379745,0.6449216,0.6519443,0.6590435,0.66622,0.6734747,0.6808083,0.6882218,0.6957161,0.7032919,0.7109503,0.718692,0.7265181,0.7344293,0.7424267,0.7505112,0.7586838,0.7669453,0.7752968,0.7837392,0.7922736,0.8009009,0.8096221,0.8184383,0.8273505,0.8363598,0.8454671,0.8546737,0.8639805,0.8733886,0.8828992,0.8925133,0.9022321,0.9120568,0.9219885,0.9320283,0.9421774,0.952437,0.9628084,0.9732927,0.9838911,0.994605,1.005436,1.016384,1.027452,1.03864,1.04995,1.061383,1.072941,1.084624,1.096435,1.108375,1.120444,1.132645,1.144979,1.157447,1.17005,1.182791,1.195671,1.208691,1.221853,1.235158,1.248608,1.262204,1.275949,1.289843,1.303889,1.318087,1.33244,1.346949,1.361617,1.376444,1.391432,1.406584,1.421901,1.437384,1.453036,1.468859,1.484853,1.501022,1.517368,1.533891,1.550594,1.567478,1.584547,1.601802,1.619244,1.636877,1.654701,1.67272,1.690934,1.709347,1.727961,1.746777,1.765798,1.785027,1.804464,1.824114,1.843977,1.864057,1.884355,1.904874,1.925617,1.946585,1.967782,1.98921],"vr":[-0.05966334,-0.05903109,-0.05839576,-0.05776624,-0.05714388,-0.05652835,-0.05591944,-0.05531707,-0.0547212,-0.05413174,-0.05354864,-0.05297181,-0.0524012,-0.05183673,-0.05127835,-0.05072598,-0.05017956,-0.04963902,-0.04910431,-0.04857536,-0.04805211,-0.04753449,-0.04702245,-0.04651593,-0.04601486,-0.04551919,-0.04502885,-0.0445438,-0.04406398,-0.04358932,-0.04311978,-0.04265529,-0.04219581,-0.04174128,-0.04129164,-0.04084685,-0.04040685,-0.03997158,-0.03954101,-0.03911507,-0.03869373,-0.03827692,-0.0378646,-0.03745672,-0.03705324,-0.0366541,-0.03625927,-0.03586868,-0.0354823,-0.03510009,-0.03472199,-0.03434797,-0.03397797,-0.03361196,-0.03324989,-0.03289172,-0.03253742,-0.03218692,-0.03184021,-0.03149722,-0.03115794,-0.0308223,-0.03049029,-0.03016184,-0.02983694,-0.02951554,-0.0291976,-0.02888308,-0.02857195,-0.02826418,-0.02795971,-0.02765853,-0.0273606,-0.02706587,-0.02677431,-0.0264859,-0.0262006,-0.02591836,-0.02563917,-0.02536299,-0.02508978,-0.02481951,-0.02455215,-0.02428768,-0.02402605,-0.02376724,-0.02351122,-0.02325796,-0.02300743,-0.02275959,-0.02251443,-0.0222719,-0.02203199,-0.02179466,-0.02155989,-0.02132764,-0.0210979,-0.02087064,-0.02064582,-0.02042342,-0.02020342,-0.01998579,-0.0197705,-0.01955754,-0.01934686,-0.01913846,-0.0189323,-0.01872836,-0.01852662,-0.01832705,-0.01812963,-0.01793434,-0.01774115,-0.01755004,-0.01736099,-0.01717398,-0.01698898,-0.01680598,-0.01662495,-0.01644586,-0.01626871,-0.01609346,-0.0159201,-0.01574861,-0.01557897,-0.0154112,-0.01524519,-0.0150801],"vt":[0.09872158,0.0962525,0.09384015,0.09148327,0.08918062,0.08693101,0.08473327,0.08258623,0.08048878,0.07843981,0.07643824,0.07448303,0.07257314,0.07070757,0.06888532,0.06710543,0.06536696,0.06366898,0.0620106,0.06039093,0.05880911,0.05726429,0.05575564,0.05428235,0.05284365,0.05143874,0.05006688,0.04872733,0.04741936,0.04614226,0.04489534,0.04367793,0.04248937,0.04132899,0.04019618,0.03909031,0.03801077,0.03695698,0.03592834,0.03492431,0.03394431,0.03298781,0.03205428,0.0311432,0.03025406,0.02938637,0.02853963,0.02771338,0.02690715,0.02612049,0.02535295,0.0246041,0.02387352,0.02316078,0.02246548,0.02178723,0.02112564,0.02048032,0.01985091,0.01923704,0.01863835,0.01805451,0.01748517,0.01692999,0.01638866,0.01586085,0.01534626,0.01484458,0.01435551,0.01387876,0.01341406,0.01296112,0.01251966,0.01208943,0.01167017,0.01126162,0.01086353,0.01047566,0.01009778,0.009729645,0.009371036,0.00902173,0.008681511,0.008350165,0.008027486,0.007713271,0.007407322,0.007109446,0.006819453,0.006537157,0.006262379,0.00599494,0.005734669,0.005481396,0.005234956,0.004995186,0.00476193,0.004535033,0.004314344,0.004099715,0.003891002,0.003688064,0.003490763,0.003298965,0.003112538,0.002931354,0.002755286,0.002584211,0.00241801,0.002256564,0.00209976,0.001947484,0.001799628,0.001656084,0.001516748,0.001381516,0.001250289,0.001122969,0.0009994615,0.0008796719,0.0007635094,0.0006508847,0.0005417108,0.0004359026,0.0003333769,0.0002340523,0.0001378495,4.469085e-05],"p":[-0.00367468,-0.003509233,-0.003366154,-0.003237379,-0.003113899,-0.00299499,-0.002880968,-0.002771701,-0.002666952,-0.002566518,-0.00247021,-0.00237785,-0.002289265,-0.002204291,-0.00212277,-0.002044553,-0.001969495,-0.00189746,-0.001828317,-0.00176194,-0.00169821,-0.001637013,-0.001578238,-0.001521783,-0.001467546,-0.001415433,-0.001365353,-0.001317218,-0.001270945,-0.001226455,-0.001183671,-0.001142522,-0.001102937,-0.00106485,-0.001028198,-0.0009929205,-0.0009589591,-0.0009262587,-0.0008947664,-0.0008644314,-0.0008352056,-0.0008070427,-0.0007798985,-0.0007537308,-0.0007284993,-0.0007041652,-0.0006806918,-0.0006580437,-0.0006361873,-0.0006150902,-0.0005947217,-0.0005750522,-0.0005560535,-0.0005376988,-0.0005199621,-0.0005028189,-0.0004862455,-0.0004702194,-0.000454719,-0.0004397236,-0.0004252134,-0.0004111696,-0.0003975741,-0.0003844096,-0.0003716594,-0.0003593078,-0.0003473395,-0.0003357401,-0.0003244956,-0.0003135928,-0.0003030187,-0.0002927614,-0.000282809,-0.0002731503,-0.0002637747,-0.0002546719,-0.000245832,-0.0002372455,-0.0002289035,-0.0002207972,-0.0002129184,-0.0002052591,-0.0001978117,-0.0001905688,-0.0001835234,-0.0001766687,-0.0001699984,-0.0001635061,-0.000157186,-0.0001510323,-0.0001450396,-0.0001392026,-0.0001335161,-0.0001279754,-0.0001225758,-0.0001173128,-0.0001121821,-0.0001071795,-0.0001023011,-9.754301e-05,-9.290156e-05,-8.837321e-05,-8.395453e-05,-7.964226e-05,-7.543322e-05,-7.132438e-05,-6.731279e-05,-6.339565e-05,-5.957023e-05,-5.58339e-05,-5.218414e-05,-4.861852e-05,-4.513467e-05,-4.173034e-05,-3.840333e-05,-3.515154e-05,-3.197293e-05,-2.886552e-05,-2.582742e-05,-2.28568e-05,-1.995193e-05,-1.711092e-05,-1.433138e-05,-1.161287e-05,-8.96652e-06,-6.391555e-06,-3.709221e-06,-5.876503e-07],"w":[-0.2642903,-0.2540464,-0.2459231,-0.2380596,-0.2304475,-0.2230788,-0.2159458,-0.2090408,-0.2023566,-0.1958862,-0.1896226,-0.1835593,-0.1776899,-0.1720082,-0.1665082,-0.161184,-0.15603,-0.1510409,-0.1462113,-0.1415361,-0.1370105,-0.1326295,-0.1283886,-0.1242833,-0.1203093,-0.1164624,-0.1127385,-0.1091336,-0.105644,-0.102266,-0.09899602,-0.09583059,-0.09276637,-0.08980014,-0.08692875,-0.08414918,-0.08145848,-0.07885382,-0.07633245,-0.0738917,-0.07152899,-0.06924184,-0.06702781,-0.06488458,-0.06280988,-0.06080153,-0.05885738,-0.05697541,-0.05515361,-0.05339006,-0.05168291,-0.05003034,-0.04843061,-0.04688204,-0.04538298,-0.04393186,-0.04252713,-0.04116732,-0.03985099,-0.03857676,-0.03734326,-0.03614921,-0.03499334,-0.03387443,-0.03279129,-0.03174279,-0.03072782,-0.0297453,-0.02879419,-0.0278735,-0.02698225,-0.02611949,-0.02528433,-0.02447586,-0.02369325,-0.02293566,-0.0222023,-0.02149238,-0.02080517,-0.02013993,-0.01949596,-0.01887258,-0.01826914,-0.01768498,-0.01711951,-0.01657212,-0.01604223,-0.01552929,-0.01503274,-0.01455208,-0.01408678,-0.01363636,-0.01320035,-0.01277827,-0.01236969,-0.01197418,-0.01159131,-0.01122068,-0.01086191,-0.0105146,-0.0101784,-0.009852956,-0.009537913,-0.009232944,-0.008937727,-0.008651949,-0.008375309,-0.008107514,-0.007848282,-0.007597339,-0.00735442,-0.007119269,-0.006891636,-0.006671281,-0.006457973,-0.006251485,-0.006051599,-0.005858105,-0.005670797,-0.005489479,-0.005313958,-0.00514405,-0.004979574,-0.004820358,-0.004666232,-0.004517034,-0.004372607,-0.004221803]}};
+const conv = {"radial":{"N_theta":[64.0,128.0,256.0,512.0],"rel_L2_vr":[0.000761526,0.000195054,4.95352e-05,1.24918e-05],"rel_L2_vt":[null,null,null,null],"rel_L2_p":[0.00274495,0.0007991,0.000253546,8.46062e-05],"L2_w":[4.01816e-15,4.37137e-11,1.60452e-10,5.9976e-10],"max_abs_w":[9.9809e-14,6.44427e-11,2.45353e-10,9.35921e-10],"err_tau":[-1.55386e-17,-3.50554e-13,-1.27519e-12,-4.75967e-12],"tau_inner":[-1.55386e-17,-3.50554e-13,-1.27519e-12,-4.75967e-12],"tau_inner_exact":[-0.0,-0.0,-0.0,-0.0],"tau_richardson":[null,-7.01093e-13,-2.19982e-12,-8.24414e-12],"p_L2_vr":[null,1.96502,1.97735,1.98747],"p_L2_vt":[null,-15.4749,-1.87216,-1.90127],"p_L2_p":[null,1.70748,1.62022,1.56558],"p_err_tau":[null,-14.4615,-1.863,-1.90015],"rel_L2_p_int":[0.000467494,0.000132381,3.5096e-05,9.22874e-06],"p_L2_p_int":[null,1.7474,1.87941,1.90927]},"blow":{"N_theta":[64.0,128.0,256.0,512.0],"rel_L2_vr":[0.00123503,0.000251036,5.61854e-05,1.32943e-05],"rel_L2_vt":[0.00104685,0.00025889,6.43436e-05,1.60354e-05],"rel_L2_p":[0.00318381,0.00115589,0.000414672,0.000147712],"L2_w":[0.000913426,0.000353617,0.000131076,4.74689e-05],"max_abs_w":[0.0543534,0.0581552,0.0602762,0.0613973],"err_tau":[-0.000252142,-0.000149089,-8.05233e-05,-4.17832e-05],"tau_inner":[-0.00427156,-0.00416127,-0.0040909,-0.00405171],"tau_inner_exact":[-0.00401942,-0.00401218,-0.00401038,-0.00400993],"tau_richardson":[null,-0.00405098,-0.00402053,-0.00401252],"p_L2_vr":[null,2.29858,2.15962,2.07939],"p_L2_vt":[null,2.01564,2.00847,2.00454],"p_L2_p":[null,1.38857,1.44284,1.47123],"p_err_tau":[null,0.758066,0.888692,0.946483],"rel_L2_p_int":[0.00131474,0.000341686,8.80355e-05,2.26524e-05],"p_L2_p_int":[null,1.87085,1.92039,1.94047]},"suck":{"N_theta":[64.0,128.0,256.0,512.0],"rel_L2_vr":[0.00176613,0.000337587,6.88645e-05,1.50355e-05],"rel_L2_vt":[0.00504448,0.00120514,0.000295421,7.31876e-05],"rel_L2_p":[0.00567136,0.00231609,0.000876851,0.000320357],"L2_w":[0.0024487,0.000714781,0.000224489,7.41182e-05],"max_abs_w":[0.255474,0.258896,0.262209,0.26429],"err_tau":[-0.000735522,-0.000382496,-0.000196221,-9.95339e-05],"tau_inner":[-0.00742795,-0.00705559,-0.00686449,-0.0067666],"tau_inner_exact":[-0.00669243,-0.0066731,-0.00666827,-0.00666707],"tau_richardson":[null,-0.00668323,-0.0066734,-0.00666871],"p_L2_vr":[null,2.38726,2.29343,2.19539],"p_L2_vt":[null,2.0655,2.02836,2.0131],"p_L2_p":[null,1.17496,1.34299,1.42355],"p_err_tau":[null,0.943323,0.962964,0.979222],"rel_L2_p_int":[0.00473436,0.00135074,0.000356737,9.18464e-05],"p_L2_p_int":[null,1.69238,1.86251,1.92847]}};
+const cfg = {"radial":{"Re":3.0,"Omega":0.0},"blow":{"Re":3.0,"Omega":0.2},"suck":{"Re":-3.0,"Omega":0.2}};
+const consts = {"R":0.5,"R2":2.0,"nu":0.01};
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  // exact solution for given R, R2, nu, Re, Omega (handles the log cases)
+  function exact(R, R2, nu, Re, Om) {
+    const Q = Re * nu, n = 1 + Re;
+    let vt;
+    if (Math.abs(n + 1) < 1e-9) {            // Re = -2: v = (A + B ln r)/r
+      const B = Om * R * R / Math.log(R / R2), A = -B * Math.log(R2);
+      vt = r => (A + B * Math.log(r)) / r;
+    } else {
+      const B = Om * R / (Math.pow(R, n) - Math.pow(R2, n + 1) / R), A = -B * Math.pow(R2, n + 1);
+      vt = r => A / r + B * Math.pow(r, n);
+    }
+    const vr = r => Q / r;
+    const h = 1e-6;
+    const w = r => ((r + h) * vt(r + h) - (r - h) * vt(r - h)) / (2 * h) / r;
+    const tau = r => nu * r * ((vt(r + h) / (r + h)) - (vt(r - h) / (r - h))) / (2 * h);
+    // pressure: integrate dp/dr = vt^2/r + Q^2/r^3 from R2 (p = 0 there)
+    const N = 800, rr = [], pp = [];
+    for (let i = 0; i <= N; i++) rr.push(R + (R2 - R) * i / N);
+    const g = r => vt(r) * vt(r) / r + Q * Q / (r * r * r);
+    pp[N] = 0; for (let i = N - 1; i >= 0; i--) pp[i] = pp[i + 1] - 0.5 * (g(rr[i]) + g(rr[i + 1])) * (rr[i + 1] - rr[i]);
+    const p = r => { const t = (r - R) / (R2 - R) * N, i = Math.max(0, Math.min(N - 1, Math.floor(t))); return pp[i] + (pp[i + 1] - pp[i]) * (t - i); };
+    return { Q, vr, vt, w, tau, p, R, R2, nu, Re, Om };
+  }
+  const parts = []; for (let i = 0; i < 220; i++) parts.push({ r: Math.random(), th: Math.random() * 2 * Math.PI });
+  let paused = false;
+  const cur = () => { let Re = +$("re").value; if (Math.abs(Re + 1) < 1e-9) Re = -1 + 1e-4; if (Math.abs(Re) < 1e-9) Re = 1e-4;
+    return exact(0.5, 0.5 * +$("r2").value, 0.01, Re, +$("om").value); };
+  function drawPlots() {
+    const e = cur();
+    $("reo").textContent = (+$("re").value).toFixed(1) + (+$("re").value > 0 ? " (blowing)" : +$("re").value < 0 ? " (suction)" : "");
+    $("omo").textContent = (+$("om").value).toFixed(2) + " rad/s";
+    $("r2o").textContent = (+$("r2").value).toFixed(1);
+    const rs = MP.linspace(e.R, e.R2, 200);
+    MP.plot($("tv"), { aspect: 0.75, title: "velocity", xlabel: "r [m]", ylabel: "[m/s]",
+      series: [{ x: rs, y: rs.map(e.vr), label: "v_r = Q/r" }, { x: rs, y: rs.map(e.vt), label: "v_θ" }] });
+    MP.plot($("tp"), { aspect: 0.75, title: "pressure (0 at outer wall)", xlabel: "r [m]", ylabel: "p/ρ [m²/s²]",
+      series: [{ x: rs, y: rs.map(e.p), color: "#8250df", label: "p/ρ" }] });
+    MP.plot($("tw"), { aspect: 0.75, title: "vorticity", xlabel: "r [m]", ylabel: "ω_z [1/s]",
+      series: [{ x: rs, y: rs.map(e.w), color: "#1a7f37", label: "ω_z" }], hlines: [0] });
+    MP.plot($("tt"), { aspect: 0.75, title: "shear stress", xlabel: "r [m]", ylabel: "τ_rθ/ρ [m²/s²]",
+      series: [{ x: rs, y: rs.map(e.tau), color: "#bc4c00", label: "τ_rθ/ρ" }], hlines: [0] });
+    const T = 2 * Math.PI * e.R * e.R * e.tau(e.R), c0 = exact(0.5, e.R2, 0.01, 1e-4, e.Om);
+    const T0 = 2 * Math.PI * e.R * e.R * c0.tau(e.R);
+    $("ro").textContent = "Q   = " + e.Q.toFixed(3) + " m²/s\nv_r(R) = " + (e.Q / e.R).toFixed(3) + " m/s\nΔp/ρ wall-outer = " + e.p(e.R).toExponential(3) +
+      "\ntorque/ρ on inner = " + T.toExponential(3) + " m⁴/s²\n(Couette, Re=0:  " + T0.toExponential(3) + ")\nratio = " + (T0 ? (T / T0).toFixed(3) : "-");
+  }
+  function drawAnim() {
+    const cv = $("anim"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = Math.round(W * 0.55);
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; }
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const e = cur(), s = 0.46 * H / e.R2, cx = W / 2, cy = H / 2;
+    c.fillStyle = "#eef3fb"; c.beginPath(); c.arc(cx, cy, e.R2 * s, 0, 2 * Math.PI); c.fill();
+    c.setLineDash([3, 3]); c.strokeStyle = "#57606a"; c.beginPath(); c.arc(cx, cy, e.R2 * s, 0, 2 * Math.PI); c.stroke();
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(cx, cy, e.R * s, 0, 2 * Math.PI); c.fill(); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "#1f2328";
+    for (const p of parts) { const r = e.R + p.r * (e.R2 - e.R); c.fillRect(cx + r * s * Math.cos(p.th) - 1, cy - r * s * Math.sin(p.th) - 1, 2.4, 2.4); }
+    c.font = "12px system-ui"; c.fillText(e.Re > 0 ? "blowing: fluid leaves the inner cylinder" : "suction: fluid enters the inner cylinder", 8, 16);
+    const a = (cur.t = (cur.t || 0)); c.strokeStyle = "#cf222e"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + e.R * s * Math.cos(a), cy - e.R * s * Math.sin(a)); c.stroke(); c.lineWidth = 1;
+  }
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused) {
+      const e = cur(), sp = 1.5;
+      cur.t = (cur.t || 0) + sp * e.Om * dt;
+      for (const p of parts) {
+        const r = e.R + p.r * (e.R2 - e.R);
+        const nr = r + sp * e.vr(r) * dt; p.th += sp * e.vt(r) / r * dt;
+        p.r = (nr - e.R) / (e.R2 - e.R);
+        if (p.r > 1) { p.r = 0; p.th = Math.random() * 2 * Math.PI; }
+        if (p.r < 0) { p.r = 1; p.th = Math.random() * 2 * Math.PI; }
+      }
+    }
+    drawAnim(); requestAnimationFrame(tick);
+  }
+  ["re", "om", "r2"].forEach(id => $(id).addEventListener("input", drawPlots));
+  $("pause").addEventListener("click", () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; });
+  $("nos").addEventListener("click", () => { $("om").value = 0; drawPlots(); });
+
+  // ---------- comparison ----------
+  const NAMES = { vr: "v_r [m/s]", vt: "v_θ [m/s]", p: "p/ρ [m²/s²]", w: "ω_z [1/s]" };
+  function drawCmp() {
+    const c = $("ccfg").value, n = $("cmesh").value, q = $("cq").value, d = prof[c + "_" + n];
+    const e = exact(consts.R, consts.R2, consts.nu, cfg[c].Re, cfg[c].Omega);
+    const fn = { vr: e.vr, vt: e.vt, p: e.p, w: r => cfg[c].Omega ? e.w(r) : 0 }[q];
+    const rs = MP.linspace(consts.R, consts.R2, 200);
+    MP.plot($("cmp"), { aspect: 0.8, title: NAMES[q] + ", " + c + ", N_θ = " + n, xlabel: "r [m]", ylabel: NAMES[q],
+      series: [{ x: rs, y: rs.map(fn), color: "#1f2328", label: "exact" },
+               { x: d.r, y: d[q], mode: "dots", color: "#cf222e", r: 2.4, label: "OpenFOAM (ring average)" }] });
+    MP.plot($("cerr"), { aspect: 0.8, title: "error", xlabel: "r [m]", ylabel: "OpenFOAM − exact", hlines: [0],
+      series: ["64", "128", "256", "512"].filter(m => prof[c + "_" + m]).map(m => { const dd = prof[c + "_" + m]; return { x: dd.r, y: dd[q].map((v, i) => v - fn(dd.r[i])), label: "N_θ = " + m }; }) });
+  }
+  function drawConv() {
+    const ser = [], C = conv;
+    const add = (c, k, lab, dash) => { const h = C[c].N_theta.map(n => 2 * Math.PI / n), y = C[c][k];
+      const xs = [], ys = []; h.forEach((v, i) => { if (y[i] != null && y[i] > 0) { xs.push(v); ys.push(y[i]); } });
+      ser.push({ x: xs, y: ys, mode: "both", dash, label: lab }); };
+    add("blow", "rel_L2_vt", "blow: v_θ"); add("suck", "rel_L2_vt", "suck: v_θ"); add("radial", "rel_L2_vr", "radial: v_r");
+    add("blow", "rel_L2_p", "blow: p", [4, 3]); add("suck", "rel_L2_p", "suck: p", [4, 3]); add("radial", "rel_L2_p", "radial: p", [4, 3]);
+    const h = C.blow.N_theta.map(n => 2 * Math.PI / n), y0 = C.suck.rel_L2_vt[0];
+    ser.push({ x: h, y: h.map(v => y0 * Math.pow(v / h[0], 2)), color: "#8c959f", dash: [2, 3], width: 1, label: "slope 2" });
+    MP.plot($("conv"), { aspect: 0.65, xlog: true, ylog: true, title: "relative L2 error vs cell size", xlabel: "h = 2π/N_θ [-]", ylabel: "[-]", legendPos: "br", series: ser });
+    const o = v => v == null ? "–" : v.toFixed(2), x = v => v == null ? "–" : v.toExponential(2);
+    let t = "<table><tr><th>config</th><th>N_θ</th><th>L2 v_r</th><th>L2 v_θ</th><th>order v_θ</th><th>L2 p</th><th>L2 p interior</th><th>order (interior)</th><th>τ_w rel. error</th><th>τ_w Richardson</th><th>max |ω|</th></tr>";
+    for (const c of ["radial", "blow", "suck"]) C[c].N_theta.forEach((n, i) => {
+      const sw = c !== "radial", te = C[c].tau_inner_exact[i];
+      t += `<tr><td>${c}</td><td class="num">${n}</td><td class="num">${x(C[c].rel_L2_vr[i])}</td><td class="num">${sw ? x(C[c].rel_L2_vt[i]) : "–"}</td><td class="num">${sw ? o(C[c].p_L2_vt[i]) : "–"}</td>` +
+           `<td class="num">${x(C[c].rel_L2_p[i])}</td><td class="num">${x(C[c].rel_L2_p_int[i])}</td><td class="num">${o(C[c].p_L2_p_int[i])}</td>` +
+           `<td class="num">${sw ? x(Math.abs(C[c].err_tau[i] / te)) : "–"}</td><td class="num">${sw && C[c].tau_richardson[i] != null ? x(Math.abs(C[c].tau_richardson[i] / te - 1)) : "–"}</td>` +
+           `<td class="num">${sw ? "" : x(C[c].max_abs_w[i])}</td></tr>`; });
+    $("ctab").innerHTML = t + "</table>";
+  }
+  ["ccfg", "cmesh", "cq"].forEach(id => $(id).addEventListener("change", drawCmp));
+  function all() { drawPlots(); drawCmp(); drawConv(); }
+  window.addEventListener("resize", all);
+  all(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

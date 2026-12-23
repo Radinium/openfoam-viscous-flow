@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P38: radial flow from a porous cylinder (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+// Both cylinders are porous: the fluid crosses them with v_r = Q/r.
+// Allrun replaces @Q@ (= U0 R, m^2/s), @A@ [m^2/s], @B@ and @n@ = 1 + Re
+// so that both walls carry the exact solution
+//     v_r = Q/r,   v_theta = A/r + B r^n
+// at their (polygonal) face centres. Inner wall turns at Omega, outer is fixed.
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    inner
+    {
+        type            exprFixedValue;
+        value           uniform (0 0 0);
+        valueExpr
+        #{
+            vector(pos().x(), pos().y(), 0)*(@Q@/(sqr(pos().x()) + sqr(pos().y())))
+          + vector(-pos().y(), pos().x(), 0)
+           *(@A@/(sqr(pos().x()) + sqr(pos().y()))
+           + @B@*pow(sqrt(sqr(pos().x()) + sqr(pos().y())), @n@ - 1))
+        #};
+    }
+    outer
+    {
+        $inner;
+    }
+    frontAndBack
+    {
+        type            empty;
+    }
+}
