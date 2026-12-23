@@ -1,0 +1,18 @@
+{
+  "solver": "icoFoam (flow) + laplacianFoam with coded viscous-dissipation fvOption (OpenFOAM ESI v2412)",
+  "h_m": 1.0,
+  "Uw_m_s": 1.0,
+  "k_W_mK": 1.0,
+  "T0_K": 300.0,
+  "T1_K": 301.0,
+  "Br_grid_study": 4.0,
+  "finest_nY": 256,
+  "finest_graded_Linf_T_K": 2.6002611889452965e-05,
+  "finest_graded_L2_T_K": 1.3543493124829948e-05,
+  "finest_uniform_Linf_T_K": 7.62951179922311e-06,
+  "observed_order_L2_T_graded": 2.009583341990502,
+  "observed_order_L2_T_uniform": 1.9999867820450261,
+  "max_wall_flux_rel_err": 5.238689482212067e-10,
+  "max_energy_balance_W_m2": 5.238689482212067e-10,
+  "max_velocity_error_m_s": 4.701794509287538e-14
+}

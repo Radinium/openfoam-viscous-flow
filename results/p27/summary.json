@@ -1,0 +1,39 @@
+{
+  "solver": "simpleFoam (OpenFOAM ESI v2412), laminar, linearUpwind",
+  "U1_m_s": 1.0,
+  "U2_m_s": 0.5,
+  "nu_m2_s": 0.0001,
+  "stations_m": [
+    0.25,
+    0.5,
+    0.75
+  ],
+  "finest_cells": 76800,
+  "finest_L2_shape": {
+    "0.25": 0.009202,
+    "0.5": 0.007623,
+    "0.75": 0.006693
+  },
+  "finest_delta_omega_relerr": {
+    "0.25": -0.014248,
+    "0.5": -0.01029,
+    "0.75": -0.008459
+  },
+  "shift_eta": {
+    "0.25": -0.226,
+    "0.5": -0.2502,
+    "0.75": -0.2634
+  },
+  "edge_speedup_fast": 1.2368830577091927e-05,
+  "observed_order_profile": {
+    "0.25": 1.971,
+    "0.5": 2.206,
+    "0.75": 2.254
+  },
+  "observed_order_delta_omega": {
+    "0.25": 3.225,
+    "0.5": 2.808,
+    "0.75": 2.386
+  },
+  "delta_omega_ref_coeff": 4.091459730248275
+}
