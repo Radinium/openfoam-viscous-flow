@@ -37,5 +37,10 @@ banner = ('<p style="font-size:1.1em;padding:.8em 1em;background:#ddf4ff;border-
 i = idx.find("</h1>")
 idx = idx[:i + 5] + "\n" + banner + idx[i + 5:] if i >= 0 else banner + idx
 Path("_site/index.html").write_text(idx, encoding="utf-8")
+# A landing page with dead links must not be published.
+hrefs = [h for h in re.findall(r'href="([^"#?]+)', idx) if not h.startswith(("http", "mailto:"))]
+dead = sorted({h for h in hrefs if not (Path("_site") / h).exists()})
+if dead:
+    raise SystemExit("dead links in docs/index.html: " + ", ".join(dead))
 PY
 echo "built _site/ (open _site/lab/index.html?path=afd_problems.ipynb through a web server)"
