@@ -41,6 +41,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
 | P22 | Falkner-Skan wedge flows, $\beta = 0.5, 0, -0.1, -0.15$ ([page](https://radinium.github.io/openfoam-viscous-flow/p22_falkner_skan.html)) | `simpleFoam` (laminar), Falkner-Skan inlet + corner-flow top | $f''' + ff'' + \beta(1-f'^2) = 0$, $U_e = Kx^m$ | done: $C_f$ within 0.03-0.44% (mean, 200 cells along), profiles to $1.2\times10^{-3}U_e$; $\beta=-0.1$ grid study order 1.84 |
+| P41 | Thermal boundary layer on an isothermal flat plate, Pohlhausen ([page](https://radinium.github.io/openfoam-viscous-flow/p41_thermal_bl.html)) | `simpleFoam` + 2 `scalarTransport` | $Nu_x/\sqrt{Re_x} = -\theta'(0)$: 0.2927 (Pr 0.7), 0.6459 (Pr 7) | done: $Nu$ within 0.03% (Pr 0.7) and 0.11% (Pr 7), order 1.86-1.98 |
 
 ## Quick start
 
