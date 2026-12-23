@@ -37,6 +37,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
+| P39 | Shear pump and lubrication: plane slider bearing ([page](https://radinium.github.io/openfoam-viscous-flow/p39_slider_bearing.html)) | `simpleFoam` (laminar, $Re^* = 4\times10^{-5}$) | Reynolds equation: $p(x)$, $W$, $F$, $x_{cp}$; max load at $k = 2.19$ | done: load $-0.029\%$, drag $-0.003\%$ on 800x80, order 2.0 |
 | P22 | Falkner-Skan wedge flows, $\beta = 0.5, 0, -0.1, -0.15$ ([page](https://radinium.github.io/openfoam-viscous-flow/p22_falkner_skan.html)) | `simpleFoam` (laminar), Falkner-Skan inlet + corner-flow top | $f''' + ff'' + \beta(1-f'^2) = 0$, $U_e = Kx^m$ | done: $C_f$ within 0.03-0.44% (mean, 200 cells along), profiles to $1.2\times10^{-3}U_e$; $\beta=-0.1$ grid study order 1.84 |
 
 ## Quick start
