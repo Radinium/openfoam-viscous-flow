@@ -1,0 +1,45 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P36: von Karman rotating disk (simpleFoam, axisymmetric, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+boundaryField
+{
+    disk
+    {
+        type            rotatingWallVelocity;
+        origin          (0 0 0);
+        axis            (0 0 1);
+        omega           1;               // [rad/s]
+        value           uniform (0 0 0);
+    }
+    top
+    {
+        // open top: fluid is sucked in at whatever rate the disk pumps
+        type            pressureInletOutletVelocity;
+        value           uniform (0 0 0);
+    }
+    outer
+    {
+        // exact similarity profile u = (r Omega F, r Omega G, sqrt(nu Omega) H)
+        // at r = R cos(2.5 deg), from constant/boundaryData/outer
+        // (written by post/p36_boundary_data.py). It stands in for the rest of
+        // the infinite disk outside the domain.
+        type            timeVaryingMappedFixedValue;
+        offset          (0 0 0);
+        setAverage      off;
+        mapMethod       planarInterpolation;
+        value           uniform (0 0 0);
+    }
+    front           { type wedge; }
+    back            { type wedge; }
+    axis            { type empty; }
+}
