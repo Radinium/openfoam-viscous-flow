@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P8: Plane Poiseuille flow in vorticity and stream-function form</title>
+<!--HEAD-->
+</head>
+<body>
+<main>
+
+<h1>P8: Plane Poiseuille flow in vorticity and stream-function form</h1>
+<p class="goal">Goal: derive plane Poiseuille flow from the vorticity transport equation and the stream function instead of from momentum and pressure, then check $u$, $\omega_z$, $\psi$, the pressure gradient and the wall shear from an OpenFOAM run (<code>simpleFoam</code>, ESI v2412) of a channel with a uniform inlet. The same run shows where the vorticity comes from: the walls near the inlet. All plots are live.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Vorticity and stream function in 2D</h3>
+<p>For 2D incompressible flow, continuity $\partial u/\partial x + \partial v/\partial y = 0$ is satisfied identically by a stream function,</p>
+$$u = \frac{\partial\psi}{\partial y}, \qquad v = -\frac{\partial\psi}{\partial x}.$$
+<p>The flow rate between two points is the difference of $\psi$, and lines of constant $\psi$ are streamlines. The vorticity $\omega_z = \partial v/\partial x - \partial u/\partial y$ then satisfies</p>
+$$\nabla^2\psi = -\omega_z .$$
+<p>Taking the curl of the momentum equation removes the pressure. In 2D the vortex-stretching term vanishes and what is left is the <b>vorticity transport equation</b>:</p>
+$$\frac{\partial\omega_z}{\partial t} + u\frac{\partial\omega_z}{\partial x} + v\frac{\partial\omega_z}{\partial y} = \nu\nabla^2\omega_z .$$
+<p>Vorticity is carried with the flow and diffuses like heat, with diffusivity $\nu$. There is no source term inside the fluid: in 2D, vorticity can only enter through the boundaries.</p>
+
+<h3>Fully developed channel flow</h3>
+<p>Walls at $y = \pm D/2$, mean velocity $U_0$. Fully developed means $v = 0$ and nothing depends on $x$ except the pressure. The transport equation collapses to</p>
+$$\nu\frac{d^2\omega_z}{dy^2} = 0 \quad\Rightarrow\quad \omega_z = a\,y + b .$$
+<p>Symmetry about the centreline makes $u$ even and $\omega_z = -du/dy$ odd, so $b = 0$. Then $du/dy = -a y$ and no slip gives $u = \tfrac{a}{2}\left(D^2/4 - y^2\right)$. The constant follows from the flow rate, $\psi(D/2) - \psi(-D/2) = U_0 D$:</p>
+$$u = \frac{3}{2}U_0\left(1 - \frac{4y^2}{D^2}\right), \qquad \omega_z = \frac{12\,U_0\,y}{D^2}, \qquad \psi = \frac{3}{2}U_0\left[\left(y+\frac D2\right) - \frac{4}{3D^2}\left(y^3 + \frac{D^3}{8}\right)\right].$$
+<p>The pressure never appeared. It comes back from the $x$-momentum equation, $dp/dx = \mu\,d^2u/dy^2$:</p>
+$$\frac{dp}{dx} = -\frac{12\mu U_0}{D^2}, \qquad \tau_w = \mu\left|\frac{du}{dy}\right|_{wall} = \frac{6\mu U_0}{D} = \mu\,|\omega_z|_{wall}, \qquad f = \frac{96}{Re_{D_h}} \ (D_h = 2D).$$
+<p>The wall vorticity <i>is</i> the wall shear stress divided by $\mu$.</p>
+
+<h3>Where the vorticity comes from</h3>
+<p>The vorticity transport equation needs boundary values of $\omega_z$, but no-slip gives a condition on the velocity, not on the vorticity. The wall vorticity is whatever the no-slip condition makes it. At a uniform inlet the fluid has no vorticity; on hitting the walls it is sheared, vorticity is created at the wall (very strongly near the inlet corners), diffuses towards the centre and is swept downstream. The flow is developed once vorticity from the two walls has filled the channel and the profile has become linear. Diffusion across $D/2$ takes a time of order $D^2/\nu$, in which the fluid travels $U_0 D^2/\nu$, so the entrance length grows like $L_e/D \propto Re_D$.</p>
+
+<h2>2. Reference solution: explore it</h2>
+<p>The developed profiles scale with $U_0$ only. Move the position to see how the three descriptions fit together: the slope of $\psi$ is $u$, the slope of $u$ is $-\omega_z$.</p>
+<div class="ctrl">
+  <div><label>mean velocity $U_0$: <b id="u0_val"></b></label><input type="range" id="u0" min="0.2" max="2" step="0.1" value="1"></div>
+  <div><label>position $y/D$: <b id="yq_val"></b></label><input type="range" id="yq" min="-0.5" max="0.5" step="0.01" value="0.25"></div>
+  <div><label>viscosity $\nu$ (for $dp/dx$, $\tau_w$): <b id="nur_val"></b></label><input type="range" id="nur" min="-3" max="-0.5" step="0.05" value="-1.699"></div>
+</div>
+<canvas id="cRef" class="plot"></canvas>
+<div class="readout" id="refOut"></div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+<tr><th>Item</th><th>Choice</th></tr>
+<tr><td>Solver</td><td><code>simpleFoam</code> (laminar, steady), SIMPLEC (<code>consistent yes</code>), U relaxation 0.9; converged to residuals $10^{-11}$ (U) and $10^{-10}$ (p) in 160 to 830 iterations</td></tr>
+<tr><td>Parameters</td><td>$D = 1$ m, $L = 20$ m, $U_0 = 1$ m/s, $\nu = 0.02$ m$^2$/s: $Re_D = U_0D/\nu = 50$ ($Re_{D_h} = 100$)</td></tr>
+<tr><td>Mesh</td><td>uniform, $n_y$ = 10, 20, 40, 80 across, $n_x = 10\,n_y$ along (cells $2\Delta y \times \Delta y$), 1 000 to 64 000 cells</td></tr>
+<tr><td>Inlet</td><td><code>U</code>: uniform $(U_0, 0, 0)$; <code>p</code>: <code>zeroGradient</code></td></tr>
+<tr><td>Outlet</td><td><code>U</code>: <code>zeroGradient</code>; <code>p</code>: 0</td></tr>
+<tr><td>Walls</td><td><code>U</code>: <code>noSlip</code>; <code>p</code>: <code>zeroGradient</code></td></tr>
+<tr><td>Schemes</td><td><code>bounded Gauss linear</code> convection (cell Péclet number $U\Delta x/\nu \le 10$), <code>Gauss linear corrected</code> Laplacian</td></tr>
+<tr><td>Post</td><td>function objects <code>vorticity</code> (cell gradient), <code>streamFunction</code> (point field built from the face fluxes), <code>wallShearStress</code>; comparison in the window $12 \le x \le 18$ m</td></tr>
+</table>
+<div class="box trap"><b>Pitfall: the <code>streamFunction</code> function object's boundary points.</b> Inside the domain its $\psi$ is right ($u = \partial\psi/\partial y$, $\psi = 0$ on the lower wall). On the upper wall and the inlet it writes $-U_0D$ instead of $+U_0D$, as if the sign were flipped there. Comparing all points gives an error of 2 m$^2$/s that never converges. Here the upper-wall points are left out (see <code>error-log.md</code>).</div>
+
+<h2>4. The OpenFOAM flow field</h2>
+<p>Mesh $n_y = 40$ (every 4th column shown), $0 \le x \le 10$ m; $y$ is stretched by about 2.5 for visibility. Black lines: streamlines, 10 equal steps of $\psi$ (so equal flow rate between neighbours). Move the cut to see the profiles at that $x$ against the developed solution.</p>
+<div class="ctrl">
+  <div><label>field</label><select id="fld"><option value="omega">vorticity omega_z [1/s]</option><option value="u">u [m/s]</option><option value="v">v [m/s]</option><option value="p">p/rho [m2/s2]</option></select></div>
+  <div><label>cut at $x$: <b id="xc_val"></b></label><input type="range" id="xc" min="0" max="99" step="1" value="5"></div>
+  <div><label>streamlines</label><select id="sl"><option value="1">on</option><option value="0">off</option></select></div>
+</div>
+<canvas id="cFld" class="plot" style="height:260px"></canvas>
+<div class="plots">
+  <canvas id="cCutU" class="plot"></canvas>
+  <canvas id="cCutW" class="plot"></canvas>
+</div>
+<div class="readout" id="cutOut"></div>
+
+<h2>5. Development along the channel</h2>
+<div class="ctrl">
+  <div><label>quantity</label><select id="devq"><option value="uc">centreline velocity u_c</option><option value="tau">wall vorticity |omega_w| = tau_w/(rho nu)</option><option value="p">mean pressure p/rho</option></select></div>
+  <div><label>$x$ range: <b id="xr_val"></b></label><input type="range" id="xr" min="2" max="20" step="1" value="8"></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cDev" class="plot"></canvas>
+  <div class="readout" id="devOut"></div>
+</div>
+<p>The centreline velocity rises from $U_0$ to $1.5\,U_0$. The 99% entrance length converges to $x_e = 2.43$ m (Richardson extrapolation of the two finest meshes), i.e. $x_e/D_h = 1.22$. The commonly quoted channel correlation of Chen (1973), $L_e/D_h = 0.315/(1 + 0.0175\,Re_{D_h}) + 0.011\,Re_{D_h}$, gives 1.21 at $Re_{D_h} = 100$. The wall vorticity is huge at the inlet corner (it grows with mesh refinement there: the uniform inlet meeting a no-slip wall is a singularity) and decays to the developed value $|\omega_w| = \tau_w/(\rho\nu) = 6U_0/D = 6$ s$^{-1}$.</p>
+
+<h2>6. Comparison and grid convergence (window $12 \le x \le 18$ m)</h2>
+<div class="ctrl">
+  <div><label>mesh: <b id="mesh_val"></b></label><input type="range" id="mesh" min="0" max="3" step="1" value="0"></div>
+  <div><label>quantity</label><select id="cq"><option value="u">u</option><option value="omega">omega_z</option><option value="psi">psi</option></select></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cCmp" class="plot"></canvas>
+  <canvas id="cConv" class="plot"></canvas>
+</div>
+<table id="convTab"></table>
+<p>Velocity, stream function, pressure gradient and wall shear all converge at second order. The vorticity from the cell gradient also converges at second order, including the wall cells, whose gradient uses the no-slip face value. The pressure gradient and the wall shear have the same relative error, $-2/(n_y^2+2)$ (exercise E2): the discrete wall flux must balance the discrete pressure drop exactly.</p>
+
+<h2>7. Exercises</h2>
+<div class="ex"><b>E1.</b> Show that for any steady 2D flow in which $\omega_z$ is constant along streamlines and the flow is inviscid, $\nabla^2\psi = -f(\psi)$. Why does plane Poiseuille flow, which has $\omega_z$ varying across streamlines, not contradict this?
+<details><summary>Answer</summary>
+<p>Steady inviscid 2D: $\mathbf u\cdot\nabla\omega_z = 0$, so $\omega_z$ is constant on streamlines, $\omega_z = f(\psi)$, and $\nabla^2\psi = -\omega_z = -f(\psi)$. In Poiseuille flow $\omega_z = 12U_0y/D^2$ is indeed a function of $\psi$ (each streamline is a line $y = $ const), so $\mathbf u\cdot\nabla\omega_z = 0$ holds too. What balances is the viscous term on its own: $\nu\nabla^2\omega_z = 0$ because $\omega_z$ is linear. The flow is an exact solution of both the inviscid and the viscous vorticity equation; the viscosity only shows up in the pressure gradient needed to drive it.</p>
+</details></div>
+<div class="ex"><b>E2.</b> On a uniform mesh with $n_y$ cells across, the finite-volume developed profile is the exact parabola for some pressure gradient $G_h$ plus a constant shift (as in P5). With the flow rate fixed at $U_0D$, show that $G_h/G = 1/(1 + 2/n_y^2)$.
+<details><summary>Answer</summary>
+<p>Each half channel behaves like the P5 film with $h = D/2$: $u_i = \frac{G_h}{2\nu}\left(\frac{D^2}{4} - y_i^2\right) + c$ with $c = G_h\Delta y^2/(8\nu)$. The cell-sum flow rate is the midpoint rule ($+G_hD\Delta y^2/(24\nu)$) plus $cD$: $Q_h = \frac{G_hD^3}{12\nu}\left(1 + \frac{2\Delta y^2}{D^2}\right)$. Setting $Q_h = U_0D = \frac{GD^3}{12\nu}$ gives $G_h/G = 1/(1 + 2/n_y^2)$: $-1.96\%$ for $n_y = 10$, exactly the table. The wall shear is $G_hD/2$, so it has the same error.</p>
+</details></div>
+<div class="ex"><b>E3.</b> Estimate how the entrance length should scale with $Re_D$ from the vorticity-diffusion argument, and use this run to predict $x_e$ at $Re_D = 200$. Compare with the correlation.
+<details><summary>Answer</summary>
+<p>Diffusion across $D/2$ takes $t \sim (D/2)^2/\nu$; in that time the core moves $\sim U_0 t$, so $x_e/D \approx k\,Re_D$. From this run $k = 2.43/50 = 0.049$, so $x_e \approx 9.7D$ at $Re_D = 200$. The correlation gives $L_e/D_h = 0.315/8 + 0.011\times400 = 4.44$, i.e. $8.9D$. The pure linear law overshoots because at $Re_D = 50$ part of $x_e$ (about $0.23D$, the correlation's first term) is a low-$Re$ inlet effect that does not grow with $Re$; take it out and the slope is $0.044$ per unit $Re_D$, which gives $8.8D$.</p>
+</details></div>
+
+<h2>8. Takeaways</h2>
+<ul>
+<li><b>Matches:</b> $u$, $\omega_z$, $\psi$, $dp/dx$ and $\tau_w$ from OpenFOAM converge to the developed solution at second order ($L_2(u) = 1.6\times10^{-4}$ m/s, $\max|\psi$ error$| = 3.0\times10^{-5}$ m$^2$/s, $dp/dx$ off by $3\times10^{-4}$ relative on 80 cells). The entrance length agrees with the Chen correlation to about 1%.</li>
+<li><b>Does not match:</b> the <code>streamFunction</code> values on the upper wall and the inlet (a sign artefact of the function object), and the wall vorticity at the inlet corner, which is singular.</li>
+<li><b>Why it matters:</b> in 2D, the vorticity equation shows that walls are the only source of vorticity; the pressure is a by-product. The streamwise momentum balance ties $dp/dx$ and $\tau_w$ together exactly, even on a coarse mesh.</li>
+</ul>
+
+<footer>P8 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: the OpenFOAM results are embedded, the plots are drawn in your browser with plain JavaScript, and MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+/*MINIPLOT*/
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = /*DATA:results/p08/page_data.json*/;
+  const P = D.params, Dh = P.D;
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const uex = (y, U0) => 1.5 * U0 * (1 - 4 * y * y / (Dh * Dh));
+  const wex = (y, U0) => 12 * U0 * y / (Dh * Dh);
+  const psex = (y, U0) => 1.5 * U0 * ((y + Dh / 2) - 4 / (3 * Dh * Dh) * (y ** 3 + Dh ** 3 / 8));
+  const e3 = v => (+v).toExponential(3);
+  const $ = id => document.getElementById(id);
+
+  // --- 2. reference explorer ---
+  function drawRef() {
+    const U0 = +$('u0').value, yq = +$('yq').value * Dh, nu = Math.pow(10, +$('nur').value);
+    $('u0_val').textContent = U0.toFixed(1) + ' m/s'; $('yq_val').textContent = (yq / Dh).toFixed(2);
+    $('nur_val').textContent = nu.toExponential(2) + ' m\u00b2/s';
+    const yy = lin(-Dh / 2, Dh / 2, 121);
+    const sU = 1 / (1.5 * U0), sW = 1 / (6 * U0), sP = 1 / (U0 * Dh);
+    MP.plot($('cRef'), {
+      series: [
+        { x: yy.map(y => uex(y, U0) * sU), y: yy, label: 'u / u_max', width: 2.2 },
+        { x: yy.map(y => wex(y, U0) * sW), y: yy, label: 'omega_z / omega_wall' },
+        { x: yy.map(y => psex(y, U0) * sP), y: yy, label: 'psi / (U0 D)' },
+        { x: [-1, 1.05], y: [yq, yq], color: '#6e7781', dash: [4, 4], width: 1 },
+        { x: [uex(yq, U0) * sU, wex(yq, U0) * sW, psex(yq, U0) * sP], y: [yq, yq, yq], mode: 'dots', color: '#1f2328', r: 4 }],
+      xlabel: 'normalised value [-]', ylabel: 'y [m]', xlim: [-1.05, 1.05], ylim: [-0.5, 0.5], legend: 'tl'
+    });
+    $('refOut').textContent =
+      `at y = ${yq.toFixed(3)} m:\n  u = ${uex(yq, U0).toFixed(4)} m/s,  omega_z = ${wex(yq, U0).toFixed(4)} 1/s,  psi = ${psex(yq, U0).toFixed(4)} m^2/s\n` +
+      `check:  d(psi)/dy = u -> ${((psex(yq + 1e-5, U0) - psex(yq - 1e-5, U0)) / 2e-5).toFixed(4)},  -du/dy = omega -> ${(-(uex(yq + 1e-5, U0) - uex(yq - 1e-5, U0)) / 2e-5).toFixed(4)}\n` +
+      `flow rate psi(D/2) - psi(-D/2) = ${(psex(Dh / 2, U0) - psex(-Dh / 2, U0)).toFixed(4)} m^2/s = U0 D\n` +
+      `with nu = ${nu.toExponential(2)}:\n  dp/dx / rho = ${(-12 * nu * U0 / Dh ** 2).toExponential(3)} m/s^2,  tau_w/rho = ${(6 * nu * U0 / Dh).toExponential(3)} m^2/s^2\n  Re_Dh = ${(2 * U0 * Dh / nu).toPrecision(3)},  f = 96/Re_Dh = ${(96 * nu / (2 * U0 * Dh)).toPrecision(3)}`;
+  }
+  ['u0', 'yq', 'nur'].forEach(id => $(id).addEventListener('input', drawRef));
+
+  // --- 4. field map ---
+  const F = D.field, nx = F.x.length, ny = F.y.length;
+  const at = (arr, j, i) => arr[j * nx + i];
+  const dxF = F.x[1] - F.x[0], dyF = F.y[1] - F.y[0];
+  // psi from u by column-wise integration (psi = 0 on the lower wall), at cell faces
+  const psiCol = [];
+  for (let i = 0; i < nx; i++) { const c = [0]; for (let j = 0; j < ny; j++) c.push(c[j] + at(F.u, j, i) * dyF); psiCol.push(c); }
+  const XMAX = 10;
+  function drawFld() {
+    const q = $('fld').value, arr = F[q];
+    const icut = +$('xc').value, xcut = F.x[icut];
+    $('xc_val').textContent = xcut.toFixed(2) + ' m';
+    let vmin, vmax;
+    if (q === 'omega') { vmax = 12; vmin = -12; }
+    else if (q === 'u') { vmin = 0; vmax = 1.6; }
+    else { const vals = arr.filter((_, k) => F.x[k % nx] <= XMAX); vmin = Math.min(...vals); vmax = Math.max(...vals); if (q === 'v') { const m = Math.max(-vmin, vmax); vmin = -m; vmax = m; } }
+    MP.field($('cFld'), {
+      extent: [0, XMAX, -0.5, 0.5], vmin, vmax, cmap: (q === 'u' || q === 'p') ? 'seq' : 'div',
+      value: (x, y) => { const i = Math.min(nx - 1, Math.max(0, Math.round((x - F.x[0]) / dxF))), j = Math.min(ny - 1, Math.max(0, Math.round((y - F.y[0]) / dyF))); return at(arr, j, i); },
+      xlabel: 'x [m]', ylabel: 'y [m]', title: $('fld').selectedOptions[0].text + (q === 'omega' ? ' (colour clipped at +-12)' : ''),
+      overlay: (ctx, X, Y) => {
+        if ($('sl').value === '1') {
+          ctx.strokeStyle = '#1f2328'; ctx.lineWidth = 0.9;
+          for (let k = 1; k < 10; k++) {
+            const lev = k / 10 * P.U0 * Dh; ctx.beginPath();
+            for (let i = 0; i < nx && F.x[i] <= XMAX + dxF; i++) {
+              const c = psiCol[i]; let j = 0; while (j < ny && c[j + 1] < lev) j++;
+              const yv = -0.5 + (j + (lev - c[j]) / (c[j + 1] - c[j])) * dyF;
+              i ? ctx.lineTo(X(F.x[i]), Y(yv)) : ctx.moveTo(X(F.x[i]), Y(yv));
+            }
+            ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = '#cf222e'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(X(xcut), Y(-0.5)); ctx.lineTo(X(xcut), Y(0.5)); ctx.stroke(); ctx.setLineDash([]);
+      }
+    });
+    const yy = lin(-0.5, 0.5, 101), uc = F.y.map((_, j) => at(F.u, j, icut)), wc = F.y.map((_, j) => at(F.omega, j, icut));
+    MP.plot($('cCutU'), { series: [{ x: yy.map(y => uex(y, P.U0)), y: yy, color: '#6e7781', dash: [5, 4], label: 'developed (exact)' },
+                                   { x: uc, y: F.y, mode: 'both', r: 2.5, label: 'OpenFOAM at cut' }],
+      xlabel: 'u [m/s]', ylabel: 'y [m]', xlim: [0, 1.6], ylim: [-0.5, 0.5], legend: 'tl', title: 'velocity at the cut' });
+    MP.plot($('cCutW'), { series: [{ x: yy.map(y => wex(y, P.U0)), y: yy, color: '#6e7781', dash: [5, 4], label: 'developed (exact)' },
+                                   { x: wc, y: F.y, mode: 'both', r: 2.5, label: 'OpenFOAM at cut', color: '#cf222e' }],
+      xlabel: 'omega_z [1/s]', ylabel: 'y [m]', xlim: [-15, 15], ylim: [-0.5, 0.5], legend: 'tl', title: 'vorticity at the cut' });
+    const dev = Math.max(...F.y.map((y, j) => Math.abs(uc[j] - uex(y, P.U0))));
+    $('cutOut').textContent = `x = ${xcut.toFixed(2)} m (x/D_h = ${(xcut / (2 * Dh)).toFixed(2)}):  centre u = ${(0.5 * (uc[ny / 2 - 1] + uc[ny / 2])).toFixed(4)} m/s,  ` +
+      `max |u - u_developed| = ${dev.toExponential(2)} m/s,  wall-cell omega = ${wc[0].toFixed(3)} / ${wc[ny - 1].toFixed(3)} 1/s (developed: +-${(12 * P.U0 * (0.5 - dyF / 2) / Dh ** 2).toFixed(3)})`;
+  }
+  ['fld', 'xc', 'sl'].forEach(id => { $(id).addEventListener('input', drawFld); $(id).addEventListener('change', drawFld); });
+
+  // --- 5. development ---
+  const meshes = Object.keys(D.dev).map(Number).sort((a, b) => a - b);
+  function drawDev() {
+    const q = $('devq').value, xr = +$('xr').value; $('xr_val').textContent = '0 to ' + xr + ' m';
+    const ser = meshes.map((N, k) => { const d = D.dev[String(N)]; const yv = q === 'uc' ? d.uc : q === 'tau' ? d.tau.map(t => t / P.nu) : d.p;
+      return { x: d.x, y: yv, label: 'n_y = ' + N, color: MP.colors[k] }; });
+    const ref = q === 'uc' ? 1.5 * P.U0 : q === 'tau' ? 6 * P.U0 / Dh : null;
+    if (ref !== null) ser.push({ x: [0, 20], y: [ref, ref], color: '#1f2328', dash: [3, 3], label: 'developed' });
+    if (q === 'p') ser.push({ x: [0, 20], y: [12 * P.nu * P.U0 / Dh ** 2 * 20, 0], color: '#1f2328', dash: [3, 3], label: 'developed slope' });
+    MP.plot($('cDev'), { series: ser, xlabel: 'x [m]', ylabel: q === 'uc' ? 'u_c [m/s]' : q === 'tau' ? '|omega_w| [1/s]' : 'p/rho [m2/s2]',
+      xlim: [0, xr], logy: q === 'tau', legend: q === 'p' ? 'tr' : 'br' });
+    const s = D.summary;
+    $('devOut').textContent = '99% entrance length x_e (u_c = 0.99 x 1.5 U0):\n' +
+      meshes.map(N => `  n_y = ${String(N).padStart(2)}: ${isFinite(s.x_e99_by_mesh[N]) ? s.x_e99_by_mesh[N].toFixed(3) + ' m' : 'not reached'}`).join('\n') +
+      `\n  Richardson: ${s.x_e99_richardson.toFixed(3)} m  (x_e/D_h = ${(s.x_e99_richardson / (2 * Dh)).toFixed(3)})\n` +
+      `Chen (1973): L_e/D_h = 0.315/(1+0.0175 Re) + 0.011 Re = ${(0.315 / (1 + 0.0175 * 100) + 0.011 * 100).toFixed(3)}\n\n` +
+      `developed wall vorticity tau_w/(rho nu) = 6 U0/D = ${(6 * P.U0 / Dh).toFixed(1)} 1/s`;
+  }
+  ['devq', 'xr'].forEach(id => { $(id).addEventListener('input', drawDev); $(id).addEventListener('change', drawDev); });
+
+  // --- 6. comparison + convergence ---
+  const pm = Object.keys(D.profiles).map(Number).sort((a, b) => a - b);
+  function drawCmp() {
+    const N = pm[+$('mesh').value], q = $('cq').value, pr = D.profiles[String(N)];
+    $('mesh_val').textContent = 'n_y = ' + N;
+    const yy = lin(-0.5, 0.5, 201);
+    const ex = q === 'u' ? uex : q === 'omega' ? wex : psex;
+    const xs = q === 'psi' ? pr.psi : pr[q], ys = q === 'psi' ? pr.psi_y : pr.y;
+    const err = xs.map((v, i) => v - ex(ys[i], P.U0));
+    MP.plot($('cCmp'), { series: [
+      { x: err, y: ys, mode: 'both', r: 2.5, label: q + ' - exact at x = 15 m' }],
+      xlabel: 'error [' + (q === 'u' ? 'm/s' : q === 'omega' ? '1/s' : 'm2/s') + ']', ylabel: 'y [m]', ylim: [-0.5, 0.5], legend: 'tl', padx: true, title: `error profile, n_y = ${N}` });
+    const c = D.conv, hh = c.ny.map(n => 1 / n);
+    const col = q === 'u' ? ['L2_u', 'Linf_u'] : q === 'omega' ? ['L2_omega_interior', 'Linf_omega_wallcell'] : ['L2_psi', 'Linf_psi'];
+    const k = c.ny.indexOf(N);
+    MP.plot($('cConv'), { series: [
+      { x: hh, y: c[col[0]], mode: 'both', label: col[0] },
+      { x: hh, y: c[col[1]], mode: 'both', label: col[1] },
+      { x: hh, y: c.err_dpdx_rel.map(Math.abs), mode: 'both', label: '|rel. error dp/dx|', color: MP.colors[3] },
+      { x: hh, y: hh.map(x => c[col[0]][0] * (x / hh[0]) ** 2), color: '#6e7781', dash: [3, 3], label: 'slope 2' },
+      { x: [hh[k]], y: [c[col[0]][k]], mode: 'dots', r: 7, hollow: true, color: '#1f2328' }],
+      xlabel: 'dy/D = 1/n_y', ylabel: 'error', logx: true, logy: true, legend: 'br', title: 'grid convergence' });
+  }
+  ['mesh', 'cq'].forEach(id => { $(id).addEventListener('input', drawCmp); $(id).addEventListener('change', drawCmp); });
+  (function table() {
+    const c = D.conv, o = (a, i) => i ? Math.log2(Math.abs(a[i - 1] / a[i])).toFixed(2) : '-';
+    let t = '<tr><th>n_y</th><th>L2 u [m/s]</th><th>p</th><th>L2 omega interior [1/s]</th><th>p</th><th>max omega wall cell [1/s]</th><th>p</th><th>max psi [m2/s]</th><th>p</th><th>rel. err dp/dx</th><th>-2/(n^2+2)</th></tr>';
+    c.ny.forEach((n, i) => {
+      t += `<tr><td class="num">${n}</td><td class="num">${e3(c.L2_u[i])}</td><td class="num">${o(c.L2_u, i)}</td><td class="num">${e3(c.L2_omega_interior[i])}</td><td class="num">${o(c.L2_omega_interior, i)}</td>` +
+        `<td class="num">${e3(c.Linf_omega_wallcell[i])}</td><td class="num">${o(c.Linf_omega_wallcell, i)}</td><td class="num">${e3(c.Linf_psi[i])}</td><td class="num">${o(c.Linf_psi, i)}</td>` +
+        `<td class="num">${e3(c.err_dpdx_rel[i])}</td><td class="num">${e3(-2 / (n * n + 2))}</td></tr>`;
+    });
+    $('convTab').innerHTML = t;
+  })();
+
+  function all() { drawRef(); drawFld(); drawDev(); drawCmp(); }
+  window.addEventListener('resize', all);
+  all();
+})();
+</script>
+</body>
+</html>

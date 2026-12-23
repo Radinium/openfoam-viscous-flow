@@ -1,0 +1,17 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P8: developing plane Poiseuille flow, vorticity and stream function
+  (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units, chosen so that D = 1 m and U0 = 1 m/s)
+D       1;       // channel height [m] (walls at y = -D/2 and y = +D/2)
+L       20;      // channel length [m]
+U0      1;       // uniform inlet velocity = mean velocity [m/s]
+nu      0.02;    // kinematic viscosity [m^2/s]  ->  Re_D = U0 D / nu = 50
