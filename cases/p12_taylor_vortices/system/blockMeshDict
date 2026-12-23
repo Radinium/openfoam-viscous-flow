@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P12b: Taylor vortices, axisymmetric with swirl (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// One-cell 5-degree wedge about the z axis: x is r, y is theta, z is axial.
+#include "caseParams"
+c       0.9990482215818578;   // cos(2.5 deg)
+s       0.0436193873653360;   // sin(2.5 deg)
+x1 #eval{ $r1*$c };  y1 #eval{ $r1*$s };
+x2 #eval{ $r2*$c };  y2 #eval{ $r2*$s };
+
+scale 1;
+vertices
+(
+    ($x1 -$y1 0) ($x2 -$y2 0) ($x2 $y2 0) ($x1 $y1 0)
+    ($x1 -$y1 $Lz) ($x2 -$y2 $Lz) ($x2 $y2 $Lz) ($x1 $y1 $Lz)
+);
+blocks ( hex (0 1 2 3 4 5 6 7) ($nR 1 $nZ) simpleGrading (1 1 1) );
+edges
+(
+    arc 1 2 origin (0 0 0)    arc 5 6 origin (0 0 $Lz)
+    arc 0 3 origin (0 0 0)    arc 4 7 origin (0 0 $Lz)
+);
+boundary
+(
+    inner  { type wall;  faces ((0 4 7 3)); }
+    outer  { type wall;  faces ((1 2 6 5)); }
+    front  { type wedge; faces ((0 1 5 4)); }
+    back   { type wedge; faces ((3 7 6 2)); }
+    bottom { type cyclic; neighbourPatch top;    faces ((0 3 2 1)); }
+    top    { type cyclic; neighbourPatch bottom; faces ((4 5 6 7)); }
+);
