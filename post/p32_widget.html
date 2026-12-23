@@ -1,0 +1,147 @@
+<!-- p32 interactive widget: plain JavaScript, no kernel needed. The notebook injects the OpenFOAM data at the DATA marker. -->
+<div id="p32w" class="ofw" style="font:14px system-ui,sans-serif;max-width:980px">
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <label>cut height y/a: <input class="ys" type="range" min="-0.28" max="0.55" step="0.01" value="0" style="width:170px;vertical-align:middle"> <b class="yv"></b></label>
+    <label>&nu; [m&sup2;/s]: <input class="nus" type="range" min="0.002" max="0.05" step="0.002" value="0.01" style="width:140px;vertical-align:middle"> <b class="nuv"></b></label>
+    <label>K = -(1/&rho;)dp/dx [m/s&sup2;]: <input class="ks" type="range" min="0.05" max="1" step="0.05" value="0.36" style="width:140px;vertical-align:middle"> <b class="kv"></b></label>
+    <label><input class="ofc" type="checkbox" checked> show OpenFOAM cells (N = 32 per block edge, |y - cut| &lt; 0.01 a; scaled by K/&nu;)</label>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+    <canvas class="map" style="width:360px;height:340px;max-width:100%"></canvas>
+    <canvas class="prof" style="width:560px;height:340px;max-width:100%"></canvas>
+  </div>
+  <div class="info" style="font-size:13px;color:#333"></div>
+</div>
+<script>
+// miniplot: tiny dependency-free canvas line plot (works in a static HTML page)
+// miniplot(canvas, series, opts)
+//   series: [{x:[], y:[], color:'#1f77b4', dash:[], width:1.6, marker:false, label:''}]
+//   opts:   {xlabel, ylabel, title, xlim:[a,b], ylim:[a,b], logx, logy, legend:'tr'|'tl'|'br'|'bl'}
+function miniplot(cv, series, o) {
+  o = o || {};
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 480, H = cv.clientHeight || 320;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 62, R = 14, T = o.title ? 26 : 12, B = 44, pw = W - L - R, ph = H - T - B;
+  const fx = o.logx ? Math.log10 : (v => v), fy = o.logy ? Math.log10 : (v => v);
+  const all = (k, f) => series.flatMap(s => s[k].map(f)).filter(Number.isFinite);
+  let [x0, x1] = o.xlim ? o.xlim.map(fx) : [Math.min(...all('x', fx)), Math.max(...all('x', fx))];
+  let [y0, y1] = o.ylim ? o.ylim.map(fy) : [Math.min(...all('y', fy)), Math.max(...all('y', fy))];
+  if (x1 === x0) { x0 -= 1; x1 += 1; } if (y1 === y0) { y0 -= 1; y1 += 1; }
+  if (!o.ylim && !o.logy) { const d = 0.05 * (y1 - y0); y0 -= d; y1 += d; }
+  const X = v => L + (fx(v) - x0) / (x1 - x0) * pw, Y = v => T + ph - (fy(v) - y0) / (y1 - y0) * ph;
+  g.font = '12px system-ui,sans-serif'; g.strokeStyle = '#ccc'; g.fillStyle = '#333'; g.lineWidth = 1;
+  const ticks = (a, b, log) => {
+    if (log) { const t = []; for (let k = Math.ceil(a); k <= Math.floor(b); k++) t.push(k); return t; }
+    const raw = (b - a) / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    const st = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p, t = [];
+    for (let v = Math.ceil(a / st) * st; v <= b + 1e-9 * st; v += st) t.push(Math.abs(v) < 1e-12 * st ? 0 : v);
+    return t;
+  };
+  const fmt = (v, log) => log ? '1e' + v : (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0)) ? v.toExponential(0) : +v.toPrecision(4) + '';
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const t of ticks(x0, x1, o.logx)) {
+    const px = L + (t - x0) / (x1 - x0) * pw;
+    g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.fillText(fmt(t, o.logx), px, T + ph + 4);
+  }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const t of ticks(y0, y1, o.logy)) {
+    const py = T + ph - (t - y0) / (y1 - y0) * ph;
+    g.beginPath(); g.moveTo(L, py); g.lineTo(L + pw, py); g.stroke(); g.fillText(fmt(t, o.logy), L - 4, py);
+  }
+  g.strokeStyle = '#333'; g.strokeRect(L, T, pw, ph);
+  g.textAlign = 'center'; g.textBaseline = 'bottom';
+  if (o.xlabel) g.fillText(o.xlabel, L + pw / 2, H - 4);
+  if (o.title) { g.font = 'bold 13px system-ui,sans-serif'; g.fillText(o.title, L + pw / 2, T - 6); g.font = '12px system-ui,sans-serif'; }
+  if (o.ylabel) { g.save(); g.translate(13, T + ph / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle'; g.fillText(o.ylabel, 0, 0); g.restore(); }
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  for (const s of series) {
+    g.strokeStyle = g.fillStyle = s.color || '#1f77b4'; g.lineWidth = s.width || 1.6; g.setLineDash(s.dash || []);
+    if (s.marker) {
+      for (let i = 0; i < s.x.length; i++) {
+        if (!Number.isFinite(fx(s.x[i])) || !Number.isFinite(fy(s.y[i]))) continue;
+        g.beginPath(); g.arc(X(s.x[i]), Y(s.y[i]), s.size || 3, 0, 2 * Math.PI);
+        s.fill ? g.fill() : g.stroke();
+      }
+      continue;
+    }
+    g.beginPath(); let pen = false;
+    for (let i = 0; i < s.x.length; i++) {
+      const px = X(s.x[i]), py = Y(s.y[i]);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) { pen = false; continue; }
+      pen ? g.lineTo(px, py) : g.moveTo(px, py); pen = true;
+    }
+    g.stroke();
+  }
+  g.restore(); g.setLineDash([]);
+  const lab = series.filter(s => s.label); if (!lab.length) return;
+  const lw = Math.max(...lab.map(s => g.measureText(s.label).width)) + 34, lh = 17 * lab.length + 6;
+  const pos = o.legend || 'tr', lx = pos[1] === 'l' ? L + 6 : L + pw - lw - 6, ly = pos[0] === 't' ? T + 6 : T + ph - lh - 6;
+  g.fillStyle = 'rgba(255,255,255,.88)'; g.fillRect(lx, ly, lw, lh); g.strokeStyle = '#bbb'; g.lineWidth = 1; g.strokeRect(lx, ly, lw, lh);
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  lab.forEach((s, i) => {
+    const yy = ly + 12 + 17 * i; g.strokeStyle = g.fillStyle = s.color || '#1f77b4';
+    if (s.marker) { g.beginPath(); g.arc(lx + 14, yy, 3, 0, 2 * Math.PI); s.fill ? g.fill() : g.stroke(); }
+    else { g.lineWidth = s.width || 1.6; g.setLineDash(s.dash || []); g.beginPath(); g.moveTo(lx + 4, yy); g.lineTo(lx + 24, yy); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = '#222'; g.fillText(s.label, lx + 30, yy);
+  });
+}
+
+(function () {
+  const root = document.getElementById('p32w');
+  const OF = /*DATA*/null;      // {x:[], y:[], u:[]} OpenFOAM cell centres and u at N = 32 for K = 0.36, nu = 0.01
+  const a = 1, h = Math.sqrt(3) / 2 * a, Rc = a / Math.sqrt(3), A = Math.sqrt(3) / 4 * a * a;
+  const ys = root.querySelector('.ys'), nus = root.querySelector('.nus'), ks = root.querySelector('.ks'), ofc = root.querySelector('.ofc');
+  const map = root.querySelector('.map'), prof = root.querySelector('.prof'), info = root.querySelector('.info');
+  const V = [90, 210, 330].map(t => [Rc * Math.cos(t * Math.PI / 180), Rc * Math.sin(t * Math.PI / 180)]);
+  function dist(x, y) {      // distances to the three sides (inward positive)
+    const d = [];
+    for (let i = 0; i < 3; i++) {
+      const p = V[(i + 1) % 3], q = V[(i + 2) % 3]; let tx = q[0] - p[0], ty = q[1] - p[1]; const L = Math.hypot(tx, ty); tx /= L; ty /= L;
+      let nx = -ty, ny = tx; if (nx * (V[i][0] - p[0]) + ny * (V[i][1] - p[1]) < 0) { nx = -nx; ny = -ny; }
+      d.push((x - p[0]) * nx + (y - p[1]) * ny);
+    }
+    return d;
+  }
+  const uex = (x, y, G) => { const d = dist(x, y); return (d[0] < 0 || d[1] < 0 || d[2] < 0) ? NaN : G * d[0] * d[1] * d[2] / h; };
+  const viridis = t => { const c = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]], s = Math.min(0.9999, Math.max(0, t)) * 4, i = Math.floor(s), f = s - i;
+    return c[i].map((v, k) => Math.round(v + f * (c[i + 1][k] - v))); };
+  const GMU_MAX = 1.0 / 0.002, umaxScale = 1;   // colour scale fixed to the largest possible K/nu
+  function drawMap(G, y0) {
+    const dpr = window.devicePixelRatio || 1, W = map.clientWidth || 360, H = map.clientHeight || 340;
+    map.width = W * dpr; map.height = H * dpr; const g = map.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);
+    const s = 0.84 * Math.min(W / a, H / h) * dpr, cx = W * dpr / 2, cy = H * dpr / 2 + 0.0 * dpr;   // pixels per metre
+    const img = g.createImageData(W * dpr, H * dpr), umax = G * h * h / 27;
+    for (let py = 0; py < H * dpr; py++) for (let px = 0; px < W * dpr; px++) {
+      const x = (px - cx) / s, y = -(py - cy) / s, u = uex(x, y, G);
+      const k = 4 * (py * W * dpr + px);
+      if (isNaN(u)) { img.data[k + 3] = 0; continue; }
+      const c = viridis(u / umax); img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = '#000'; g.lineWidth = 1.5 * dpr; g.beginPath(); V.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](cx + p[0] * s, cy - p[1] * s)); g.closePath(); g.stroke();
+    g.strokeStyle = '#fff'; g.setLineDash([6 * dpr, 4 * dpr]); g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(cx - 0.55 * s, cy - y0 * s); g.lineTo(cx + 0.55 * s, cy - y0 * s); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#222'; g.font = `${12 * dpr}px system-ui,sans-serif`; g.textAlign = 'left'; g.fillText('u(x, y)', 6 * dpr, 14 * dpr);
+  }
+  function draw() {
+    const y0 = +ys.value * a, nu = +nus.value, K = +ks.value, G = K / nu;      // G = G/mu = K/nu
+    root.querySelector('.yv').textContent = y0.toFixed(2); root.querySelector('.nuv').textContent = nu.toFixed(3); root.querySelector('.kv').textContent = K.toFixed(2);
+    drawMap(G, y0);
+    const xs = []; for (let i = 0; i <= 400; i++) xs.push(-0.6 + 1.2 * i / 400);
+    const ue = xs.map(x => uex(x, y0, G));
+    const ser = [{x: xs, y: ue, color: '#000', width: 2, label: 'exact  u = (K/nu h) d1 d2 d3'}];
+    // the problem is linear in G/mu, so the stored N = 32 solution (G/mu = 36) is rescaled
+    if (OF && ofc.checked) {
+      const sel = OF.y.map((y, i) => Math.abs(y - y0) < 0.01 ? i : -1).filter(i => i >= 0);
+      ser.push({x: sel.map(i => OF.x[i]), y: sel.map(i => OF.u[i] * G / 36), marker: true, color: '#d62728', label: 'laplacianFoam, N = 32 (scaled by G/36)'});
+    }
+    const um = G * h * h / 27;
+    miniplot(prof, ser, {xlabel: 'x  [m]', ylabel: 'u  [m/s]', xlim: [-0.6, 0.6], ylim: [0, Math.max(1, um * 1.05)], title: 'Velocity along the cut y/a = ' + y0.toFixed(2), legend: 'tr'});
+    const Q = Math.sqrt(3) * G * Math.pow(a, 4) / 320, Qc = 3 * G * Math.pow(a, 4) / (128 * Math.PI), Ub = Q / A, Dh = 4 * A / (3 * a), Re = Ub * Dh / nu;
+    info.textContent = `u_max = ${um.toFixed(3)} m/s (centroid),  Q = ${Q.toFixed(5)} m^3/s,  U_mean = ${Ub.toFixed(4)} m/s,  Re_Dh = ${Re.toFixed(1)},  f Re_Dh = 53.33 (independent of nu, K),  ` +
+      `Q / Q(circular pipe of equal area) = ${(Q / Qc).toFixed(4)}` + '  (OpenFOAM points: the stored solution for K/nu = 36, rescaled linearly)';
+  }
+  [ys, nus, ks].forEach(e => e.addEventListener('input', draw)); ofc.addEventListener('change', draw);
+  draw(); window.addEventListener('resize', draw);
+})();
+</script>
