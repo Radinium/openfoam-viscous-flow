@@ -4,6 +4,7 @@
 # make p19          P19 porous channel (injection/suction)
 # make p33          P33 power-law Poiseuille/Couette
 # make p15          P15 Stokes' first problem (and p15-post)
+# make p11          P11 Couette viscous heating (and p11-post)
 # make p22          P22 Falkner-Skan wedge flows (and p22-post)
 # make p14          P14 Hiemenz stagnation-point flow (and p14-post)
 # make p16          P16 stagnation-point heat transfer (and p16-post)
@@ -20,7 +21,7 @@
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p10 p12 p13 p14 p15 p16 p17 p19 p20 p22 p31 p32 p33 p35 p37 p41
+PROBLEMS = p01 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p31 p32 p33 p35 p37 p41
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -45,6 +46,14 @@ p15:
 
 p15-post:
 	$(PY) post/p15_post.py
+
+p11:
+	cases/p11_couette_heating/Allrun
+	cases/p11_couette_heating/Allrun sweep
+	$(MAKE) p11-post
+
+p11-post:
+	$(PY) post/p11_post.py
 
 p22:
 	cases/p22_falkner_skan/Allrun
