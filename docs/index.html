@@ -6,11 +6,12 @@
 <h1>openfoam-viscous-flow</h1>
 <p>Verifying OpenFOAM against textbook analytical solutions, one problem at a time. Code and data: <a href="https://github.com/Radinium/openfoam-viscous-flow">GitHub repository</a>.</p>
 <ul>
-<li><a href="p01_inviscid_cylinder.html">P1: Inviscid flow past a cylinder</a> <small>(potentialFoam, C<sub>p</sub> and d'Alembert, grid convergence)</small></li>
-<li><a href="p02_material_derivative.html">P2: The material derivative</a> <small>(interactive, no OpenFOAM)</small></li>
-<li><a href="p03_kinematics.html">P3: Kinematics: strain rate, vorticity, stresses, dissipation, stream function</a> <small>(interactive, no OpenFOAM)</small></li>
-<li><a href="p04_continuity.html">P4: Continuity: missing velocity component, converging channel</a> <small>(interactive, no OpenFOAM)</small></li>
+<li><a href="lab/index.html?path=afd_problems.ipynb">P1: Inviscid flow past a cylinder</a> <small>(in the notebook; potentialFoam, C<sub>p</sub> and d'Alembert, grid convergence)</small></li>
+<li><a href="lab/index.html?path=afd_problems.ipynb">P2: The material derivative</a> <small>(in the notebook; interactive, no OpenFOAM)</small></li>
+<li><a href="lab/index.html?path=afd_problems.ipynb">P3: Kinematics: strain rate, vorticity, stresses, dissipation, stream function</a> <small>(in the notebook; interactive, no OpenFOAM)</small></li>
+<li><a href="lab/index.html?path=afd_problems.ipynb">P4: Continuity: missing velocity component, converging channel</a> <small>(in the notebook; interactive, no OpenFOAM)</small></li>
 <li><a href="p19_porous_channel.html">P19: Flow between porous plates (injection and suction)</a> <small>(pimpleFoam, exact Navier-Stokes solution, interactive Re<sub>w</sub> slider)</small></li>
+<li><a href="p33_power_law.html">P33: Power-law fluid between plates (Poiseuille and Couette)</a> <small>(pimpleFoam + powerLaw, interactive n slider)</small></li>
 <li><a href="p25_pohlhausen.html">P25: Pohlhausen profile and separation at Λ = −12</a> <small>(interactive, no OpenFOAM)</small></li>
 <li><a href="p07_pde_classification.html">P7: PDE classification: elliptic, parabolic, hyperbolic</a> <small>(interactive, no OpenFOAM)</small></li>
 <li><a href="p15_stokes_first.html">P15: Stokes' first problem (suddenly moved plate)</a> <small>(icoFoam, erfc profile and wall shear, grid and time-step convergence)</small></li>
@@ -21,6 +22,8 @@
 <li><a href="p13_hagen_poiseuille.html">P13: Hagen-Poiseuille flow in a round pipe</a> <small>(pimpleFoam wedge, f = 64/Re, start-up, order 2, interactive)</small></li>
 <li><a href="p09_stokes_sphere.html">P9: Stokes flow past a sphere</a> <small>(simpleFoam wedge, drag 6πμaU, 3 meshes, interactive)</small></li>
 <li><a href="p12_couette_cylinders.html">P12: Rotating concentric cylinders (viscometer, Taylor vortices)</a> <small>(simpleFoam and axisymmetric pimpleFoam, torque, critical Reynolds number, interactive stability map)</small></li>
+<li><a href="p10_couette_poiseuille.html">P10: Couette-Poiseuille flow (pressure parameter P)</a> <small>(pimpleFoam, 7 P values, order 2, interactive)</small></li>
+<li><a href="p17_stokes_second.html">P17: Stokes' second problem (oscillating plate)</a> <small>(icoFoam, damped shear wave, wall-shear phase lag, start-up transient, interactive penetration depth)</small></li>
 <li><a href="p18_asymptotic_suction.html">P18: Asymptotic suction profile</a> <small>(simpleFoam 1D slab, exact profile, wall shear from momentum conservation, interactive stability map)</small></li>
 </ul>
 <p><small>This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com, and owner of the OPENFOAM® and OpenCFD® trade marks.</small></p>

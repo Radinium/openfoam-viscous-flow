@@ -2,6 +2,7 @@
 # make p01          P1 inviscid cylinder: run grid study, post-process
 # make p01-post     post-process existing runs only (no OpenFOAM needed)
 # make p19          P19 porous channel (injection/suction)
+# make p33          P33 power-law Poiseuille/Couette
 # make p15          P15 Stokes' first problem (and p15-post)
 # make p22          P22 Falkner-Skan wedge flows (and p22-post)
 # make p14          P14 Hiemenz stagnation-point flow (and p14-post)
@@ -9,12 +10,14 @@
 # make p13          P13 (and p13-post)
 # make p09          P09 (and p09-post)
 # make p12          P12 rotating cylinders + Taylor vortices (and p12-post)
+# make p10          P10 (and p10-post)
+# make p17          P17 Stokes' second problem (oscillating plate) (and p17-post)
 # make p18          P18 asymptotic suction profile (and p18-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p12 p13 p14 p15 p16 p19 p22 p18
+PROBLEMS = p01 p09 p10 p12 p13 p14 p15 p16 p17 p19 p22 p33 p18
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -72,6 +75,19 @@ p12:
 	$(MAKE) p12-post
 p12-post:
 	$(PY) post/p12_post.py
+p10:
+	cases/p10_couette_poiseuille/Allrun
+	$(MAKE) p10-post
+p10-post:
+	$(PY) post/p10_post.py
+
+p17:
+	cases/p17_stokes_second/Allrun
+	cases/p17_stokes_second/Allrun rest
+	$(MAKE) p17-post
+
+p17-post:
+	$(PY) post/p17_post.py
 
 p18:
 	cases/p18_asymptotic_suction/Allrun
@@ -88,3 +104,10 @@ lab:
 
 clean:
 	for c in cases/*/Allclean; do $$c; done
+
+p33:
+	cd cases/p33_power_law && ./Allrun
+	$(MAKE) p33-post
+
+p33-post:
+	$(PY) post/p33_post.py
