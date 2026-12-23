@@ -1,0 +1,17 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P18: flat plate with uniform suction, asymptotic profile (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units, rho = 1)
+Uinf    1;       // free-stream speed [m/s]
+V0      0.1;     // suction speed through the porous wall [m/s] (v = -V0 everywhere)
+nu      0.01;    // kinematic viscosity [m^2/s]  ->  nu/V0 = 0.1 m = displacement thickness
+H       2;       // domain height [m] = 20 nu/V0, so exp(-V0 H/nu) = 2e-9
+L       0.1;     // streamwise and spanwise cell size [m] (1 cell, cyclic/empty)
