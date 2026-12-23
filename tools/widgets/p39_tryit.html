@@ -1,0 +1,65 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<p style="margin:.2em 0"><b>Interactive:</b> a plane slider bearing from the Reynolds equation, recomputed in your browser.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 18px">
+ <label>gap ratio k = h<sub>1</sub>/h<sub>2</sub> <input id="p39-k" type="range" min="1.05" max="6" step="0.01" value="2.2"> <span id="p39-k-v"></span></label>
+ <label>min. film h<sub>2</sub> [µm] <input id="p39-h" type="range" min="5" max="100" step="1" value="25"> <span id="p39-h-v"></span></label>
+ <label>runner speed U [m/s] <input id="p39-U" type="range" min="0.5" max="20" step="0.5" value="5"> <span id="p39-U-v"></span></label>
+ <label>log<sub>10</sub> &mu; [Pa s] <input id="p39-mu" type="range" min="-2.5" max="0" step="0.05" value="-1.3"> <span id="p39-mu-v"></span></label>
+ <label>pad length L [mm] <input id="p39-L" type="range" min="20" max="200" step="5" value="100"> <span id="p39-L-v"></span></label>
+ <label>profile station x/L <input id="p39-x" type="range" min="0" max="1" step="0.01" value="0.1"> <span id="p39-x-v"></span></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+<canvas id="p39-c1" style="width:50%;min-width:300px;height:290px"></canvas>
+<canvas id="p39-c2" style="width:50%;min-width:300px;height:290px"></canvas>
+<canvas id="p39-c3" style="width:100%;min-width:300px;height:260px"></canvas>
+</div>
+<div id="p39-out" style="font-family:monospace;white-space:pre;font-size:13px"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot, RHO = 870;
+  const Wstar = k => 6 * ((k + 1) * Math.log(k) - 2 * (k - 1)) / ((k - 1) * (k - 1) * (k + 1));
+  const Fstar = k => 4 * Math.log(k) / (k - 1) - 6 / (k + 1);
+  const xcp = k => { const l = Math.log(k); return (2 * k * (k + 2) * l - 5 * k * k + 4 * k + 1) / (2 * ((k * k - 1) * l - 2 * (k - 1) * (k - 1))); };
+  function draw() {
+    const k = +$("p39-k").value, h2 = 1e-6 * $("p39-h").value, U = +$("p39-U").value,
+          mu = Math.pow(10, +$("p39-mu").value), L = 1e-3 * $("p39-L").value, xs = +$("p39-x").value;
+    $("p39-k-v").textContent = k.toFixed(2); $("p39-h-v").textContent = (h2 * 1e6).toFixed(0);
+    $("p39-U-v").textContent = U.toFixed(1); $("p39-mu-v").textContent = mu.toPrecision(3);
+    $("p39-L-v").textContent = (L * 1e3).toFixed(0); $("p39-x-v").textContent = xs.toFixed(2);
+    const h1 = k * h2, h = x => h1 - (h1 - h2) * x / L, Q = U * h1 * h2 / (h1 + h2);
+    const p = x => 6 * mu * U * L * (h1 - h(x)) * (h(x) - h2) / ((h1 * h1 - h2 * h2) * h(x) * h(x));
+    const dp = x => 6 * mu * U / (h(x) * h(x)) - 12 * mu * Q / Math.pow(h(x), 3);
+    const xx = mp.linspace(0, L, 301);
+    const kopt = 2.1887, h1o = kopt * h2, ho = x => h1o - (h1o - h2) * x / L;
+    const po = x => 6 * mu * U * L * (h1o - ho(x)) * (ho(x) - h2) / ((h1o * h1o - h2 * h2) * ho(x) * ho(x));
+    mp.plot($("p39-c1"), {xlabel: "x [mm]", ylabel: "p [MPa]", xlim: [0, L * 1e3],
+      series: [{x: xx.map(v => v * 1e3), y: xx.map(v => p(v) / 1e6), color: "#d62728", width: 2.4, label: "k = " + k.toFixed(2)},
+               {x: xx.map(v => v * 1e3), y: xx.map(v => po(v) / 1e6), color: "#888", dash: [5, 4], label: "k = 2.19 (max load)"},
+               {x: [xs * L * 1e3, xs * L * 1e3], y: [0, 1e9], color: "#1f77b4", width: 1, dash: [2, 3]}],
+      ylim: [0, 1.1 * Math.max(...xx.map(p), ...xx.map(po)) / 1e6]});
+    const x0 = xs * L, hh = h(x0), yy = mp.linspace(0, hh, 101);
+    const u = yy.map(y => U * (1 - y / hh) - dp(x0) * y * (hh - y) / (2 * mu));
+    mp.plot($("p39-c2"), {xlabel: "u [m/s]", ylabel: "y [µm]", xlim: [Math.min(-0.2 * U, ...u), 1.05 * U], ylim: [0, h1 * 1e6],
+      series: [{x: u, y: yy.map(v => v * 1e6), color: "#1f77b4", width: 2.4, label: "x/L = " + xs.toFixed(2)},
+               {x: yy.map(y => U * (1 - y / hh)), y: yy.map(v => v * 1e6), color: "#888", dash: [5, 4], label: "pure Couette"},
+               {x: [0, 0], y: [0, h1 * 1e6], color: "#333", width: 1}]});
+    const ks = mp.linspace(1.02, 6, 300);
+    mp.plot($("p39-c3"), {xlabel: "k = h1/h2", ylabel: "W h2²/(µUL²),  f L/h2 ÷ 30", xlim: [1, 6], ylim: [0, 0.2],
+      series: [{x: ks, y: ks.map(Wstar), color: "#2ca02c", label: "load W*"},
+               {x: ks, y: ks.map(q => Fstar(q) / Wstar(q) / 30), color: "#9467bd", label: "friction coeff. f L/h2 (÷30)"},
+               {x: [k], y: [Wstar(k)], mode: "dots", r: 5, color: "#d62728"},
+               {x: [k], y: [Fstar(k) / Wstar(k) / 30], mode: "dots", r: 5, color: "#d62728"}]});
+    const W = mu * U * L * L / (h2 * h2) * Wstar(k), F = mu * U * L / h2 * Fstar(k);
+    const back = u.some(v => v < -1e-12 * U);
+    $("p39-out").textContent =
+      `load W = ${(W / 1e3).toPrecision(4)} kN/m   friction F = ${F.toPrecision(4)} N/m   f = F/W = ${(F / W).toExponential(3)}\n` +
+      `power loss F U = ${(F * U).toPrecision(4)} W/m   flow Q = ${(Q * 1e6).toPrecision(4)} cm³/s per m   p_max = ${(p(L * (1 - (2 * h1 * h2 / (h1 + h2) - h2) / (h1 - h2))) / 1e6).toPrecision(4)} MPa\n` +
+      `centre of pressure x_cp/L = ${xcp(k).toFixed(4)}   Re* = rho U h2²/(mu L) = ${(RHO * U * h2 * h2 / (mu * L)).toExponential(2)} (rho = 870 kg/m³)\n` +
+      `reverse flow at x/L = ${xs.toFixed(2)}: ${back ? "YES (pad side)" : "no"}   (at the inlet it appears for k > 2)`;
+  }
+  ["p39-k", "p39-h", "p39-U", "p39-mu", "p39-L", "p39-x"].forEach(id => $(id).addEventListener("input", draw));
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
