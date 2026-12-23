@@ -1,0 +1,21 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P20: laminar flat plate, full Navier-Stokes vs boundary-layer theory
+  (simpleFoam, OpenFOAM ESI v2412). Also used by P23 and P24.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each grid level.
+nX      200;    // cells along the plate
+gX      10;     // plate: last/first cell (small cells at the leading edge)
+nXu     50;     // cells upstream
+gXu     0.04;   // upstream grading (small at x = 0, matched to the plate's first cell)
+nXd     50;     // cells in the wake section
+gXd     25;     // wake grading (small at x = L, matched to the plate's last cell)
+nY      100;    // cells normal to the wall
+gY      30;     // wall-normal grading, top/bottom cell

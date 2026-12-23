@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P5: Film flow down an inclined plane</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .ex { margin: 18px 0; }
+  /* playground */
+  .play { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: crosshair; touch-action: none; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 12px; font-size: .88rem; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .chk { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .chk label { margin: 0; color: var(--fg); }
+  .ctrl { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 18px; margin: 8px 0; font-size:.92rem; }
+  @media (max-width: 760px) { .ctrl { grid-template-columns: 1fr; } }
+  .ctrl label { display:block; color: var(--muted); }
+  .ctrl input[type=range], .ctrl select { width: 100%; }
+  .ctrl b { color: var(--fg); font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 500; }
+  .plots { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .plots { grid-template-columns: 1fr; } }
+  canvas.plot { width:100%; height: 320px; cursor: default; }
+  canvas.tall { height: 420px; }
+  .btn { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .warn { color: var(--orange); font-weight: 600; }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P5: Film flow down an inclined plane</h1>
+<p class="goal">Goal: solve the steady, gravity-driven liquid film on an inclined plate with OpenFOAM (<code>pimpleFoam</code>, ESI v2412), check the velocity profile, the flow rate and the wall shear against the exact half-parabola, watch the film start up from rest, and measure the order of accuracy on five meshes. Every plot on this page is live: move the controls.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Set-up and assumptions</h3>
+<p>A liquid layer of constant thickness $h$ flows down a plate inclined at angle $\beta$ to the horizontal. Take $x$ downhill along the plate and $y$ normal to it, with the wall at $y=0$ and the free surface at $y=h$. Assume steady, laminar, incompressible, fully developed flow ($\partial/\partial x = 0$ for the velocity) and a flat free surface with negligible air drag.</p>
+<p>Continuity with $\partial u/\partial x = 0$ and $v(0)=0$ gives $v \equiv 0$. Gravity has components $g\sin\beta$ along $x$ and $-g\cos\beta$ along $y$.</p>
+
+<h3>Momentum</h3>
+<p>The $y$-momentum equation is pure hydrostatics, $0 = -\partial p/\partial y - \rho g\cos\beta$. With $p = p_a$ at the surface,</p>
+$$p(y) = p_a + \rho g\cos\beta\,(h-y).$$
+<p>So $p$ does not depend on $x$, and the $x$-momentum equation reduces to a balance between gravity and viscous friction:</p>
+$$0 = \rho g\sin\beta + \mu\frac{d^2u}{dy^2}.$$
+
+<h3>Boundary conditions and solution</h3>
+<p>No slip at the wall, $u(0) = 0$. No shear at the free surface, $\mu\,du/dy\,(h) = 0$. Integrating twice:</p>
+$$u(y) = \frac{g\sin\beta}{\nu}\left(h\,y - \frac{y^2}{2}\right), \qquad u_s = u(h) = \frac{g\sin\beta\,h^2}{2\nu}.$$
+<p>This is half of a plane Poiseuille parabola: the free surface acts like the channel centreline. From it,</p>
+$$q = \int_0^h u\,dy = \frac{g\sin\beta\,h^3}{3\nu}, \qquad \bar u = \frac{q}{h} = \frac{2}{3}u_s, \qquad \frac{\tau_w}{\rho} = \nu\frac{du}{dy}\Big|_0 = g\sin\beta\,h .$$
+<p>The wall shear is just the weight of the film per unit area, resolved along the plate: a free-body diagram of the whole layer gives it without solving anything. For a given flow rate the film thickness follows from $h = (3\nu q/g\sin\beta)^{1/3}$.</p>
+
+<h3>Start-up from rest</h3>
+<p>If gravity is switched on at $t=0$ with the fluid at rest, $u(y,t) = u(y) - w(y,t)$, where $w$ solves the diffusion equation $w_t = \nu w_{yy}$ with $w(0)=0$, $w_y(h)=0$ and $w(y,0)=u(y)$. Separation of variables gives the modes $\sin\lambda_n y$ with $\lambda_n = (2n-1)\pi/(2h)$ and</p>
+$$u(y,t) = u(y) - \sum_{n=1}^{\infty}\frac{2g\sin\beta}{h\,\nu\,\lambda_n^3}\,\sin(\lambda_n y)\,e^{-\nu\lambda_n^2 t}.$$
+<p>The slowest mode decays with time constant $t_1 = 4h^2/(\pi^2\nu)$, which sets how long a start-up run must be.</p>
+
+<div class="box trap"><b>Validity.</b> The flat-film solution is exact for the equations above, but a real film becomes wavy (long surface waves) above a critical Reynolds number of order $\cot\beta$ (Benjamin 1957; Yih 1963). The case below uses a viscous oil film, $Re = q/\nu \approx 0.45$, well inside the flat regime.</div>
+
+<h2>2. Reference solution: explore it</h2>
+<p>The plot uses the exact solution (code: <code>ref/p05_inclined_film.py</code>). The dashed line is the case used in the OpenFOAM runs.</p>
+<div class="ctrl">
+  <div><label>inclination $\beta$: <b id="beta_val"></b></label><input type="range" id="beta" min="1" max="90" step="1" value="10"></div>
+  <div><label>film thickness $h$: <b id="h_val"></b></label><input type="range" id="h" min="0.5" max="5" step="0.1" value="2"></div>
+  <div><label>kinematic viscosity $\nu$: <b id="nu_val"></b></label><input type="range" id="nu" min="-6" max="-3" step="0.05" value="-4"></div>
+</div>
+<div class="plots">
+  <canvas id="cRef" class="plot"></canvas>
+  <div class="readout" id="refOut"></div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+<tr><th>Item</th><th>Choice</th></tr>
+<tr><td>Solver</td><td><code>pimpleFoam</code> (laminar), started from rest and run to $t = 1$ s, about 60 times $t_1 = 0.016$ s, so the end state is the steady solution. Backward (2nd-order) time stepping, $\Delta t = 1$ ms, PISO with 2 correctors, no under-relaxation.</td></tr>
+<tr><td>Parameters</td><td>$h = 2$ mm, $\nu = 10^{-4}$ m$^2$/s (a light oil), $\beta = 10^\circ$, $g = 9.81$ m/s$^2$: $u_s = 34.07$ mm/s, $q = 4.543\times10^{-5}$ m$^2$/s, $Re = q/\nu = 0.45$.</td></tr>
+<tr><td>Domain and mesh</td><td>Slab $h \times h \times h$, uniform in $y$ with $n_y$ = 8, 16, 32, 64, 128 cells; one cell along $x$ (cyclic) and one along $z$ (<code>empty</code>).</td></tr>
+<tr><td>Gravity</td><td><code>vectorSemiImplicitSource</code> (fvOptions) adds $g\sin\beta$ along $x$ per unit mass. The normal part is taken out analytically as the hydrostatic pressure, so the solver's $p$ is $p - p_{hyd}$ and is zero (the same trick as <code>p_rgh</code> in buoyant solvers).</td></tr>
+<tr><td>Wall ($y=0$)</td><td><code>U</code>: <code>noSlip</code>; <code>p</code>: <code>zeroGradient</code></td></tr>
+<tr><td>Free surface ($y=h$)</td><td><code>U</code>: <code>slip</code> (zero shear, no through-flow); <code>p</code>: <code>zeroGradient</code>, level fixed with <code>pRefCell</code></td></tr>
+<tr><td>Along the plate</td><td><code>cyclic</code> (fully developed)</td></tr>
+<tr><td>Schemes</td><td><code>Gauss linear corrected</code> Laplacian, linear interpolation, solvers to $10^{-13}$</td></tr>
+<tr><td>Output</td><td>cell centres, $\mathbf u$, <code>wallShearStress</code> at $t=1$ s; a <code>sets</code> profile every 5 ms up to 50 ms for the start-up</td></tr>
+</table>
+<div class="box trap"><b>Two pitfalls hit while building this case</b> (both in <code>error-log.md</code>):
+<ul>
+<li>A <code>fixedValue</code> pressure on the <code>slip</code> surface is inconsistent: the pressure equation then pushes flux through a patch where the velocity says there is none, and the run blew up. The surface pressure must be <code>zeroGradient</code> here.</li>
+<li>With several cells along $x$ the run also blew up, even with $Co \approx 0.01$: the part of the viscous term that OpenFOAM treats explicitly, $\nabla\cdot(\nu\,\mathrm{dev2}(\nabla\mathbf u^T))$, is unstable at a viscous number $\nu\Delta t/\Delta y^2$ of 25 to 400. The exact flow does not depend on $x$, so one cell along $x$ removes the problem without changing the answer.</li>
+</ul></div>
+
+<h2>4. Comparison with the exact profile</h2>
+<div class="ctrl">
+  <div><label>mesh: <b id="mesh_val"></b></label><input type="range" id="mesh" min="0" max="4" step="1" value="0"></div>
+  <div><label>show</label><select id="view"><option value="u">velocity profile</option><option value="e">error u - u_exact</option></select></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cCmp" class="plot"></canvas>
+  <div class="readout" id="cmpOut"></div>
+</div>
+<p>The error is the same in every cell: the discrete solution is the exact parabola shifted by a constant. Exercise E1 shows why the shift is $g\sin\beta\,\Delta y^2/(8\nu)$. The wall shear stress and the force balance are exact to round-off on every mesh, because the finite-volume method conserves momentum: the wall flux must carry the whole weight of the film.</p>
+
+<h2>5. Start-up from rest</h2>
+<div class="ctrl">
+  <div><label>time $t$: <b id="time_val"></b></label><input type="range" id="time" min="0" max="9" step="1" value="0"></div>
+  <div><label>&nbsp;</label><button class="btn" id="play">play</button></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cSt" class="plot"></canvas>
+  <div class="readout" id="stOut"></div>
+</div>
+<p>Dots: OpenFOAM on the finest mesh ($n_y = 128$). Lines: the series solution (200 terms). The remaining difference, at most about $6\times10^{-5}$ m/s at $t = 5$ ms, is time-stepping error ($\Delta t = 1$ ms against $t_1 = 16$ ms); it is gone by the time the flow is steady.</p>
+
+<h2>6. Grid convergence</h2>
+<div class="plots">
+  <canvas id="cConv" class="plot"></canvas>
+  <div><table id="convTab"></table></div>
+</div>
+<p>Observed order $p = \log_2(e_{2h}/e_h) = 2.000$ for both norms on every pair of meshes. The flow-rate error is $1/(2n_y^2)$ exactly (exercise E2).</p>
+
+<h2>7. Exercises</h2>
+<div class="ex"><b>E1.</b> In a finite-volume solution with uniform cells of size $\Delta y$ and the wall value used at distance $\Delta y/2$, show that $u_i = u(y_i) + c$ with the same constant $c$ in every cell, and find $c$.
+<details><summary>Answer</summary>
+<p>Interior cells: the central second difference is exact for a quadratic, and adding a constant changes nothing, so $u(y_i)+c$ satisfies every interior equation. The top face has zero flux on both sides. That leaves the wall: the discrete flux $\nu\,u_1/(\Delta y/2)$ must carry the whole source $g\sin\beta\,h$ (momentum conservation). With $u_1 = u(\Delta y/2) + c = \frac{g\sin\beta}{\nu}\left(\frac{h\Delta y}{2} - \frac{\Delta y^2}{8}\right) + c$, this gives</p>
+$$c = \frac{g\sin\beta\,\Delta y^2}{8\nu}.$$
+<p>For $n_y = 8$: $c = 1.331\times10^{-4}$ m/s, exactly the error in the table.</p>
+</details></div>
+
+<div class="ex"><b>E2.</b> Using E1, show that the flow rate from the cell values, $q_h = \sum u_i\,\Delta y$, has relative error $1/(2n_y^2)$.
+<details><summary>Answer</summary>
+<p>$\sum u(y_i)\Delta y$ is the midpoint rule, whose error for a quadratic is $-\frac{h\Delta y^2}{24}u'' = \frac{g\sin\beta\,h\Delta y^2}{24\nu}$. The shift adds $c\,h = \frac{g\sin\beta\,h\Delta y^2}{8\nu}$. Total: $\frac{g\sin\beta\,h\Delta y^2}{6\nu}$. Divide by $q = \frac{g\sin\beta\,h^3}{3\nu}$: $\frac{\Delta y^2}{2h^2} = \frac{1}{2n_y^2}$, i.e. $7.81\times10^{-3}$ for $n_y = 8$.</p>
+</details></div>
+
+<div class="ex"><b>E3.</b> A coating line needs a film $0.5$ mm thick of a fluid with $\nu = 5\times10^{-5}$ m$^2$/s on a $30^\circ$ plate. What flow rate per metre of width is needed, how fast is the surface, and what is the wall shear stress if $\rho = 900$ kg/m$^3$?
+<details><summary>Answer</summary>
+<p>$q = g\sin\beta\,h^3/(3\nu) = 9.81\times0.5\times(5\times10^{-4})^3/(1.5\times10^{-4}) = 4.09\times10^{-6}$ m$^2$/s (about 0.25 L/min per metre). $u_s = g\sin\beta\,h^2/(2\nu) = 1.23\times10^{-2}$ m/s. $\tau_w = \rho g\sin\beta\,h = 900\times9.81\times0.5\times5\times10^{-4} = 2.21$ Pa. $Re = q/\nu = 0.08$, so the film stays flat.</p>
+</details></div>
+
+<h2>8. Takeaways</h2>
+<ul>
+<li><b>Matches:</b> the OpenFOAM profile converges to the half-parabola at order 2.000, with $L_\infty$ error $5.2\times10^{-7}$ m/s ($1.5\times10^{-5}$ of $u_s$) on 128 cells. Wall shear and the force balance are exact on every mesh.</li>
+<li><b>Does not match exactly:</b> the cell values, by a uniform shift $g\sin\beta\,\Delta y^2/(8\nu)$, and the early start-up, by time-stepping error.</li>
+<li><b>Why it matters:</b> a free surface is a zero-shear boundary, and its boundary conditions have to be consistent between $\mathbf u$ and $p$. Taking the hydrostatic pressure out analytically keeps the problem one-dimensional and clean.</li>
+</ul>
+
+<footer>P5 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: the OpenFOAM results are embedded, the plots are drawn in your browser with plain JavaScript, and MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+/* miniplot.js: tiny dependency-free canvas plotting for the problem pages.
+   MP.plot(canvas, {series, xlabel, ylabel, title, logx, logy, xlim, ylim, legend})
+   series item: {x:[], y:[], color, label, mode:'line'|'dots'|'both', dash:[], width, r}
+   MP.field(canvas, {nx, ny, data (row-major, ny rows), extent:[x0,x1,y0,y1], vmin, vmax,
+                     cmap:'div'|'seq', mask(x,y)->bool, overlay(ctx, X, Y)})
+   MP.colors: palette. All drawing is redone on every call (cheap). */
+(function () {
+  const MP = {};
+  MP.colors = ['#1f6feb', '#cf222e', '#1a7f37', '#bc4c00', '#8250df', '#0a7f8f', '#6e7781'];
+
+  function setup(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function niceStep(span, n) {
+    const raw = span / Math.max(n, 1), p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / p;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+  }
+  function fmt(v, step) {
+    if (v === 0) return '0';
+    const a = Math.abs(v);
+    if (a >= 1e4 || a < 1e-3) return v.toExponential(0).replace('e+', 'e');
+    const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    return v.toFixed(Math.min(d, 6));
+  }
+  function supTxt(e) {
+    const m = { '-': '\u207b', '0': '\u2070', '1': '\u00b9', '2': '\u00b2', '3': '\u00b3', '4': '\u2074',
+                '5': '\u2075', '6': '\u2076', '7': '\u2077', '8': '\u2078', '9': '\u2079' };
+    return '10' + String(e).split('').map(c => m[c]).join('');
+  }
+
+  MP.plot = function (canvas, o) {
+    const { ctx, w, h } = setup(canvas);
+    const L = 62, R = 12, T = o.title ? 26 : 12, B = 44;
+    const pw = w - L - R, ph = h - T - B;
+    const tx = o.logx ? Math.log10 : (v => v), ty = o.logy ? Math.log10 : (v => v);
+    let xs = [], ys = [];
+    for (const s of o.series) for (let i = 0; i < s.x.length; i++) {
+      const X = s.x[i], Y = s.y[i];
+      if (!isFinite(X) || !isFinite(Y) || (o.logx && X <= 0) || (o.logy && Y <= 0)) continue;
+      xs.push(tx(X)); ys.push(ty(Y));
+    }
+    let [x0, x1] = o.xlim ? o.xlim.map(tx) : [Math.min(...xs), Math.max(...xs)];
+    let [y0, y1] = o.ylim ? o.ylim.map(ty) : [Math.min(...ys), Math.max(...ys)];
+    if (!(x1 > x0)) { x0 -= 0.5; x1 += 0.5; }
+    if (!(y1 > y0)) { const d = Math.abs(y0) * 0.1 || 0.5; y0 -= d; y1 += d; }
+    if (!o.ylim) { const d = (y1 - y0) * 0.05; y0 -= d; y1 += d; }
+    if (!o.xlim && o.padx) { const d = (x1 - x0) * 0.04; x0 -= d; x1 += d; }
+    const X = v => L + (tx(v) - x0) / (x1 - x0) * pw;
+    const Y = v => T + (1 - (ty(v) - y0) / (y1 - y0)) * ph;
+
+    ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#59636e'; ctx.strokeStyle = '#eaeef2'; ctx.lineWidth = 1;
+    // grid + ticks
+    function ticks(a0, a1, log, n) {
+      const out = [];
+      if (log) {
+        for (let e = Math.ceil(a0 - 1e-9); e <= Math.floor(a1 + 1e-9); e++) out.push({ v: e, lab: supTxt(e) });
+        if (out.length < 2) { const s = niceStep(Math.pow(10, a1) - Math.pow(10, a0), n);
+          out.length = 0; for (let v = Math.ceil(Math.pow(10, a0) / s) * s; v <= Math.pow(10, a1); v += s) out.push({ v: Math.log10(v), lab: fmt(v, s) }); }
+      } else {
+        const s = niceStep(a1 - a0, n);
+        for (let v = Math.ceil(a0 / s - 1e-9) * s; v <= a1 + 1e-9 * s; v += s) out.push({ v, lab: fmt(Math.abs(v) < s * 1e-9 ? 0 : v, s) });
+      }
+      return out;
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const t of ticks(x0, x1, o.logx, Math.max(3, pw / 80))) {
+      const px = L + (t.v - x0) / (x1 - x0) * pw;
+      ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke();
+      ctx.fillText(t.lab, px, T + ph + 4);
+    }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const t of ticks(y0, y1, o.logy, Math.max(3, ph / 50))) {
+      const py = T + (1 - (t.v - y0) / (y1 - y0)) * ph;
+      ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(L + pw, py); ctx.stroke();
+      ctx.fillText(t.lab, L - 4, py);
+    }
+    ctx.strokeStyle = '#8c959f'; ctx.strokeRect(L, T, pw, ph);
+    ctx.fillStyle = '#1f2328'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    if (o.xlabel) ctx.fillText(o.xlabel, L + pw / 2, h - 4);
+    if (o.title) { ctx.font = '600 13px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText(o.title, L + pw / 2, 4); ctx.font = '12px system-ui, sans-serif'; }
+    if (o.ylabel) { ctx.save(); ctx.translate(13, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(o.ylabel, 0, 0); ctx.restore(); }
+
+    // data
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+    o.series.forEach((s, k) => {
+      const c = s.color || MP.colors[k % MP.colors.length], mode = s.mode || 'line';
+      ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = s.width || 1.8; ctx.setLineDash(s.dash || []);
+      if (mode !== 'dots') {
+        ctx.beginPath(); let pen = false;
+        for (let i = 0; i < s.x.length; i++) {
+          const ok = isFinite(s.x[i]) && isFinite(s.y[i]) && !(o.logx && s.x[i] <= 0) && !(o.logy && s.y[i] <= 0);
+          if (!ok) { pen = false; continue; }
+          const px = X(s.x[i]), py = Y(s.y[i]);
+          if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+          pen = true;
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      if (mode !== 'line') {
+        const r = s.r || 3;
+        for (let i = 0; i < s.x.length; i++) {
+          if (!isFinite(s.x[i]) || !isFinite(s.y[i]) || (o.logx && s.x[i] <= 0) || (o.logy && s.y[i] <= 0)) continue;
+          ctx.beginPath(); ctx.arc(X(s.x[i]), Y(s.y[i]), r, 0, 2 * Math.PI);
+          if (s.hollow) { ctx.lineWidth = 1.3; ctx.stroke(); } else ctx.fill();
+        }
+      }
+    });
+    ctx.restore();
+
+    // legend
+    const lab = o.series.filter(s => s.label);
+    if (lab.length && o.legend !== false) {
+      ctx.font = '12px system-ui, sans-serif';
+      const lw = Math.max(...lab.map(s => ctx.measureText(s.label).width)) + 34, lh = 17;
+      const pos = o.legend || 'tr';
+      const bx = pos.includes('l') ? L + 8 : L + pw - lw - 8;
+      const by = pos.includes('b') ? T + ph - lab.length * lh - 10 : T + 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.strokeStyle = '#d0d7de';
+      ctx.fillRect(bx, by, lw, lab.length * lh + 6); ctx.strokeRect(bx, by, lw, lab.length * lh + 6);
+      lab.forEach((s, i) => {
+        const k = o.series.indexOf(s), c = s.color || MP.colors[k % MP.colors.length], yy = by + 12 + i * lh;
+        ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = s.width || 1.8;
+        if ((s.mode || 'line') !== 'dots') { ctx.setLineDash(s.dash || []); ctx.beginPath(); ctx.moveTo(bx + 6, yy); ctx.lineTo(bx + 24, yy); ctx.stroke(); ctx.setLineDash([]); }
+        if ((s.mode || 'line') !== 'line') { ctx.beginPath(); ctx.arc(bx + 15, yy, 3, 0, 2 * Math.PI); s.hollow ? ctx.stroke() : ctx.fill(); }
+        ctx.fillStyle = '#1f2328'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s.label, bx + 30, yy);
+      });
+    }
+    return { X, Y, L, T, pw, ph };
+  };
+
+  // diverging blue-white-red and sequential (viridis-like) colour maps
+  function cmapDiv(t) {
+    t = Math.min(1, Math.max(0, t));
+    const a = [33, 102, 172], m = [247, 247, 247], b = [178, 24, 43];
+    const [p, q, s] = t < 0.5 ? [a, m, t * 2] : [m, b, (t - 0.5) * 2];
+    return p.map((v, i) => Math.round(v + (q[i] - v) * s));
+  }
+  const VIR = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+  function cmapSeq(t) {
+    t = Math.min(1, Math.max(0, t)) * (VIR.length - 1);
+    const i = Math.min(VIR.length - 2, Math.floor(t)), s = t - i;
+    return VIR[i].map((v, k) => Math.round(v + (VIR[i + 1][k] - v) * s));
+  }
+  MP.cmap = { div: cmapDiv, seq: cmapSeq };
+
+  MP.field = function (canvas, o) {
+    const { ctx, w, h } = setup(canvas);
+    const [x0, x1, y0, y1] = o.extent;
+    const L = 46, R = 70, T = o.title ? 24 : 10, B = 36;
+    let pw = w - L - R, ph = h - T - B;
+    if (o.equal) { const s = Math.min(pw / (x1 - x0), ph / (y1 - y0)); pw = s * (x1 - x0); ph = s * (y1 - y0); }
+    const X = x => L + (x - x0) / (x1 - x0) * pw, Y = y => T + (1 - (y - y0) / (y1 - y0)) * ph;
+    const cm = o.cmap === 'seq' ? cmapSeq : cmapDiv;
+    const dpr = window.devicePixelRatio || 1;
+    const iw = Math.max(1, Math.round(pw * dpr)), ih = Math.max(1, Math.round(ph * dpr));
+    const img = ctx.createImageData(iw, ih);
+    for (let j = 0; j < ih; j++) {
+      const yv = y1 - (j + 0.5) / ih * (y1 - y0);
+      for (let i = 0; i < iw; i++) {
+        const xv = x0 + (i + 0.5) / iw * (x1 - x0);
+        const k = 4 * (j * iw + i);
+        if (o.mask && o.mask(xv, yv)) { img.data[k] = img.data[k + 1] = img.data[k + 2] = 200; img.data[k + 3] = 255; continue; }
+        const v = o.value(xv, yv);
+        const c = cm((v - o.vmin) / (o.vmax - o.vmin));
+        img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, Math.round(L * dpr), Math.round(T * dpr));
+    ctx.strokeStyle = '#8c959f'; ctx.strokeRect(L, T, pw, ph);
+    ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#1f2328';
+    if (o.title) { ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = '600 13px system-ui, sans-serif'; ctx.fillText(o.title, L + pw / 2, 4); ctx.font = '12px system-ui, sans-serif'; }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    if (o.xlabel) ctx.fillText(o.xlabel, L + pw / 2, T + ph + 18);
+    ctx.fillStyle = '#59636e';
+    const sx = niceStep(x1 - x0, 5), sy = niceStep(y1 - y0, 4);
+    for (let v = Math.ceil(x0 / sx) * sx; v <= x1 + 1e-9; v += sx) ctx.fillText(fmt(v, sx), X(v), T + ph + 3);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = Math.ceil(y0 / sy) * sy; v <= y1 + 1e-9; v += sy) ctx.fillText(fmt(v, sy), L - 4, Y(v));
+    if (o.ylabel) { ctx.save(); ctx.translate(11, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillStyle = '#1f2328'; ctx.fillText(o.ylabel, 0, 0); ctx.restore(); }
+    // colour bar
+    const cbx = L + pw + 12, cbw = 12;
+    for (let j = 0; j < ph; j++) { const c = cm(1 - j / ph); ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(cbx, T + j, cbw, 1.5); }
+    ctx.strokeStyle = '#8c959f'; ctx.strokeRect(cbx, T, cbw, ph);
+    ctx.fillStyle = '#59636e'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const sv = (o.vmax - o.vmin);
+    [0, 0.5, 1].forEach(f => ctx.fillText(fmt(o.vmin + f * sv, sv / 4), cbx + cbw + 3, T + (1 - f) * ph));
+    if (o.overlay) { ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); o.overlay(ctx, X, Y); ctx.restore(); }
+    return { X, Y, L, T, pw, ph };
+  };
+
+  // contour lines of f on a grid (marching squares, straight segments)
+  MP.contours = function (ctx, X, Y, f, ext, n, levels, style) {
+    const [x0, x1, y0, y1] = ext, nx = n, ny = Math.round(n * (y1 - y0) / (x1 - x0)) || n;
+    const gx = i => x0 + i / nx * (x1 - x0), gy = j => y0 + j / ny * (y1 - y0);
+    const F = [];
+    for (let j = 0; j <= ny; j++) { const r = []; for (let i = 0; i <= nx; i++) r.push(f(gx(i), gy(j))); F.push(r); }
+    ctx.strokeStyle = (style && style.color) || '#1f2328'; ctx.lineWidth = (style && style.width) || 0.8;
+    for (const lv of levels) {
+      ctx.beginPath();
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const v = [F[j][i], F[j][i + 1], F[j + 1][i + 1], F[j + 1][i]];
+        if (v.some(q => !isFinite(q))) continue;
+        const p = [[gx(i), gy(j)], [gx(i + 1), gy(j)], [gx(i + 1), gy(j + 1)], [gx(i), gy(j + 1)]];
+        const pts = [];
+        for (let e = 0; e < 4; e++) {
+          const a = v[e] - lv, b = v[(e + 1) % 4] - lv;
+          if ((a < 0) !== (b < 0)) { const s = a / (a - b), A = p[e], Bp = p[(e + 1) % 4]; pts.push([A[0] + s * (Bp[0] - A[0]), A[1] + s * (Bp[1] - A[1])]); }
+        }
+        for (let k = 0; k + 1 < pts.length; k += 2) { ctx.moveTo(X(pts[k][0]), Y(pts[k][1])); ctx.lineTo(X(pts[k + 1][0]), Y(pts[k + 1][1])); }
+      }
+      ctx.stroke();
+    }
+  };
+
+  // bind a range input to a label and a callback; returns the input
+  MP.slider = function (id, onchange, fmtfn) {
+    const el = document.getElementById(id), out = document.getElementById(id + '_val');
+    const upd = () => { if (out) out.textContent = fmtfn ? fmtfn(+el.value) : el.value; onchange(+el.value); };
+    el.addEventListener('input', upd);
+    return { el, update: upd };
+  };
+  window.MP = MP;
+})();
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = {"params":{"h":0.002,"nu":0.0001,"beta_deg":10.0},"summary":{"solver":"pimpleFoam to steady state (OpenFOAM ESI v2412)","h_m":0.002,"nu_m2_s":0.0001,"beta_deg":10.0,"Re":0.45426363277668974,"u_surface_exact_m_s":0.03406977245825173,"finest_ny":128,"finest_L2_u_m_s":5.198631796465037e-07,"finest_Linf_u_m_s":5.19863468536187e-07,"finest_Linf_u_rel":1.5258788979973817e-05,"observed_order_L2_last":2.0000007216215887,"q_rel_err_finest":3.051756528238414e-05,"tau_w_rel_err_max_all_meshes":1.0558776075697551e-11,"max_abs_v_all_meshes_m_s":2.5139387289266e-18,"startup_max_err_m_s":{"0.005":6.467807343913182e-05,"0.01":4.423433772452606e-05,"0.015":2.4743954660663703e-05,"0.02":1.3658843680142835e-05,"0.025":6.812301876272381e-06,"0.03":2.6115288106823287e-06,"0.035":5.159047835863006e-07,"0.04":1.2612647029008883e-06,"0.045":1.956932642890874e-06,"0.05":2.230855802184961e-06}},"conv":{"ny":[8.0,16.0,32.0,64.0,128.0],"L2_u":[0.000133085,3.32713e-05,8.31782e-06,2.07945e-06,5.19863e-07],"Linf_u":[0.000133085,3.32713e-05,8.31782e-06,2.07945e-06,5.19863e-07],"q":[4.57813e-05,4.55151e-05,4.54485e-05,4.54319e-05,4.54277e-05],"q_exact":[4.54264e-05,4.54264e-05,4.54264e-05,4.54264e-05,4.54264e-05],"tau_w":[0.00340698,0.00340698,0.00340698,0.00340698,0.00340698],"tau_w_exact":[0.00340698,0.00340698,0.00340698,0.00340698,0.00340698],"err_q_rel":[0.0078125,0.00195312,0.000488281,0.00012207,3.05176e-05],"err_tau_w_rel":[-2.15383e-14,-2.15383e-14,-9.31366e-13,-4.57101e-12,-1.05588e-11],"max_abs_v":[2.51394e-18,1.87851e-18,1.9533e-18,6.95699e-19,3.20721e-19]},"profiles":{"8":{"y":[0.000125,0.000375,0.000625,0.000875,0.001125,0.001375,0.001625,0.001875],"u":[0.004258721557,0.01171148428,0.01809956662,0.02342296857,0.02768169012,0.03087573129,0.03300509207,0.03406977246]},"16":{"y":[6.25e-05,0.0001875,0.0003125,0.0004375,0.0005625,0.0006875,0.0008125,0.0009375,0.0010625,0.0011875,0.0013125,0.0014375,0.0015625,0.0016875,0.0018125,0.0019375],"u":[0.002129360779,0.006121912239,0.009848293601,0.01330850487,0.01650254603,0.01943041711,0.02209211808,0.02448764895,0.02661700973,0.02848020041,0.030077221,0.03140807148,0.03247275187,0.03327126217,0.03380360236,0.03406977246]},"32":{"y":[3.125e-05,9.375e-05,0.00015625,0.00021875,0.00028125,0.00034375,0.00040625,0.00046875,0.00053125,0.00059375,0.00065625,0.00071875,0.00078125,0.00084375,0.00090625,0.00096875,0.00103125,0.00109375,0.00115625,0.00121875,0.00128125,0.00134375,0.00140625,0.00146875,0.00153125,0.00159375,0.00165625,0.00171875,0.00178125,0.00184375,0.00190625,0.00196875],"u":[0.001064680389,0.003127498644,0.005123774374,0.007053507579,0.008916698261,0.01071334642,0.01244345205,0.01410701516,0.01570403574,0.0172345138,0.01869844934,0.02009584235,0.02142669284,0.0226910008,0.02388876624,0.02501998915,0.02608466954,0.0270828074,0.02801440274,0.02887945556,0.02967796585,0.03040993362,0.03107535886,0.03167424158,0.03220658178,0.03267237945,0.03307163459,0.03340434721,0.03367051731,0.03387014489,0.03400322993,0.03406977246]},"64":{"y":[1.5625e-05,4.6875e-05,7.8125e-05,0.000109375,0.000140625,0.000171875,0.000203125,0.000234375,0.000265625,0.000296875,0.000328125,0.000359375,0.000390625,0.000421875,0.000453125,0.000484375,0.000515625,0.000546875,0.000578125,0.000609375,0.000640625,0.000671875,0.000703125,0.000734375,0.000765625,0.000796875,0.000828125,0.000859375,0.000890625,0.000921875,0.000953125,0.000984375,0.00101563,0.00104688,0.00107813,0.00110937,0.00114062,0.00117187,0.00120312,0.00123438,0.00126563,0.00129688,0.00132813,0.00135937,0.00139062,0.00142187,0.00145312,0.00148438,0.00151563,0.00154688,0.00157813,0.00160937,0.00164062,0.00167187,0.00170312,0.00173438,0.00176563,0.00179688,0.00182813,0.00185937,0.00189062,0.00192187,0.00195312,0.00198438],"u":[0.0005323401947,0.001580384953,0.00261179408,0.003626567576,0.004624705441,0.005606207675,0.006571074278,0.00751930525,0.00845090059,0.0093658603,0.01026418438,0.01114587283,0.01201092564,0.01285934283,0.01369112438,0.0145062703,0.0153047806,0.01608665526,0.01685189429,0.01760049769,0.01833246545,0.01904779759,0.0197464941,0.02042855497,0.02109398021,0.02174276983,0.02237492381,0.02299044216,0.02358932488,0.02417157196,0.02473718342,0.02528615925,0.02581849944,0.026334204,0.02683327294,0.02731570624,0.02778150391,0.02823066595,0.02866319236,0.02907908313,0.02947833828,0.02986095779,0.03022694168,0.03057628993,0.03090900255,0.03122507954,0.0315245209,0.03180732663,0.03207349673,0.03232303119,0.03255593003,0.03277219323,0.03297182081,0.03315481275,0.03332116906,0.03347088974,0.03360397479,0.03372042421,0.03382023799,0.03390341615,0.03396995867,0.03401986556,0.03405313683,0.03406977246]},"128":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.0002661700973,0.0007943513842,0.001318373763,0.001838237235,0.002353941798,0.002865487454,0.003372874202,0.003876102042,0.004375170975,0.004870081,0.005360832116,0.005847424326,0.006329857627,0.006808132021,0.007282247507,0.007752204085,0.008218001755,0.008679640518,0.009137120372,0.009590441319,0.01003960336,0.01048460649,0.01092545071,0.01136213603,0.01179466244,0.01222302994,0.01264723853,0.01306728822,0.01348317899,0.01389491086,0.01430248382,0.01470589788,0.01510515302,0.01550024926,0.01589118659,0.01627796501,0.01666058453,0.01703904514,0.01741334684,0.01778348963,0.01814947351,0.01851129849,0.01886896456,0.01922247172,0.01957181997,0.01991700931,0.02025803975,0.02059491128,0.0209276239,0.02125617762,0.02158057242,0.02190080832,0.02221688531,0.02252880339,0.02283656257,0.02314016284,0.0234396042,0.02373488665,0.02402601019,0.02431297483,0.02459578056,0.02487442738,0.02514891529,0.02541924429,0.02568541439,0.02594742558,0.02620527786,0.02645897124,0.0267085057,0.02695388126,0.02719509791,0.02743215566,0.02766505449,0.02789379442,0.02811837544,0.02833879755,0.02855506075,0.02876716505,0.02897511044,0.02917889692,0.02937852449,0.02957399316,0.02976530292,0.02995245376,0.03013544571,0.03031427874,0.03048895287,0.03065946809,0.0308258244,0.0309880218,0.03114606029,0.03129993988,0.03144966056,0.03159522233,0.0317366252,0.03187386915,0.0320069542,0.03213588034,0.03226064758,0.0323812559,0.03249770532,0.03260999583,0.03271812743,0.03282210013,0.03292191391,0.03301756879,0.03310906476,0.03319640183,0.03327957998,0.03335859923,0.03343345957,0.033504161,0.03357070353,0.03363308714,0.03369131185,0.03374537765,0.03379528454,0.03384103253,0.03388262161,0.03392005178,0.03395332304,0.03398243539,0.03400738884,0.03402818338,0.03404481901,0.03405729573,0.03406561355,0.03406977246]}},"startup":{"0.005":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00010590296,0.00031357552,0.00051716579,0.00071672481,0.00091230361,0.0011039532,0.0012917245,0.0014756683,0.0016558356,0.0018322769,0.002005043,0.0021741843,0.0023397514,0.0025017944,0.0026603637,0.0028155092,0.0029672809,0.0031157286,0.0032609018,0.00340285,0.0035416226,0.0036772685,0.0038098367,0.0039393759,0.0040659347,0.0041895612,0.0043103035,0.0044282094,0.0045433265,0.0046557021,0.0047653832,0.0048724166,0.0049768487,0.0050787256,0.0051780932,0.0052749971,0.0053694823,0.0054615938,0.0055513759,0.0056388727,0.0057241281,0.0058071853,0.0058880872,0.0059668764,0.0060435948,0.0061182843,0.0061909859,0.0062617405,0.0063305883,0.0063975692,0.0064627225,0.006526087,0.0065877012,0.0066476028,0.0067058293,0.0067624175,0.0068174036,0.0068708235,0.0069227125,0.0069731052,0.0070220358,0.0070695379,0.0071156447,0.0071603886,0.0072038015,0.007245915,0.0072867598,0.0073263663,0.0073647641,0.0074019823,0.0074380497,0.0074729941,0.0075068431,0.0075396235,0.0075713617,0.0076020834,0.0076318138,0.0076605775,0.0076883987,0.0077153007,0.0077413067,0.007766439,0.0077907194,0.0078141694,0.0078368096,0.0078586602,0.0078797411,0.0079000713,0.0079196694,0.0079385537,0.0079567416,0.0079742502,0.0079910961,0.0080072953,0.0080228634,0.0080378154,0.0080521659,0.0080659288,0.0080791177,0.0080917458,0.0081038255,0.0081153691,0.0081263881,0.0081368937,0.0081468966,0.0081564072,0.0081654351,0.0081739896,0.0081820798,0.008189714,0.0081969002,0.008203646,0.0082099584,0.0082158442,0.0082213097,0.0082263606,0.0082310023,0.0082352398,0.0082390777,0.00824252,0.0082455706,0.0082482326,0.008250509,0.0082524023,0.0082539144,0.0082550471,0.0082558015,0.0082561785]},"0.01":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00014944852,0.00044420428,0.00073485401,0.001021433,0.0013039763,0.0015825194,0.0018570973,0.0021277451,0.0023944981,0.0026573913,0.0029164597,0.0031717383,0.0034232621,0.0036710658,0.0039151844,0.0041556524,0.0043925046,0.0046257755,0.0048554996,0.0050817113,0.0053044448,0.0055237343,0.0057396138,0.0059521174,0.0061612787,0.0063671316,0.0065697096,0.0067690461,0.0069651744,0.0071581277,0.0073479389,0.0075346409,0.0077182663,0.0078988477,0.0080764174,0.0082510075,0.00842265,0.0085913767,0.0087572193,0.0089202091,0.0090803772,0.0092377549,0.0093923727,0.0095442613,0.009693451,0.009839972,0.0099838542,0.010125127,0.010263821,0.010399963,0.010533585,0.010664713,0.010793377,0.010919604,0.011043424,0.011164862,0.011283948,0.011400707,0.011515167,0.011627354,0.011737294,0.011845014,0.011950539,0.012053895,0.012155106,0.012254198,0.012351194,0.012446119,0.012538997,0.012629852,0.012718706,0.012805582,0.012890503,0.012973491,0.013054568,0.013133756,0.013211075,0.013286547,0.013360192,0.01343203,0.013502081,0.013570364,0.013636899,0.013701704,0.013764797,0.013826196,0.01388592,0.013943985,0.014000408,0.014055206,0.014108394,0.014159988,0.014210004,0.014258457,0.014305361,0.01435073,0.014394579,0.014436919,0.014477765,0.014517129,0.014555023,0.014591459,0.014626449,0.014660002,0.01469213,0.014722843,0.01475215,0.014780061,0.014806585,0.014831731,0.014855505,0.014877917,0.014898972,0.014918679,0.014937043,0.01495407,0.014969766,0.014984137,0.014997185,0.015008917,0.015019336,0.015028444,0.015036246,0.015042744,0.015047939,0.015051835,0.015054431,0.015055729]},"0.015":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00018048938,0.00053732212,0.00089003467,0.0012386528,0.0015832024,0.0019237091,0.0022601987,0.002592697,0.0029212296,0.0032458223,0.0035665008,0.0038832905,0.0041962171,0.0045053062,0.0048105831,0.0051120734,0.0054098023,0.0057037953,0.0059940775,0.0062806741,0.0065636103,0.0068429111,0.0071186014,0.0073907061,0.00765925,0.0079242577,0.008185754,0.0084437632,0.0086983098,0.0089494181,0.0091971123,0.0094414165,0.0096823545,0.0099199503,0.010154228,0.01038521,0.010612921,0.010837384,0.011058622,0.011276657,0.011491514,0.011703215,0.011911782,0.012117238,0.012319605,0.012518906,0.012715161,0.012908394,0.013098625,0.013285876,0.013470169,0.013651525,0.013829963,0.014005506,0.014178174,0.014347986,0.014514964,0.014679127,0.014840495,0.014999087,0.015154923,0.015308022,0.015458402,0.015606083,0.015751083,0.01589342,0.016033113,0.016170178,0.016304634,0.016436498,0.016565786,0.016692517,0.016816706,0.01693837,0.017057525,0.017174186,0.01728837,0.017400092,0.017509367,0.01761621,0.017720635,0.017822657,0.017922289,0.018019546,0.018114442,0.018206988,0.018297199,0.018385088,0.018470666,0.018553945,0.018634938,0.018713657,0.018790112,0.018864314,0.018936275,0.019006005,0.019073513,0.019138811,0.019201906,0.01926281,0.01932153,0.019378075,0.019432455,0.019484676,0.019534746,0.019582674,0.019628467,0.01967213,0.019713671,0.019753096,0.019790412,0.019825623,0.019858735,0.019889753,0.019918681,0.019945525,0.019970289,0.019992975,0.020013588,0.02003213,0.020048605,0.020063016,0.020075363,0.02008565,0.020093877,0.020100047,0.020104159,0.020106215]},"0.02":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00020325464,0.00060561448,0.0010038438,0.0013979617,0.0017879869,0.0021739384,0.0025558352,0.0029336961,0.00330754,0.0036773858,0.0040432523,0.0044051583,0.0047631226,0.005117164,0.0054673011,0.0058135526,0.0061559371,0.0064944733,0.0068291797,0.0071600747,0.0074871768,0.0078105044,0.0081300758,0.0084459092,0.0087580229,0.009066435,0.0093711636,0.0096722266,0.009969642,0.010263428,0.010553601,0.010840181,0.011123183,0.011402626,0.011678528,0.011950905,0.012219774,0.012485154,0.01274706,0.013005511,0.013260522,0.01351211,0.013760292,0.014005085,0.014246504,0.014484567,0.014719288,0.014950685,0.015178773,0.015403568,0.015625085,0.015843341,0.016058349,0.016270126,0.016478687,0.016684046,0.016886219,0.01708522,0.017281063,0.017473763,0.017663334,0.01784979,0.018033145,0.018213413,0.018390608,0.018564741,0.018735828,0.018903881,0.019068912,0.019230935,0.019389963,0.019546006,0.019699079,0.019849192,0.019996358,0.020140588,0.020281894,0.020420286,0.020555777,0.020688377,0.020818097,0.020944946,0.021068937,0.021190078,0.02130838,0.021423852,0.021536504,0.021646346,0.021753386,0.021857633,0.021959097,0.022057785,0.022153706,0.022246868,0.022337279,0.022424946,0.022509878,0.022592081,0.022671562,0.022748328,0.022822387,0.022893743,0.022962404,0.023028375,0.023091661,0.02315227,0.023210205,0.023265472,0.023318076,0.023368021,0.023415311,0.023459952,0.023501946,0.023541297,0.02357801,0.023612086,0.02364353,0.023672343,0.02369853,0.02372209,0.023743028,0.023761344,0.023777041,0.02379012,0.023800581,0.023808426,0.023813656,0.023816271]},"0.025":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00021997104,0.00065576116,0.0010874132,0.0015149412,0.0019383589,0.0023576804,0.0027729193,0.0031840898,0.0035912055,0.0039942804,0.0043933282,0.0047883629,0.0051793982,0.0055664478,0.0059495254,0.0063286449,0.0067038199,0.0070750639,0.0074423907,0.0078058139,0.0081653468,0.0085210032,0.0088727963,0.0092207396,0.0095648465,0.0099051303,0.010241604,0.010574282,0.010903176,0.011228299,0.011549665,0.011867287,0.012181177,0.012491349,0.012797815,0.013100588,0.013399681,0.013695106,0.013986875,0.014275002,0.014559498,0.014840375,0.015117647,0.015391325,0.015661421,0.015927946,0.016190914,0.016450335,0.016706221,0.016958585,0.017207436,0.017452787,0.017694649,0.017933034,0.018167951,0.018399413,0.018627429,0.018852012,0.019073171,0.019290916,0.01950526,0.019716211,0.019923779,0.020127976,0.020328811,0.020526294,0.020720434,0.020911241,0.021098724,0.021282894,0.021463759,0.021641328,0.02181561,0.021986614,0.022154348,0.022318823,0.022480044,0.022638022,0.022792764,0.022944278,0.023092572,0.023237653,0.02337953,0.02351821,0.0236537,0.023786007,0.023915138,0.0240411,0.0241639,0.024283545,0.02440004,0.024513392,0.024623608,0.024730692,0.024834652,0.024935491,0.025033217,0.025127834,0.025219348,0.025307763,0.025393085,0.025475317,0.025554465,0.025630533,0.025703525,0.025773445,0.025840297,0.025904085,0.025964812,0.026022482,0.026077098,0.026128663,0.026177179,0.026222651,0.026265079,0.026304466,0.026340816,0.026374129,0.026404407,0.026431653,0.026455868,0.026477052,0.026495209,0.026510337,0.026522439,0.026531515,0.026537565,0.02654059]},"0.03":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00023224596,0.00069258408,0.0011487786,0.0016008398,0.0020487778,0.0024926029,0.0029323252,0.0033679549,0.0037995023,0.0042269775,0.0046503905,0.0050697517,0.0054850711,0.0058963588,0.0063036249,0.0067068795,0.0071061325,0.0075013942,0.0078926743,0.008279983,0.0086633301,0.0090427255,0.0094181792,0.0097897009,0.010157301,0.010520988,0.010880773,0.011236665,0.011588673,0.011936808,0.012281079,0.012621496,0.012958067,0.013290803,0.013619713,0.013944806,0.014266091,0.014583578,0.014897276,0.015207194,0.015513341,0.015815727,0.016114359,0.016409247,0.0167004,0.016987826,0.017271535,0.017551534,0.017827833,0.01810044,0.018369363,0.01863461,0.018896191,0.019154113,0.019408384,0.019659013,0.019906007,0.020149374,0.020389122,0.020625259,0.020857793,0.02108673,0.021312079,0.021533847,0.021752041,0.021966669,0.022177737,0.022385253,0.022589223,0.022789655,0.022986555,0.02317993,0.023369786,0.02355613,0.023738969,0.023918308,0.024094154,0.024266513,0.024435391,0.024600794,0.024762727,0.024921196,0.025076207,0.025227765,0.025375876,0.025520545,0.025661777,0.025799577,0.02593395,0.0260649,0.026192434,0.026316554,0.026437266,0.026554573,0.026668481,0.026778994,0.026886114,0.026989847,0.027090196,0.027187165,0.027280757,0.027370976,0.027457824,0.027541307,0.027621425,0.027698183,0.027771583,0.027841628,0.02790832,0.027971662,0.028031657,0.028088306,0.028141612,0.028191577,0.028238202,0.02828149,0.028321441,0.028358058,0.028391342,0.028421294,0.028447915,0.028471206,0.028491168,0.028507802,0.028521109,0.028531088,0.028537741,0.028541067]},"0.035":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00024125948,0.00071962329,0.0011938394,0.0016639154,0.0021298588,0.002591677,0.0030493775,0.0035029678,0.0039524554,0.0043978478,0.0048391523,0.0052763765,0.0057095279,0.0061386137,0.0065636414,0.0069846185,0.0074015522,0.00781445,0.0082233192,0.0086281671,0.0090290009,0.0094258281,0.0098186558,0.010207491,0.010592342,0.010973214,0.011350116,0.011723055,0.012092037,0.012457069,0.012818159,0.013175314,0.01352854,0.013877845,0.014223235,0.014564718,0.0149023,0.015235987,0.015565787,0.015891707,0.016213752,0.01653193,0.016846248,0.017156711,0.017463326,0.0177661,0.018065038,0.018360148,0.018651436,0.018938908,0.01922257,0.019502428,0.019778488,0.020050756,0.020319239,0.020583942,0.020844871,0.021102032,0.02135543,0.021605072,0.021850963,0.022093108,0.022331513,0.022566183,0.022797124,0.023024342,0.02324784,0.023467625,0.023683702,0.023896075,0.02410475,0.024309731,0.024511024,0.024708632,0.024902562,0.025092816,0.025279401,0.02546232,0.025641578,0.025817179,0.025989128,0.026157428,0.026322083,0.026483098,0.026640477,0.026794223,0.02694434,0.027090833,0.027233703,0.027372956,0.027508594,0.027640622,0.027769041,0.027893856,0.028015069,0.028132684,0.028246703,0.02835713,0.028463967,0.028567216,0.028666881,0.028762965,0.028855468,0.028944395,0.029029746,0.029111525,0.029189733,0.029264372,0.029335445,0.029402952,0.029466897,0.02952728,0.029584102,0.029637367,0.029687074,0.029733225,0.029775822,0.029814865,0.029850355,0.029882294,0.029910682,0.02993552,0.029956808,0.029974548,0.029988739,0.029999382,0.030006477,0.030010024]},"0.04":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00024787814,0.00073947828,0.0012269278,0.0017102321,0.0021893968,0.0026644274,0.0031353294,0.0036021082,0.0040647694,0.0045233184,0.0049777608,0.0054281019,0.0058743473,0.0063165023,0.0067545725,0.0071885632,0.0076184799,0.008044328,0.0084661129,0.0088838399,0.0092975144,0.0097071417,0.010112727,0.010514276,0.010911794,0.011305286,0.011694757,0.012080213,0.012461658,0.012839098,0.013212539,0.013581985,0.013947441,0.014308912,0.014666404,0.015019922,0.01536947,0.015715053,0.016056677,0.016394347,0.016728066,0.017057841,0.017383676,0.017705576,0.018023545,0.018337589,0.018647711,0.018953917,0.019256211,0.019554598,0.019849083,0.020139669,0.020426361,0.020709165,0.020988083,0.021263121,0.021534282,0.021801572,0.022064994,0.022324552,0.022580251,0.022832094,0.023080087,0.023324231,0.023564533,0.023800995,0.024033621,0.024262415,0.024487381,0.024708523,0.024925844,0.025139348,0.025349038,0.025554918,0.025756992,0.025955262,0.026149732,0.026340406,0.026527286,0.026710376,0.026889678,0.027065197,0.027236934,0.027404894,0.027569078,0.027729489,0.027886131,0.028039006,0.028188117,0.028333466,0.028475056,0.028612889,0.028746968,0.028877296,0.029003873,0.029126703,0.029245788,0.02936113,0.029472731,0.029580593,0.029684718,0.029785107,0.029881763,0.029974687,0.030063881,0.030149347,0.030231085,0.030309098,0.030383387,0.030453953,0.030520798,0.030583923,0.030643328,0.030699015,0.030750986,0.03079924,0.030843779,0.030884603,0.030921714,0.030955112,0.030984797,0.031010771,0.031033033,0.031051584,0.031066425,0.031077555,0.031084975,0.031088685]},"0.045":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00025273825,0.00075405787,0.0012512246,0.0017442426,0.0022331158,0.0027178484,0.0031984442,0.0036749074,0.004147242,0.004615452,0.0050795415,0.0055395144,0.0059953747,0.0064471266,0.0068947739,0.0073383206,0.0077777707,0.0082131283,0.0086443972,0.0090715814,0.0094946848,0.0099137113,0.010328665,0.01073955,0.011146369,0.011549127,0.011947828,0.012342475,0.012733073,0.013119624,0.013502133,0.013880604,0.014255041,0.014625446,0.014991824,0.015354179,0.015712514,0.016066833,0.01641714,0.016763437,0.017105729,0.01744402,0.017778312,0.01810861,0.018434916,0.018757235,0.01907557,0.019389923,0.0197003,0.020006702,0.020309133,0.020607597,0.020902097,0.021192636,0.021479217,0.021761844,0.02204052,0.022315247,0.022586029,0.022852869,0.02311577,0.023374735,0.023629767,0.023880869,0.024128043,0.024371294,0.024610622,0.024846032,0.025077526,0.025305107,0.025528777,0.025748539,0.025964396,0.026176349,0.026384403,0.026588559,0.026788819,0.026985187,0.027177664,0.027366253,0.027550956,0.027731775,0.027908713,0.028081771,0.028250952,0.028416259,0.028577692,0.028735254,0.028888946,0.029038772,0.029184732,0.029326829,0.029465064,0.029599439,0.029729956,0.029856615,0.02997942,0.030098371,0.030213471,0.030324719,0.030432118,0.03053567,0.030635375,0.030731234,0.03082325,0.030911423,0.030995754,0.031076244,0.031152895,0.031225707,0.031294682,0.03135982,0.031421121,0.031478588,0.03153222,0.031582018,0.031627983,0.031670116,0.031708417,0.031742886,0.031773524,0.031800331,0.031823309,0.031842456,0.031857773,0.031869261,0.03187692,0.031880749]},"0.05":{"y":[7.8125e-06,2.34375e-05,3.90625e-05,5.46875e-05,7.03125e-05,8.59375e-05,0.000101562,0.000117187,0.000132813,0.000148437,0.000164063,0.000179687,0.000195313,0.000210937,0.000226563,0.000242187,0.000257813,0.000273438,0.000289062,0.000304687,0.000320313,0.000335937,0.000351562,0.000367188,0.000382813,0.000398437,0.000414062,0.000429688,0.000445313,0.000460937,0.000476562,0.000492188,0.000507813,0.000523438,0.000539063,0.000554687,0.000570312,0.000585937,0.000601562,0.000617188,0.000632813,0.000648438,0.000664063,0.000679687,0.000695312,0.000710937,0.000726562,0.000742188,0.000757813,0.000773438,0.000789063,0.000804687,0.000820312,0.000835937,0.000851562,0.000867188,0.000882813,0.000898438,0.000914063,0.000929687,0.000945312,0.000960937,0.000976562,0.000992188,0.00100781,0.00102344,0.00103906,0.00105469,0.00107031,0.00108594,0.00110156,0.00111719,0.00113281,0.00114844,0.00116406,0.00117969,0.00119531,0.00121094,0.00122656,0.00124219,0.00125781,0.00127344,0.00128906,0.00130469,0.00132031,0.00133594,0.00135156,0.00136719,0.00138281,0.00139844,0.00141406,0.00142969,0.00144531,0.00146094,0.00147656,0.00149219,0.00150781,0.00152344,0.00153906,0.00155469,0.00157031,0.00158594,0.00160156,0.00161719,0.00163281,0.00164844,0.00166406,0.00167969,0.00169531,0.00171094,0.00172656,0.00174219,0.00175781,0.00177344,0.00178906,0.00180469,0.00182031,0.00183594,0.00185156,0.00186719,0.00188281,0.00189844,0.00191406,0.00192969,0.00194531,0.00196094,0.00197656,0.00199219],"u":[0.00025630704,0.00076476371,0.0012690659,0.0017692167,0.0022652189,0.0027570755,0.0032447896,0.0037283641,0.0042078019,0.004683106,0.0051542794,0.0056213249,0.0060842456,0.0065430444,0.0069977242,0.0074482879,0.0078947385,0.0083370789,0.008775312,0.0092094406,0.0096394677,0.010065396,0.010487229,0.010904969,0.011318618,0.011728181,0.012133659,0.012535055,0.012932373,0.013325615,0.013714784,0.014099882,0.014480912,0.014857878,0.015230782,0.015599626,0.015964413,0.016325146,0.016681828,0.017034461,0.017383048,0.017727592,0.018068095,0.018404559,0.018736987,0.019065383,0.019389748,0.019710084,0.020026395,0.020338683,0.02064695,0.020951199,0.021251432,0.021547651,0.021839859,0.022128058,0.022412251,0.02269244,0.022968627,0.023240814,0.023509004,0.023773198,0.024033399,0.02428961,0.024541831,0.024790066,0.025034317,0.025274584,0.025510872,0.02574318,0.025971512,0.02619587,0.026416255,0.026632668,0.026845113,0.027053591,0.027258103,0.027458652,0.027655239,0.027847866,0.028036534,0.028221246,0.028402002,0.028578805,0.028751656,0.028920556,0.029085507,0.029246511,0.029403568,0.029556681,0.02970585,0.029851078,0.029992364,0.030129712,0.030263121,0.030392593,0.030518129,0.03063973,0.030757398,0.030871134,0.030980937,0.031086811,0.031188755,0.03128677,0.031380858,0.031471018,0.031557253,0.031639563,0.031717948,0.031792409,0.031862948,0.031929563,0.031992258,0.032051031,0.032105883,0.032156815,0.032203827,0.032246921,0.032286095,0.032321351,0.032352689,0.032380109,0.032403611,0.032423196,0.032438864,0.032450614,0.032458448,0.032462365]}}};
+  const g = 9.81, P = D.params;
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const uex = (y, h, nu, bd) => g * Math.sin(bd * Math.PI / 180) / nu * (h * y - y * y / 2);
+  const e3 = v => v.toExponential(3);
+
+  // --- 2. reference explorer ---
+  const sB = document.getElementById('beta'), sH = document.getElementById('h'), sN = document.getElementById('nu');
+  function drawRef() {
+    const bd = +sB.value, h = +sH.value * 1e-3, nu = Math.pow(10, +sN.value);
+    document.getElementById('beta_val').textContent = bd + '\u00b0';
+    document.getElementById('h_val').textContent = (+sH.value).toFixed(1) + ' mm';
+    document.getElementById('nu_val').textContent = nu.toExponential(2) + ' m\u00b2/s';
+    const gs = g * Math.sin(bd * Math.PI / 180);
+    const us = gs * h * h / (2 * nu), q = gs * h ** 3 / (3 * nu), Re = q / nu, tw = gs * h;
+    const yy = lin(0, h, 101);
+    const ref = lin(0, P.h, 101);
+    MP.plot(document.getElementById('cRef'), {
+      series: [
+        { x: yy.map(y => uex(y, h, nu, bd)), y: yy.map(y => y * 1e3), label: 'u(y), current', width: 2.5 },
+        { x: ref.map(y => uex(y, P.h, P.nu, P.beta_deg)), y: ref.map(y => y * 1e3), label: 'OpenFOAM case', color: '#6e7781', dash: [5, 4] }],
+      xlabel: 'u [m/s]', ylabel: 'y [mm]', title: 'Velocity across the film', legend: 'br', ylim: [0, 5]
+    });
+    const flat = Re < 1 / Math.tan(bd * Math.PI / 180);
+    document.getElementById('refOut').textContent =
+      `surface speed  u_s = ${e3(us)} m/s\nmean speed     u_m = ${e3(2 * us / 3)} m/s\nflow rate      q   = ${e3(q)} m^2/s\n` +
+      `wall shear     tau_w/rho = ${e3(tw)} m^2/s^2\n               (= g sin(beta) h)\nReynolds       Re  = q/nu = ${Re.toPrecision(3)}\n` +
+      `cot(beta)          = ${(1 / Math.tan(bd * Math.PI / 180)).toPrecision(3)}\n` +
+      `start-up time  t_1 = 4h^2/(pi^2 nu) = ${e3(4 * h * h / (Math.PI ** 2 * nu))} s\n\n` +
+      (flat ? 'Re < cot(beta): flat laminar film is plausible' : 'Re > cot(beta): expect surface waves;\nthe flat-film solution is then idealised');
+  }
+  [sB, sH, sN].forEach(s => s.addEventListener('input', drawRef));
+
+  // --- 4. comparison ---
+  const meshes = Object.keys(D.profiles).map(Number).sort((a, b) => a - b);
+  const sM = document.getElementById('mesh'), sV = document.getElementById('view');
+  function drawCmp() {
+    const N = meshes[+sM.value], pr = D.profiles[String(N)];
+    document.getElementById('mesh_val').textContent = 'n_y = ' + N;
+    const k = D.conv.ny.indexOf(N);
+    const yy = lin(0, P.h, 201);
+    if (sV.value === 'u') {
+      MP.plot(document.getElementById('cCmp'), {
+        series: [
+          { x: yy.map(y => uex(y, P.h, P.nu, P.beta_deg) * 1e3), y: yy.map(y => y / P.h), label: 'exact', color: '#1f2328' },
+          { x: pr.u.map(v => v * 1e3), y: pr.y.map(y => y / P.h), mode: 'dots', label: 'OpenFOAM', r: N > 64 ? 2 : 3.5 }],
+        xlabel: 'u [mm/s]', ylabel: 'y/h [-]', legend: 'br', ylim: [0, 1]
+      });
+    } else {
+      const e = pr.u.map((u, i) => u - uex(pr.y[i], P.h, P.nu, P.beta_deg));
+      const all = meshes.map((M, j) => {
+        const p = D.profiles[String(M)];
+        return { x: p.u.map((u, i) => (u - uex(p.y[i], P.h, P.nu, P.beta_deg)) * 1e3), y: p.y.map(y => y / P.h),
+                 mode: M === N ? 'both' : 'line', width: M === N ? 2.5 : 1, label: 'n_y = ' + M, color: MP.colors[j] };
+      });
+      MP.plot(document.getElementById('cCmp'), { series: all, xlabel: 'u - u_exact [mm/s] (log scale)', ylabel: 'y/h [-]', logx: true, legend: 'tr', ylim: [0, 1] });
+    }
+    const c = D.conv;
+    document.getElementById('cmpOut').textContent =
+      `n_y = ${N}, dy = ${e3(P.h / N)} m\n\nmax |u - u_exact|  = ${e3(c.Linf_u[k])} m/s\n   (g sin(beta) dy^2/(8 nu) = ${e3(g * Math.sin(P.beta_deg * Math.PI / 180) * (P.h / N) ** 2 / (8 * P.nu))})\n` +
+      `L2 error           = ${e3(c.L2_u[k])} m/s\nmax |v|            = ${e3(c.max_abs_v[k])} m/s\n\n` +
+      `flow rate q        = ${e3(c.q[k])} m^2/s\n  exact            = ${e3(c.q_exact[k])}\n  rel. error       = ${e3(c.err_q_rel[k])}  (1/(2 n_y^2) = ${e3(1 / (2 * N * N))})\n\n` +
+      `wall shear tau_w/rho = ${c.tau_w[k].toPrecision(12)}\n  exact              = ${c.tau_w_exact[k].toPrecision(12)}\n  rel. error         = ${e3(c.err_tau_w_rel[k])}`;
+  }
+  sM.addEventListener('input', drawCmp); sV.addEventListener('change', drawCmp);
+
+  // --- 5. start-up ---
+  const times = Object.keys(D.startup).map(Number).sort((a, b) => a - b);
+  const sT = document.getElementById('time');
+  sT.max = times.length - 1;
+  function series(y, t) {
+    const gs = g * Math.sin(P.beta_deg * Math.PI / 180);
+    let u = uex(y, P.h, P.nu, P.beta_deg);
+    for (let n = 1; n <= 200; n++) { const l = (2 * n - 1) * Math.PI / (2 * P.h); u -= 2 * gs / (P.h * P.nu * l ** 3) * Math.sin(l * y) * Math.exp(-P.nu * l * l * t); }
+    return u;
+  }
+  function drawSt() {
+    const t = times[+sT.value], d = D.startup[String(t)];
+    document.getElementById('time_val').textContent = (t * 1e3).toFixed(0) + ' ms';
+    const yy = lin(0, P.h, 121);
+    const ser = [{ x: yy.map(y => uex(y, P.h, P.nu, P.beta_deg) * 1e3), y: yy.map(y => y / P.h), color: '#6e7781', dash: [5, 4], label: 'steady' }];
+    times.forEach(tt => { if (tt < t) ser.push({ x: yy.map(y => series(y, tt) * 1e3), y: yy.map(y => y / P.h), color: '#d0d7de', width: 1 }); });
+    ser.push({ x: yy.map(y => series(y, t) * 1e3), y: yy.map(y => y / P.h), color: '#1f2328', label: 'series solution' });
+    ser.push({ x: d.u.filter((_, i) => i % 4 === 0).map(v => v * 1e3), y: d.y.filter((_, i) => i % 4 === 0).map(y => y / P.h), mode: 'dots', color: '#1f6feb', label: 'OpenFOAM (every 4th cell)' });
+    MP.plot(document.getElementById('cSt'), { series: ser, xlabel: 'u [mm/s]', ylabel: 'y/h [-]', xlim: [0, 36], ylim: [0, 1], legend: 'br' });
+    const err = Math.max(...d.u.map((u, i) => Math.abs(u - series(d.y[i], t))));
+    const us = d.u[d.u.length - 1];
+    document.getElementById('stOut').textContent =
+      `t = ${(t * 1e3).toFixed(0)} ms  (t/t_1 = ${(t * Math.PI ** 2 * P.nu / (4 * P.h ** 2)).toFixed(2)})\n\nsurface speed, OpenFOAM: ${e3(us)} m/s\n` +
+      `surface speed, series  : ${e3(series(P.h * (1 - 1 / 256), t))} m/s\nsteady value            : ${e3(uex(P.h, P.h, P.nu, P.beta_deg))} m/s\n\nmax |u_OF - u_series|   : ${e3(err)} m/s`;
+  }
+  sT.addEventListener('input', drawSt);
+  let timer = null;
+  document.getElementById('play').addEventListener('click', e => {
+    if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'play'; return; }
+    e.target.textContent = 'stop';
+    timer = setInterval(() => { sT.value = (+sT.value + 1) % times.length; drawSt(); }, 500);
+  });
+
+  // --- 6. convergence ---
+  function drawConv() {
+    const c = D.conv, hh = c.ny.map(n => 1 / n);
+    MP.plot(document.getElementById('cConv'), {
+      series: [
+        { x: hh, y: c.L2_u, mode: 'both', label: 'L2 error in u [m/s]' },
+        { x: hh, y: c.err_q_rel, mode: 'both', label: 'rel. error in q [-]' },
+        { x: hh, y: hh.map(x => c.L2_u[0] * (x / hh[0]) ** 2), color: '#6e7781', dash: [3, 3], label: 'slope 2' }],
+      xlabel: 'dy/h = 1/n_y', ylabel: 'error', logx: true, logy: true, legend: 'br', title: 'Grid convergence'
+    });
+    let t = '<tr><th>n_y</th><th>L2 error u [m/s]</th><th>order</th><th>rel. error q</th><th>rel. error tau_w</th></tr>';
+    c.ny.forEach((n, i) => {
+      const p = i ? Math.log2(c.L2_u[i - 1] / c.L2_u[i]).toFixed(3) : '-';
+      t += `<tr><td class="num">${n}</td><td class="num">${e3(c.L2_u[i])}</td><td class="num">${p}</td><td class="num">${e3(c.err_q_rel[i])}</td><td class="num">${c.err_tau_w_rel[i].toExponential(1)}</td></tr>`;
+    });
+    document.getElementById('convTab').innerHTML = t;
+  }
+
+  function all() { drawRef(); drawCmp(); drawSt(); drawConv(); }
+  window.addEventListener('resize', all);
+  all();
+})();
+</script>
+</body>
+</html>

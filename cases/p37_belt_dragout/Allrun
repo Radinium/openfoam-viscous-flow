@@ -1,0 +1,30 @@
+#!/bin/sh
+# P37: belt pulled up out of a bath, fully developed film (simpleFoam).
+#  (1) sweep of film thickness h at nx = 64:  h / h* = 0.5 1 1.5 sqrt(3) 2 2.5
+#      with h* = sqrt(nu V / g) = 1.0097e-3 m (the thickness of maximum lift)
+#  (2) grid study at h = h*: nx = 8 16 32 64 128
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+NU=1e-4; V=0.1; G=9.81
+hs=$(awk -v nu=$NU -v V=$V -v g=$G 'BEGIN{s=sqrt(nu*V/g); printf "%.10e", s}')
+
+run_one() {   # name h nx
+    run=runs/$1
+    echo "== $run  h=$2 m  nx=$3"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^h .*/h       $2;/; s/^nx .*/nx      $3;/; s/^V .*/V       $V;/" "$run"/system/caseParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+}
+
+for f in 0.5 1 1.5 1.7320508075688772 2 2.5
+do
+    h=$(awk -v s=$hs -v f=$f 'BEGIN{printf "%.10e", s*f}')
+    run_one sweep/h$(printf '%.3f' $f) "$h" 64
+done
+for nx in 8 16 32 64 128
+do
+    run_one grid/nx$(printf '%04d' $nx) "$hs" $nx
+done

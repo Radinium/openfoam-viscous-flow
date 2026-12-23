@@ -1,0 +1,13 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P20: laminar flat plate, full Navier-Stokes vs boundary-layer theory
+  (simpleFoam, OpenFOAM ESI v2412). Also used by P23 and P24.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties;
+}
+
+simulationType  laminar;
