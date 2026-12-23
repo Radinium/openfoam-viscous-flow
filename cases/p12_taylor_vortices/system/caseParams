@@ -1,0 +1,20 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P12b: Taylor vortices, axisymmetric with swirl (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Same annulus as P12 (r2/r1 = 2, d = 0.5 m, nu = 0.01 m^2/s); only Omega1 changes.
+r1      0.5;     // inner radius [m]
+r2      1.0;     // outer radius [m]
+Lz      1.0;     // axial period [m] = 2d, close to the critical wavelength
+nu      0.01;    // kinematic viscosity [m^2/s]
+Re      80;      // Re = Omega1 r1 d / nu, overwritten by Allrun
+Omega1  #eval{ $Re*$nu/($r1*($r2-$r1)) };   // [rad/s]
+nR      24;      // radial cells
+nZ      48;      // axial cells

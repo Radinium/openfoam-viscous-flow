@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P12b: Taylor vortices, axisymmetric with swirl (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "../system/caseParams"
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+boundaryField
+{
+    inner  { type rotatingWallVelocity; origin (0 0 0); axis (0 0 1); omega $Omega1; }
+    outer  { type noSlip; }
+    front  { type wedge; }
+    back   { type wedge; }
+    bottom { type cyclic; }
+    top    { type cyclic; }
+}
