@@ -36,7 +36,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P9 | Stokes flow past a sphere: drag $6\pi\mu aU$, pressure/friction split ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p09_stokes_sphere.html)) | `simpleFoam`, axisymmetric wedge | Stokes (1851): $\psi$, $p$, $C_D = 24/Re$ | done: drag error 0.065% on $128^2$ cells, order 2 |
 | P11 | Couette flow with viscous heating | | | next |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
-| P21 | Blasius flat plate | | | planned |
+| P21 | Blasius flat plate: $\delta^*$, $\theta$, $C_f$, $C_D$ ([page](https://radinium.github.io/openfoam-viscous-flow/p21_blasius.html)) | `simpleFoam` (laminar), slip section ahead of the plate | $2f''' + ff'' = 0$; $C_D = 1.328 Re_L^{-1/2}$ (+ trailing edge $2.660 Re_L^{-7/8}$) | done at $Re_L = 10^5$: profile to $7\times10^{-4}U_e$, $\delta^*$, $\theta$, $C_f$ within 0.2% (order 2.1); $C_D$ 2.5% above Blasius, 0.17% from Blasius + trailing edge |
 | P22 | Falkner-Skan wedge flows, $\beta = 0.5, 0, -0.1, -0.15$ ([page](https://radinium.github.io/openfoam-viscous-flow/p22_falkner_skan.html)) | `simpleFoam` (laminar), Falkner-Skan inlet + corner-flow top | $f''' + ff'' + \beta(1-f'^2) = 0$, $U_e = Kx^m$ | done: $C_f$ within 0.03-0.44% (mean, 200 cells along), profiles to $1.2\times10^{-3}U_e$; $\beta=-0.1$ grid study order 1.84 |
 
 ## Quick start

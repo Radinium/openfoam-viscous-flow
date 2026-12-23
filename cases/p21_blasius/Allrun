@@ -1,0 +1,43 @@
+#!/bin/sh
+# P21 Blasius flat plate: simpleFoam, Re sweep + grid study.
+# Usage: ./Allrun [Re:N ...]   N = cells along the plate (nY = N/2, N/4 cells up- and downstream)
+#   default: grid study at Re_L = 1e5 (N = 100, 200, 400). DOM=2 ./Allrun 100000:200 doubles the
+#   domain height (and the up/downstream sections) to check the top boundary.
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+runs="${*:-100000:100 100000:200 100000:400}"
+
+# grading (last/first) of a block of n cells and length len whose first cell is h
+side_ratio() {
+    awk -v h="$1" -v len="$2" -v n="$3" 'BEGIN{
+        lo = 1.0000001; hi = 2;
+        for (i = 0; i < 200; i++) { q = (lo + hi)/2; s = h*(q^n - 1)/(q - 1); if (s > len) hi = q; else lo = q }
+        printf "%.8g", q^(n - 1) }'
+}
+
+for rn in $runs
+do
+    Re=${rn%%:*}; N=${rn##*:}
+    nu=$(awk -v r="$Re" 'BEGIN{printf "%.10g", 1/r}')
+    H=$(awk -v r="$Re" -v k="${DOM:-1}" 'BEGIN{printf "%.8g", k*50/sqrt(r)}')
+    gX=10; nY=$((N/2)); nS=$((N/4))
+    h0=$(awk -v n="$N" -v g="$gX" 'BEGIN{q = g^(1/(n-1)); printf "%.10g", (q-1)/(q^n-1)}')
+    h1=$(awk -v a="$h0" -v g="$gX" 'BEGIN{printf "%.10g", a*g}')
+    gU=$(side_ratio "$h0" "$H" "$nS"); gD=$(side_ratio "$h1" "$H" "$nS")
+    gXu=$(awk -v g="$gU" 'BEGIN{printf "%.8g", 1/g}')
+    run=runs/Re$(printf '%06d' "$Re")_N$(printf '%04d' "$N")${DOM:+_H$DOM}
+    echo "== Re_L=$Re N=$N H=$H  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i -e "s/^ReL .*/ReL     $Re;/" -e "s/^nu .*/nu      $nu;/" \
+           -e "s/^H .*/H       $H;/" -e "s/^XU .*/XU      $H;/" -e "s/^XD .*/XD      $H;/" "$run"/system/caseParams
+    sed -i -e "s/^nX .*/nX      $N;/" -e "s/^gX .*/gX      $gX;/" -e "s/^nXu .*/nXu     $nS;/" -e "s/^gXu .*/gXu     $gXu;/" \
+           -e "s/^nXd .*/nXd     $nS;/" -e "s/^gXd .*/gXd     $gD;/" -e "s/^nY .*/nY      $nY;/" "$run"/system/meshParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -func writeCellCentres > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done
