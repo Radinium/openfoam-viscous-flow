@@ -1,0 +1,14 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P11: Couette flow with viscous heating (simpleFoam + laplacianFoam, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nY      32;      // cells across the gap
+g       4;       // max/min cell height; cells cluster at both walls (1 = uniform)
