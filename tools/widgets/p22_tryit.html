@@ -1,0 +1,56 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>beta <input id="p22-b" type="range" min="-0.198" max="1.2" step="0.002" value="0"> <span id="p22-b-v"></span></label>
+ <label><input id="p22-bl" type="checkbox" checked> show Blasius (beta = 0)</label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p22-a" style="width:50%;min-width:300px;height:300px"></canvas>
+ <canvas id="p22-c" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p22-out" style="font-family:monospace;white-space:pre"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot, EMAX = 8, NS = 400, HS = EMAX / NS;
+  // f''' = -f f'' - beta (1 - f'^2); RK4 on [0, EMAX]
+  function run(beta, s, keep) {
+    let y = [0, 0, s]; const out = keep ? {eta: [0], fp: [0]} : null;
+    const F = (v) => [v[1], v[2], -v[0] * v[2] - beta * (1 - v[1] * v[1])];
+    for (let i = 0; i < NS; i++) {
+      const k1 = F(y), k2 = F(y.map((v, j) => v + HS / 2 * k1[j])), k3 = F(y.map((v, j) => v + HS / 2 * k2[j])), k4 = F(y.map((v, j) => v + HS * k3[j]));
+      y = y.map((v, j) => v + HS / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+      if (keep) { out.eta.push((i + 1) * HS); out.fp.push(y[1]); }
+      if (!keep && (y[1] > 1.02 || !isFinite(y[1]))) return +1;              // too steep: s too large
+      if (!keep && y[2] < 0 && y[1] < 0.98) return -1;                        // turning back: s too small
+    }
+    return keep ? out : (y[1] > 1 ? 1 : -1);
+  }
+  function solve(beta) {
+    let lo = 0, hi = 2;
+    for (let k = 0; k < 60; k++) { const s = (lo + hi) / 2; run(beta, s) > 0 ? hi = s : lo = s; }
+    const s = (lo + hi) / 2, P = run(beta, s, true);
+    let ds = 0, th = 0; for (let i = 1; i < P.eta.length; i++) { const a = P.fp[i - 1], b = P.fp[i]; ds += HS * (2 - a - b) / 2; th += HS * (a * (1 - a) + b * (1 - b)) / 2; }
+    return {s, P, ds, th};
+  }
+  const curveB = mp.linspace(-0.198, 1.2, 36), curve = curveB.map(b => { const m = b / (2 - b); return 2 * solve(b).s * Math.sqrt((m + 1) / 2); });
+  const blas = solve(0);
+  function draw() {
+    const beta = +$("p22-b").value, m = beta / (2 - beta), S = solve(beta);
+    $("p22-b-v").textContent = beta.toFixed(3);
+    const ser = [{x: S.P.fp, y: S.P.eta, color: "#d62728", width: 2.2, label: `beta = ${beta.toFixed(3)}`}];
+    if ($("p22-bl").checked) ser.push({x: blas.P.fp, y: blas.P.eta, color: "#555", dash: [5, 4], width: 1, label: "Blasius"});
+    mp.plot($("p22-a"), {xlabel: "f'(eta) = u/U_e [-]", ylabel: "eta [-]", xlim: [0, 1.05], ylim: [0, 6], legend: "left", series: ser});
+    const cf = 2 * S.s * Math.sqrt((m + 1) / 2);
+    mp.plot($("p22-c"), {xlabel: "beta [-]", ylabel: "Cf sqrt(Re_x) [-]", xlim: [-0.2, 1.2], legend: "left",
+      series: [{x: curveB, y: curve, color: "#1f77b4", label: "Falkner-Skan"},
+               {x: [beta], y: [cf], mode: "dots", r: 5, color: "#d62728", label: "selected"}]});
+    $("p22-out").textContent =
+      `m = ${m.toFixed(4)} (U_e = K x^m),  wedge half-angle beta*90 = ${(beta * 90).toFixed(1)} deg` +
+      `\nf''(0) = ${S.s.toFixed(5)},  Cf sqrt(Re_x) = ${cf.toFixed(4)},  delta*/s = ${S.ds.toFixed(4)},  theta/s = ${S.th.toFixed(4)},  H = ${(S.ds / S.th).toFixed(3)}` +
+      (beta < -0.19 ? "\nclose to separation: f''(0) -> 0 at beta = -0.1988 (m = -0.0904)" : "");
+  }
+  ["p22-b", "p22-bl"].forEach(id => { $(id).addEventListener("input", draw); $(id).addEventListener("change", draw); });
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
