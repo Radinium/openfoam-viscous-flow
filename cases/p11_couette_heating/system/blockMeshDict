@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P11: Couette flow with viscous heating (simpleFoam + laplacianFoam, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// 1D slab: 1 cell in x (cyclic) and z (empty), nY cells across the gap.
+// Two-sided geometric grading: small cells at both walls, ratio g between
+// the centre and wall cells. g is kept when nY doubles.
+#include "caseParams"
+#include "meshParams"
+
+nH      #eval{ round($nY/2) };
+scale 1;
+
+vertices
+(
+    (0  0  0) ($L  0  0) ($L $h  0) (0 $h  0)
+    (0  0 $L) ($L  0 $L) ($L $h $L) (0 $h $L)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (1 $nY 1)
+    simpleGrading (1 ((0.5 $nH $g) (0.5 $nH #eval{1.0/$g})) 1)
+);
+
+boundary
+(
+    lower
+    {
+        type wall;
+        faces ( (0 1 5 4) );
+    }
+    upper
+    {
+        type wall;
+        faces ( (3 7 6 2) );
+    }
+    left
+    {
+        type cyclic;
+        neighbourPatch right;
+        faces ( (0 4 7 3) );
+    }
+    right
+    {
+        type cyclic;
+        neighbourPatch left;
+        faces ( (1 2 6 5) );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces ( (0 3 2 1) (4 5 6 7) );
+    }
+);
