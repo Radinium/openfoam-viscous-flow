@@ -1,0 +1,34 @@
+#!/bin/sh
+# P36 grid study: von Karman rotating disk, 5-degree axisymmetric wedge.
+# Usage: ./Allrun [nr ...]     (default: 8 16 32 64 128; nz = 3 nr)
+# RESUME=1 ./Allrun skips runs whose solver log already ends with "End"
+# and restarts unfinished ones from their last checkpoint (written every 1000 iterations).
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+PTOP=-3.90740486e-05     # nu Omega Pi(zeta = 12) of the truncated problem (post/p36_boundary_data.py prints it)
+
+for nr in ${*:-8 16 32 64 128}
+do
+    nz=$((3*nr))
+    run=runs/nr$(printf '%03d' "$nr")
+    echo "== nr=$nr nz=$nz  ->  $run"
+    if [ -n "$RESUME" ] && tail -n 3 "$run"/log.simpleFoam 2>/dev/null | grep -q "^End"
+    then echo "   done already (RESUME set)"; continue; fi
+    last=$(ls "$run" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1)
+    if [ -n "$RESUME" ] && [ -n "$last" ] && [ "$last" != 0 ]
+    then
+        echo "   resuming from iteration $last"
+        sed -i "s/^startFrom .*/startFrom       latestTime;/" "$run"/system/controlDict
+        ( cd "$run" && simpleFoam >> log.simpleFoam 2>&1 ) || { echo "FAILED in $run"; exit 1; }
+        continue
+    fi
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nr .*/nr      $nr;/; s/^nz .*/nz      $nz;/" "$run"/system/caseParams
+    sed -i "s/@PTOP@/$PTOP/" "$run"/0/p
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+    grep -c '^Time' "$run"/log.simpleFoam
+done
