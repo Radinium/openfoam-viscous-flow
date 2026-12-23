@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P5: Film flow down an inclined plane</title>
+<!--HEAD-->
+</head>
+<body>
+<main>
+
+<h1>P5: Film flow down an inclined plane</h1>
+<p class="goal">Goal: solve the steady, gravity-driven liquid film on an inclined plate with OpenFOAM (<code>pimpleFoam</code>, ESI v2412), check the velocity profile, the flow rate and the wall shear against the exact half-parabola, watch the film start up from rest, and measure the order of accuracy on five meshes. Every plot on this page is live: move the controls.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Set-up and assumptions</h3>
+<p>A liquid layer of constant thickness $h$ flows down a plate inclined at angle $\beta$ to the horizontal. Take $x$ downhill along the plate and $y$ normal to it, with the wall at $y=0$ and the free surface at $y=h$. Assume steady, laminar, incompressible, fully developed flow ($\partial/\partial x = 0$ for the velocity) and a flat free surface with negligible air drag.</p>
+<p>Continuity with $\partial u/\partial x = 0$ and $v(0)=0$ gives $v \equiv 0$. Gravity has components $g\sin\beta$ along $x$ and $-g\cos\beta$ along $y$.</p>
+
+<h3>Momentum</h3>
+<p>The $y$-momentum equation is pure hydrostatics, $0 = -\partial p/\partial y - \rho g\cos\beta$. With $p = p_a$ at the surface,</p>
+$$p(y) = p_a + \rho g\cos\beta\,(h-y).$$
+<p>So $p$ does not depend on $x$, and the $x$-momentum equation reduces to a balance between gravity and viscous friction:</p>
+$$0 = \rho g\sin\beta + \mu\frac{d^2u}{dy^2}.$$
+
+<h3>Boundary conditions and solution</h3>
+<p>No slip at the wall, $u(0) = 0$. No shear at the free surface, $\mu\,du/dy\,(h) = 0$. Integrating twice:</p>
+$$u(y) = \frac{g\sin\beta}{\nu}\left(h\,y - \frac{y^2}{2}\right), \qquad u_s = u(h) = \frac{g\sin\beta\,h^2}{2\nu}.$$
+<p>This is half of a plane Poiseuille parabola: the free surface acts like the channel centreline. From it,</p>
+$$q = \int_0^h u\,dy = \frac{g\sin\beta\,h^3}{3\nu}, \qquad \bar u = \frac{q}{h} = \frac{2}{3}u_s, \qquad \frac{\tau_w}{\rho} = \nu\frac{du}{dy}\Big|_0 = g\sin\beta\,h .$$
+<p>The wall shear is just the weight of the film per unit area, resolved along the plate: a free-body diagram of the whole layer gives it without solving anything. For a given flow rate the film thickness follows from $h = (3\nu q/g\sin\beta)^{1/3}$.</p>
+
+<h3>Start-up from rest</h3>
+<p>If gravity is switched on at $t=0$ with the fluid at rest, $u(y,t) = u(y) - w(y,t)$, where $w$ solves the diffusion equation $w_t = \nu w_{yy}$ with $w(0)=0$, $w_y(h)=0$ and $w(y,0)=u(y)$. Separation of variables gives the modes $\sin\lambda_n y$ with $\lambda_n = (2n-1)\pi/(2h)$ and</p>
+$$u(y,t) = u(y) - \sum_{n=1}^{\infty}\frac{2g\sin\beta}{h\,\nu\,\lambda_n^3}\,\sin(\lambda_n y)\,e^{-\nu\lambda_n^2 t}.$$
+<p>The slowest mode decays with time constant $t_1 = 4h^2/(\pi^2\nu)$, which sets how long a start-up run must be.</p>
+
+<div class="box trap"><b>Validity.</b> The flat-film solution is exact for the equations above, but a real film becomes wavy (long surface waves) above a critical Reynolds number of order $\cot\beta$ (Benjamin 1957; Yih 1963). The case below uses a viscous oil film, $Re = q/\nu \approx 0.45$, well inside the flat regime.</div>
+
+<h2>2. Reference solution: explore it</h2>
+<p>The plot uses the exact solution (code: <code>ref/p05_inclined_film.py</code>). The dashed line is the case used in the OpenFOAM runs.</p>
+<div class="ctrl">
+  <div><label>inclination $\beta$: <b id="beta_val"></b></label><input type="range" id="beta" min="1" max="90" step="1" value="10"></div>
+  <div><label>film thickness $h$: <b id="h_val"></b></label><input type="range" id="h" min="0.5" max="5" step="0.1" value="2"></div>
+  <div><label>kinematic viscosity $\nu$: <b id="nu_val"></b></label><input type="range" id="nu" min="-6" max="-3" step="0.05" value="-4"></div>
+</div>
+<div class="plots">
+  <canvas id="cRef" class="plot"></canvas>
+  <div class="readout" id="refOut"></div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+<tr><th>Item</th><th>Choice</th></tr>
+<tr><td>Solver</td><td><code>pimpleFoam</code> (laminar), started from rest and run to $t = 1$ s, about 60 times $t_1 = 0.016$ s, so the end state is the steady solution. Backward (2nd-order) time stepping, $\Delta t = 1$ ms, PISO with 2 correctors, no under-relaxation.</td></tr>
+<tr><td>Parameters</td><td>$h = 2$ mm, $\nu = 10^{-4}$ m$^2$/s (a light oil), $\beta = 10^\circ$, $g = 9.81$ m/s$^2$: $u_s = 34.07$ mm/s, $q = 4.543\times10^{-5}$ m$^2$/s, $Re = q/\nu = 0.45$.</td></tr>
+<tr><td>Domain and mesh</td><td>Slab $h \times h \times h$, uniform in $y$ with $n_y$ = 8, 16, 32, 64, 128 cells; one cell along $x$ (cyclic) and one along $z$ (<code>empty</code>).</td></tr>
+<tr><td>Gravity</td><td><code>vectorSemiImplicitSource</code> (fvOptions) adds $g\sin\beta$ along $x$ per unit mass. The normal part is taken out analytically as the hydrostatic pressure, so the solver's $p$ is $p - p_{hyd}$ and is zero (the same trick as <code>p_rgh</code> in buoyant solvers).</td></tr>
+<tr><td>Wall ($y=0$)</td><td><code>U</code>: <code>noSlip</code>; <code>p</code>: <code>zeroGradient</code></td></tr>
+<tr><td>Free surface ($y=h$)</td><td><code>U</code>: <code>slip</code> (zero shear, no through-flow); <code>p</code>: <code>zeroGradient</code>, level fixed with <code>pRefCell</code></td></tr>
+<tr><td>Along the plate</td><td><code>cyclic</code> (fully developed)</td></tr>
+<tr><td>Schemes</td><td><code>Gauss linear corrected</code> Laplacian, linear interpolation, solvers to $10^{-13}$</td></tr>
+<tr><td>Output</td><td>cell centres, $\mathbf u$, <code>wallShearStress</code> at $t=1$ s; a <code>sets</code> profile every 5 ms up to 50 ms for the start-up</td></tr>
+</table>
+<div class="box trap"><b>Two pitfalls hit while building this case</b> (both in <code>error-log.md</code>):
+<ul>
+<li>A <code>fixedValue</code> pressure on the <code>slip</code> surface is inconsistent: the pressure equation then pushes flux through a patch where the velocity says there is none, and the run blew up. The surface pressure must be <code>zeroGradient</code> here.</li>
+<li>With several cells along $x$ the run also blew up, even with $Co \approx 0.01$: the part of the viscous term that OpenFOAM treats explicitly, $\nabla\cdot(\nu\,\mathrm{dev2}(\nabla\mathbf u^T))$, is unstable at a viscous number $\nu\Delta t/\Delta y^2$ of 25 to 400. The exact flow does not depend on $x$, so one cell along $x$ removes the problem without changing the answer.</li>
+</ul></div>
+
+<h2>4. Comparison with the exact profile</h2>
+<div class="ctrl">
+  <div><label>mesh: <b id="mesh_val"></b></label><input type="range" id="mesh" min="0" max="4" step="1" value="0"></div>
+  <div><label>show</label><select id="view"><option value="u">velocity profile</option><option value="e">error u - u_exact</option></select></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cCmp" class="plot"></canvas>
+  <div class="readout" id="cmpOut"></div>
+</div>
+<p>The error is the same in every cell: the discrete solution is the exact parabola shifted by a constant. Exercise E1 shows why the shift is $g\sin\beta\,\Delta y^2/(8\nu)$. The wall shear stress and the force balance are exact to round-off on every mesh, because the finite-volume method conserves momentum: the wall flux must carry the whole weight of the film.</p>
+
+<h2>5. Start-up from rest</h2>
+<div class="ctrl">
+  <div><label>time $t$: <b id="time_val"></b></label><input type="range" id="time" min="0" max="9" step="1" value="0"></div>
+  <div><label>&nbsp;</label><button class="btn" id="play">play</button></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cSt" class="plot"></canvas>
+  <div class="readout" id="stOut"></div>
+</div>
+<p>Dots: OpenFOAM on the finest mesh ($n_y = 128$). Lines: the series solution (200 terms). The remaining difference, at most about $6\times10^{-5}$ m/s at $t = 5$ ms, is time-stepping error ($\Delta t = 1$ ms against $t_1 = 16$ ms); it is gone by the time the flow is steady.</p>
+
+<h2>6. Grid convergence</h2>
+<div class="plots">
+  <canvas id="cConv" class="plot"></canvas>
+  <div><table id="convTab"></table></div>
+</div>
+<p>Observed order $p = \log_2(e_{2h}/e_h) = 2.000$ for both norms on every pair of meshes. The flow-rate error is $1/(2n_y^2)$ exactly (exercise E2).</p>
+
+<h2>7. Exercises</h2>
+<div class="ex"><b>E1.</b> In a finite-volume solution with uniform cells of size $\Delta y$ and the wall value used at distance $\Delta y/2$, show that $u_i = u(y_i) + c$ with the same constant $c$ in every cell, and find $c$.
+<details><summary>Answer</summary>
+<p>Interior cells: the central second difference is exact for a quadratic, and adding a constant changes nothing, so $u(y_i)+c$ satisfies every interior equation. The top face has zero flux on both sides. That leaves the wall: the discrete flux $\nu\,u_1/(\Delta y/2)$ must carry the whole source $g\sin\beta\,h$ (momentum conservation). With $u_1 = u(\Delta y/2) + c = \frac{g\sin\beta}{\nu}\left(\frac{h\Delta y}{2} - \frac{\Delta y^2}{8}\right) + c$, this gives</p>
+$$c = \frac{g\sin\beta\,\Delta y^2}{8\nu}.$$
+<p>For $n_y = 8$: $c = 1.331\times10^{-4}$ m/s, exactly the error in the table.</p>
+</details></div>
+
+<div class="ex"><b>E2.</b> Using E1, show that the flow rate from the cell values, $q_h = \sum u_i\,\Delta y$, has relative error $1/(2n_y^2)$.
+<details><summary>Answer</summary>
+<p>$\sum u(y_i)\Delta y$ is the midpoint rule, whose error for a quadratic is $-\frac{h\Delta y^2}{24}u'' = \frac{g\sin\beta\,h\Delta y^2}{24\nu}$. The shift adds $c\,h = \frac{g\sin\beta\,h\Delta y^2}{8\nu}$. Total: $\frac{g\sin\beta\,h\Delta y^2}{6\nu}$. Divide by $q = \frac{g\sin\beta\,h^3}{3\nu}$: $\frac{\Delta y^2}{2h^2} = \frac{1}{2n_y^2}$, i.e. $7.81\times10^{-3}$ for $n_y = 8$.</p>
+</details></div>
+
+<div class="ex"><b>E3.</b> A coating line needs a film $0.5$ mm thick of a fluid with $\nu = 5\times10^{-5}$ m$^2$/s on a $30^\circ$ plate. What flow rate per metre of width is needed, how fast is the surface, and what is the wall shear stress if $\rho = 900$ kg/m$^3$?
+<details><summary>Answer</summary>
+<p>$q = g\sin\beta\,h^3/(3\nu) = 9.81\times0.5\times(5\times10^{-4})^3/(1.5\times10^{-4}) = 4.09\times10^{-6}$ m$^2$/s (about 0.25 L/min per metre). $u_s = g\sin\beta\,h^2/(2\nu) = 1.23\times10^{-2}$ m/s. $\tau_w = \rho g\sin\beta\,h = 900\times9.81\times0.5\times5\times10^{-4} = 2.21$ Pa. $Re = q/\nu = 0.08$, so the film stays flat.</p>
+</details></div>
+
+<h2>8. Takeaways</h2>
+<ul>
+<li><b>Matches:</b> the OpenFOAM profile converges to the half-parabola at order 2.000, with $L_\infty$ error $5.2\times10^{-7}$ m/s ($1.5\times10^{-5}$ of $u_s$) on 128 cells. Wall shear and the force balance are exact on every mesh.</li>
+<li><b>Does not match exactly:</b> the cell values, by a uniform shift $g\sin\beta\,\Delta y^2/(8\nu)$, and the early start-up, by time-stepping error.</li>
+<li><b>Why it matters:</b> a free surface is a zero-shear boundary, and its boundary conditions have to be consistent between $\mathbf u$ and $p$. Taking the hydrostatic pressure out analytically keeps the problem one-dimensional and clean.</li>
+</ul>
+
+<footer>P5 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: the OpenFOAM results are embedded, the plots are drawn in your browser with plain JavaScript, and MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+/*MINIPLOT*/
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = /*DATA:results/p05/page_data.json*/;
+  const g = 9.81, P = D.params;
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const uex = (y, h, nu, bd) => g * Math.sin(bd * Math.PI / 180) / nu * (h * y - y * y / 2);
+  const e3 = v => v.toExponential(3);
+
+  // --- 2. reference explorer ---
+  const sB = document.getElementById('beta'), sH = document.getElementById('h'), sN = document.getElementById('nu');
+  function drawRef() {
+    const bd = +sB.value, h = +sH.value * 1e-3, nu = Math.pow(10, +sN.value);
+    document.getElementById('beta_val').textContent = bd + '\u00b0';
+    document.getElementById('h_val').textContent = (+sH.value).toFixed(1) + ' mm';
+    document.getElementById('nu_val').textContent = nu.toExponential(2) + ' m\u00b2/s';
+    const gs = g * Math.sin(bd * Math.PI / 180);
+    const us = gs * h * h / (2 * nu), q = gs * h ** 3 / (3 * nu), Re = q / nu, tw = gs * h;
+    const yy = lin(0, h, 101);
+    const ref = lin(0, P.h, 101);
+    MP.plot(document.getElementById('cRef'), {
+      series: [
+        { x: yy.map(y => uex(y, h, nu, bd)), y: yy.map(y => y * 1e3), label: 'u(y), current', width: 2.5 },
+        { x: ref.map(y => uex(y, P.h, P.nu, P.beta_deg)), y: ref.map(y => y * 1e3), label: 'OpenFOAM case', color: '#6e7781', dash: [5, 4] }],
+      xlabel: 'u [m/s]', ylabel: 'y [mm]', title: 'Velocity across the film', legend: 'br', ylim: [0, 5]
+    });
+    const flat = Re < 1 / Math.tan(bd * Math.PI / 180);
+    document.getElementById('refOut').textContent =
+      `surface speed  u_s = ${e3(us)} m/s\nmean speed     u_m = ${e3(2 * us / 3)} m/s\nflow rate      q   = ${e3(q)} m^2/s\n` +
+      `wall shear     tau_w/rho = ${e3(tw)} m^2/s^2\n               (= g sin(beta) h)\nReynolds       Re  = q/nu = ${Re.toPrecision(3)}\n` +
+      `cot(beta)          = ${(1 / Math.tan(bd * Math.PI / 180)).toPrecision(3)}\n` +
+      `start-up time  t_1 = 4h^2/(pi^2 nu) = ${e3(4 * h * h / (Math.PI ** 2 * nu))} s\n\n` +
+      (flat ? 'Re < cot(beta): flat laminar film is plausible' : 'Re > cot(beta): expect surface waves;\nthe flat-film solution is then idealised');
+  }
+  [sB, sH, sN].forEach(s => s.addEventListener('input', drawRef));
+
+  // --- 4. comparison ---
+  const meshes = Object.keys(D.profiles).map(Number).sort((a, b) => a - b);
+  const sM = document.getElementById('mesh'), sV = document.getElementById('view');
+  function drawCmp() {
+    const N = meshes[+sM.value], pr = D.profiles[String(N)];
+    document.getElementById('mesh_val').textContent = 'n_y = ' + N;
+    const k = D.conv.ny.indexOf(N);
+    const yy = lin(0, P.h, 201);
+    if (sV.value === 'u') {
+      MP.plot(document.getElementById('cCmp'), {
+        series: [
+          { x: yy.map(y => uex(y, P.h, P.nu, P.beta_deg) * 1e3), y: yy.map(y => y / P.h), label: 'exact', color: '#1f2328' },
+          { x: pr.u.map(v => v * 1e3), y: pr.y.map(y => y / P.h), mode: 'dots', label: 'OpenFOAM', r: N > 64 ? 2 : 3.5 }],
+        xlabel: 'u [mm/s]', ylabel: 'y/h [-]', legend: 'br', ylim: [0, 1]
+      });
+    } else {
+      const e = pr.u.map((u, i) => u - uex(pr.y[i], P.h, P.nu, P.beta_deg));
+      const all = meshes.map((M, j) => {
+        const p = D.profiles[String(M)];
+        return { x: p.u.map((u, i) => (u - uex(p.y[i], P.h, P.nu, P.beta_deg)) * 1e3), y: p.y.map(y => y / P.h),
+                 mode: M === N ? 'both' : 'line', width: M === N ? 2.5 : 1, label: 'n_y = ' + M, color: MP.colors[j] };
+      });
+      MP.plot(document.getElementById('cCmp'), { series: all, xlabel: 'u - u_exact [mm/s] (log scale)', ylabel: 'y/h [-]', logx: true, legend: 'tr', ylim: [0, 1] });
+    }
+    const c = D.conv;
+    document.getElementById('cmpOut').textContent =
+      `n_y = ${N}, dy = ${e3(P.h / N)} m\n\nmax |u - u_exact|  = ${e3(c.Linf_u[k])} m/s\n   (g sin(beta) dy^2/(8 nu) = ${e3(g * Math.sin(P.beta_deg * Math.PI / 180) * (P.h / N) ** 2 / (8 * P.nu))})\n` +
+      `L2 error           = ${e3(c.L2_u[k])} m/s\nmax |v|            = ${e3(c.max_abs_v[k])} m/s\n\n` +
+      `flow rate q        = ${e3(c.q[k])} m^2/s\n  exact            = ${e3(c.q_exact[k])}\n  rel. error       = ${e3(c.err_q_rel[k])}  (1/(2 n_y^2) = ${e3(1 / (2 * N * N))})\n\n` +
+      `wall shear tau_w/rho = ${c.tau_w[k].toPrecision(12)}\n  exact              = ${c.tau_w_exact[k].toPrecision(12)}\n  rel. error         = ${e3(c.err_tau_w_rel[k])}`;
+  }
+  sM.addEventListener('input', drawCmp); sV.addEventListener('change', drawCmp);
+
+  // --- 5. start-up ---
+  const times = Object.keys(D.startup).map(Number).sort((a, b) => a - b);
+  const sT = document.getElementById('time');
+  sT.max = times.length - 1;
+  function series(y, t) {
+    const gs = g * Math.sin(P.beta_deg * Math.PI / 180);
+    let u = uex(y, P.h, P.nu, P.beta_deg);
+    for (let n = 1; n <= 200; n++) { const l = (2 * n - 1) * Math.PI / (2 * P.h); u -= 2 * gs / (P.h * P.nu * l ** 3) * Math.sin(l * y) * Math.exp(-P.nu * l * l * t); }
+    return u;
+  }
+  function drawSt() {
+    const t = times[+sT.value], d = D.startup[String(t)];
+    document.getElementById('time_val').textContent = (t * 1e3).toFixed(0) + ' ms';
+    const yy = lin(0, P.h, 121);
+    const ser = [{ x: yy.map(y => uex(y, P.h, P.nu, P.beta_deg) * 1e3), y: yy.map(y => y / P.h), color: '#6e7781', dash: [5, 4], label: 'steady' }];
+    times.forEach(tt => { if (tt < t) ser.push({ x: yy.map(y => series(y, tt) * 1e3), y: yy.map(y => y / P.h), color: '#d0d7de', width: 1 }); });
+    ser.push({ x: yy.map(y => series(y, t) * 1e3), y: yy.map(y => y / P.h), color: '#1f2328', label: 'series solution' });
+    ser.push({ x: d.u.filter((_, i) => i % 4 === 0).map(v => v * 1e3), y: d.y.filter((_, i) => i % 4 === 0).map(y => y / P.h), mode: 'dots', color: '#1f6feb', label: 'OpenFOAM (every 4th cell)' });
+    MP.plot(document.getElementById('cSt'), { series: ser, xlabel: 'u [mm/s]', ylabel: 'y/h [-]', xlim: [0, 36], ylim: [0, 1], legend: 'br' });
+    const err = Math.max(...d.u.map((u, i) => Math.abs(u - series(d.y[i], t))));
+    const us = d.u[d.u.length - 1];
+    document.getElementById('stOut').textContent =
+      `t = ${(t * 1e3).toFixed(0)} ms  (t/t_1 = ${(t * Math.PI ** 2 * P.nu / (4 * P.h ** 2)).toFixed(2)})\n\nsurface speed, OpenFOAM: ${e3(us)} m/s\n` +
+      `surface speed, series  : ${e3(series(P.h * (1 - 1 / 256), t))} m/s\nsteady value            : ${e3(uex(P.h, P.h, P.nu, P.beta_deg))} m/s\n\nmax |u_OF - u_series|   : ${e3(err)} m/s`;
+  }
+  sT.addEventListener('input', drawSt);
+  let timer = null;
+  document.getElementById('play').addEventListener('click', e => {
+    if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'play'; return; }
+    e.target.textContent = 'stop';
+    timer = setInterval(() => { sT.value = (+sT.value + 1) % times.length; drawSt(); }, 500);
+  });
+
+  // --- 6. convergence ---
+  function drawConv() {
+    const c = D.conv, hh = c.ny.map(n => 1 / n);
+    MP.plot(document.getElementById('cConv'), {
+      series: [
+        { x: hh, y: c.L2_u, mode: 'both', label: 'L2 error in u [m/s]' },
+        { x: hh, y: c.err_q_rel, mode: 'both', label: 'rel. error in q [-]' },
+        { x: hh, y: hh.map(x => c.L2_u[0] * (x / hh[0]) ** 2), color: '#6e7781', dash: [3, 3], label: 'slope 2' }],
+      xlabel: 'dy/h = 1/n_y', ylabel: 'error', logx: true, logy: true, legend: 'br', title: 'Grid convergence'
+    });
+    let t = '<tr><th>n_y</th><th>L2 error u [m/s]</th><th>order</th><th>rel. error q</th><th>rel. error tau_w</th></tr>';
+    c.ny.forEach((n, i) => {
+      const p = i ? Math.log2(c.L2_u[i - 1] / c.L2_u[i]).toFixed(3) : '-';
+      t += `<tr><td class="num">${n}</td><td class="num">${e3(c.L2_u[i])}</td><td class="num">${p}</td><td class="num">${e3(c.err_q_rel[i])}</td><td class="num">${c.err_tau_w_rel[i].toExponential(1)}</td></tr>`;
+    });
+    document.getElementById('convTab').innerHTML = t;
+  }
+
+  function all() { drawRef(); drawCmp(); drawSt(); drawConv(); }
+  window.addEventListener('resize', all);
+  all();
+})();
+</script>
+</body>
+</html>

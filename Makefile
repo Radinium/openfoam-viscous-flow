@@ -17,12 +17,14 @@
 # make p35          P35 laminar plane jet and wake (and p35-post)
 # make p20          P20/P23/P24 laminar flat plate, Re sweep + grid study (and p20-post)
 # make p37          P37 belt drag-out film (and p37-post)
+# make p08          P08 (and p08-post)
+# make p05          P5 inclined film (and p05-post)
 # make p39          P39 slider bearing, Reynolds lubrication (and p39-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p27 p31 p32 p33 p35 p37 p41 p39
+PROBLEMS = p01 p05 p08 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p27 p31 p32 p33 p35 p37 p41 p39
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -55,11 +57,9 @@ p11:
 
 p11-post:
 	$(PY) post/p11_post.py
-
 p22:
 	cases/p22_falkner_skan/Allrun
 	$(MAKE) p22-post
-
 p22-post:
 	$(PY) post/p22_post.py
 p14:
@@ -115,13 +115,21 @@ p20:
 	$(MAKE) p20-post
 p20-post:
 	$(PY) post/p20_post.py
-
 p37:
 	cases/p37_belt_dragout/Allrun
 	$(MAKE) p37-post
-
 p37-post:
 	$(PY) post/p37_post.py
+p08:
+	cases/p08_channel_vorticity/Allrun
+	$(MAKE) p08-post
+p08-post:
+	$(PY) post/p08_post.py
+p05:
+	cases/p05_inclined_film/Allrun
+	$(MAKE) p05-post
+p05-post:
+	$(PY) post/p05_post.py
 p39:
 	cases/p39_slider_bearing/Allrun
 	$(MAKE) p39-post
@@ -158,3 +166,7 @@ p27:
 	$(MAKE) p27-post
 p27-post:
 	$(PY) post/p27_post.py
+# P40 momentum integral with transpiration (no OpenFOAM): exact BL solve + page build
+p40:
+	$(PY) post/p40_post.py
+	$(PY) post/p40_build_page.py
