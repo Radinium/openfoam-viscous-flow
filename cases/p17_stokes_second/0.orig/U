@@ -1,0 +1,33 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P17: Stokes' second problem, oscillating plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "../system/caseParams"
+
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (0 0 0);     // replaced by setExprFields (exact profile at t = 0)
+
+boundaryField
+{
+    plate
+    {
+        type        exprFixedValue;  // u = U0 cos(omega t), U0 = 1 m/s, omega = 2 pi rad/s
+        valueExpr   "vector(cos(2*pi()*time()), 0, 0)";
+        value       uniform (1 0 0);
+    }
+    top
+    {
+        type    slip;                // zero shear; u(H) ~ exp(-kH) ~ 2e-8 anyway
+    }
+    left  { type cyclic; }
+    right { type cyclic; }
+    frontAndBack { type empty; }
+}
