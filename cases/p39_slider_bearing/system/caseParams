@@ -1,0 +1,20 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P39: plane slider bearing, Reynolds lubrication (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Plane-inclined slider bearing (2D, per unit width).
+// Lower wall (runner) moves at +U; upper wall (pad) fixed, gap shrinks linearly
+// from h1 at x = 0 to h2 at x = L.  Open ends at ambient pressure (p = 0).
+L       0.1;        // pad length [m]
+h2      2e-4;       // outlet (minimum) film thickness [m]
+h1      4.4e-4;     // inlet film thickness [m]  (k = h1/h2 = 2.2, near max load)
+U       0.1;        // runner speed [m/s]
+nu      1e-3;       // kinematic viscosity [m^2/s] (glycerine-like): Re* = U h2^2/(nu L) = 4e-5
+depth   1e-3;       // z thickness of the 2D slab [m] (results are per unit width)

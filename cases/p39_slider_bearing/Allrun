@@ -1,0 +1,28 @@
+#!/bin/sh
+# P39 grid study: simpleFoam on nested meshes (nX, nY doubling together).
+# Usage: ./Allrun [nY ...]     (default: 5 10 20 40 80, with nX = 10 nY)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+levels="${*:-5 10 20 40 80}"
+for N in $levels
+do
+    NX=$((10 * N))
+    run=runs/N$(printf '%04d' "$N")
+    echo "== nX=$NX nY=$N  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nX .*/nX      $NX;/; s/^nY .*/nY      $N;/" "$run"/system/meshParams
+    # start from the previous (coarser) level if it exists: same answer, far fewer SIMPLE iterations
+    prev=runs/N$(printf '%04d' $((N / 2)))
+    init=":"
+    [ -d "$prev" ] && init="mapFields ../$(basename $prev) -consistent -sourceTime latestTime > log.mapFields 2>&1"
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && eval "$init" \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -func writeCellCentres > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+    grep -m1 "SIMPLE solution converged" "$run"/log.simpleFoam || echo "  (not converged to residualControl, see log)"
+done
