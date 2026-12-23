@@ -1,0 +1,48 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P13: Hagen-Poiseuille flow in a round pipe (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Axisymmetric wedge: x along the pipe (ONE cell, cyclic), y radial, the
+// wedge spans +-wedge/2 about the x-y plane. The axis edge is collapsed.
+// Wall points sit at (R, +-R tan(w/2)) so that the mid-plane radius is exactly
+// R: OpenFOAM's wedge uses the mid-plane distance as the radius (see P9 in
+// error-log.md). Then wall area and cell volumes are exact for that radius.
+
+#include "caseParams"
+#include "meshParams"
+
+mergeType points;
+
+L       $R;      // periodic length [m]
+t       #eval{ $R*tan(degToRad(0.5*$wedge)) };
+mt      #eval{ -$R*tan(degToRad(0.5*$wedge)) };
+
+scale 1;
+
+vertices
+(
+    (0  0  0)        // 0 axis, x = 0
+    ($L 0  0)        // 1 axis, x = L
+    ($L $R $mt)      // 2 wall, x = L, -z
+    (0  $R $mt)      // 3 wall, x = 0, -z
+    (0  $R $t)       // 4 wall, x = 0, +z
+    ($L $R $t)       // 5 wall, x = L, +z
+);
+
+blocks ( hex (0 1 2 3 0 1 5 4) (1 $nr 1) simpleGrading (1 1 1) );
+
+boundary
+(
+    wall   { type wall;   faces ((3 2 5 4)); }
+    left   { type cyclic; neighbourPatch right; faces ((0 3 4 0)); }
+    right  { type cyclic; neighbourPatch left;  faces ((1 5 2 1)); }
+    front  { type wedge;  faces ((0 1 2 3)); }
+    back   { type wedge;  faces ((0 4 5 1)); }
+);

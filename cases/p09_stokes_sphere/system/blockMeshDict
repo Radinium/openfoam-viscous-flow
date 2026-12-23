@@ -1,0 +1,74 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P9: creeping (Stokes) flow past a sphere, axisymmetric wedge
+  (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Log-polar grid in the meridional plane (polar angle phi from +x, the
+// downstream axis), r_k = a (R/a)^(k/nR), swept +-wedge/2 about the x axis.
+// Two blocks (phi 0-90, 90-180 deg); the axis edges are collapsed.
+#include "caseParams"
+#include "meshParams"
+
+mergeType points;
+
+// Wedge points sit at (r, +-r tan(w/2)), not (r cos, +-r sin): OpenFOAM's
+// axisymmetric wedge treats the mid-plane distance y as the radius, so this puts
+// the sphere and the outer boundary at exactly r = a and r = R in the mid-plane.
+// With (cos, sin) the effective sphere radius is a cos(2.5 deg) and the drag is
+// biased by -0.1 %, as large as the N = 128 grid error (see error-log).
+c       1;
+s       #eval{ tan(degToRad(0.5*$wedge)) };
+c45     0.7071067811865476;
+g       #eval{ pow($Rout/$a, ($nR - 1.0)/$nR) };
+
+ac      #eval{ $a*$c };     as  #eval{ $a*$s };
+Rc      #eval{ $Rout*$c };  Rs  #eval{ $Rout*$s };
+ma      #eval{ -$a };       mR  #eval{ -$Rout };
+mas     #eval{ -$a*$s };    mRs #eval{ -$Rout*$s };
+a45     #eval{ $a*$c45 };   ma45 #eval{ -$a*$c45 };
+a45c    #eval{ $a*$c45*$c }; a45s #eval{ $a*$c45*$s }; ma45s #eval{ -$a*$c45*$s };
+R45     #eval{ $Rout*$c45 }; mR45 #eval{ -$Rout*$c45 };
+R45c    #eval{ $Rout*$c45*$c }; R45s #eval{ $Rout*$c45*$s }; mR45s #eval{ -$Rout*$c45*$s };
+
+scale 1;
+
+vertices
+(
+    ($a    0   0)       // 0 inner, downstream axis
+    ($Rout 0   0)       // 1 outer, downstream axis
+    (0 $Rc $mRs)        // 2 outer, 90 deg, -z side
+    (0 $ac $mas)        // 3 inner, 90 deg, -z side
+    (0 $Rc $Rs)         // 4 outer, 90 deg, +z side
+    (0 $ac $as)         // 5 inner, 90 deg, +z side
+    ($mR 0   0)         // 6 outer, upstream axis
+    ($ma 0   0)         // 7 inner, upstream axis
+);
+
+blocks
+(
+    hex (0 1 2 3 0 1 4 5) ($nR $nQ 1) simpleGrading ($g 1 1)
+    hex (3 2 6 7 5 4 6 7) ($nR $nQ 1) simpleGrading ($g 1 1)
+);
+
+edges
+(
+    arc 0 3 ($a45  $a45c $ma45s)   arc 0 5 ($a45  $a45c $a45s)
+    arc 1 2 ($R45  $R45c $mR45s)   arc 1 4 ($R45  $R45c $R45s)
+    arc 3 7 ($ma45 $a45c $ma45s)   arc 5 7 ($ma45 $a45c $a45s)
+    arc 2 6 ($mR45 $R45c $mR45s)   arc 4 6 ($mR45 $R45c $R45s)
+);
+
+boundary
+(
+    sphere   { type wall;  faces ((0 3 5 0) (3 7 7 5)); }
+    farfield { type patch; faces ((1 1 4 2) (2 4 6 6)); }
+    front    { type wedge; faces ((0 1 2 3) (3 2 6 7)); }
+    back     { type wedge; faces ((0 5 4 1) (5 7 6 4)); }
+);

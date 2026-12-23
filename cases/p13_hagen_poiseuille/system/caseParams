@@ -1,0 +1,18 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P13: Hagen-Poiseuille flow in a round pipe (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Fully developed laminar flow in a pipe of
+// radius R driven by a constant pressure gradient G = -(dp/dx)/rho.
+R       0.01;    // pipe radius [m]
+nu      1e-4;    // kinematic viscosity [m^2/s]
+Umax    0.01;    // centreline velocity [m/s]  ->  G = 4 nu Umax / R^2 = 0.04 m/s^2
+                 //  mean velocity Umax/2, Re = Umean 2R / nu = 1
+wedge   5;       // wedge angle [deg]

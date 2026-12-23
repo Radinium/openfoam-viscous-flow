@@ -1,0 +1,19 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P9: creeping (Stokes) flow past a sphere, axisymmetric wedge
+  (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Re = U 2a / nu = 1e-5: creeping flow, the
+// Oseen correction to the drag (3/16 Re) is 2e-6, below the grid error.
+a       0.5;     // sphere radius [m]
+Rout    10;      // outer radius [m] (R/a = 20)
+Uinf    1;       // free-stream speed along +x [m/s]
+nu      1e5;     // kinematic viscosity [m^2/s]
+wedge   5;       // wedge angle [deg]
