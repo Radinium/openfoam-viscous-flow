@@ -1,0 +1,45 @@
+#!/bin/sh
+# P11: Couette flow with viscous heating.
+#   Grid study at Br = 4, graded and uniform meshes:  ./Allrun        (nY 16 ... 256)
+#   Brinkman sweep on a fine graded mesh:              ./Allrun sweep
+# Each run: blockMesh -> icoFoam (U, to steady state) -> laplacianFoam + coded Phi source (T).
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+one() {  # run_dir nY g mu
+    run=$1
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nY .*/nY      $2;/; s/^g .*/g       $3;/" "$run"/system/meshParams
+    sed -i "s/^mu .*/mu      $4;/" "$run"/system/caseParams
+    (
+        cd "$run" || exit 1
+        blockMesh > log.blockMesh 2>&1 && checkMesh > log.checkMesh 2>&1 \
+        || exit 1
+        # flow: 20 viscous diffusion times h^2/nu, 2000 steps (transient ~ exp(-20 pi^2))
+        tEnd=$(awk -v mu="$4" 'BEGIN{printf "%.10g", 20/mu}')      # h = rho = 1
+        foamDictionary -entry endTime -set "$tEnd" system/controlDict > /dev/null 2>&1
+        foamDictionary -entry deltaT -set "$(awk -v t="$tEnd" 'BEGIN{printf "%.10g", t/2000}')" system/controlDict > /dev/null 2>&1
+        icoFoam > log.icoFoam 2>&1 || exit 1
+        tU=$(foamListTimes -latestTime | tail -1)
+        cp 0/T "$tU"/T
+        foamDictionary -entry application -set laplacianFoam system/controlDict > /dev/null 2>&1
+        foamDictionary -entry deltaT -set 1 system/controlDict > /dev/null 2>&1
+        foamDictionary -entry endTime -set "$(awk -v t="$tU" 'BEGIN{printf "%.10g", t+1}')" system/controlDict > /dev/null 2>&1
+        foamDictionary -entry writeInterval -set 1 system/controlDict > /dev/null 2>&1
+        laplacianFoam > log.laplacianFoam 2>&1 \
+        && postProcess -latestTime -func writeCellCentres > log.postProcess 2>&1
+    ) || { echo "FAILED in $run (see logs)"; exit 1; }
+}
+
+if [ "$1" = sweep ]; then
+    for Br in 1 2 4 8 16; do
+        echo "== Br=$Br (nY=128, g=4)"; one runs/Br$(printf '%02d' $Br) 128 4 $Br
+    done
+else
+    for N in ${*:-16 32 64 128 256}; do
+        echo "== nY=$N (g=4, Br=4)"; one runs/N$(printf '%04d' $N) $N 4 4
+        echo "== nY=$N (uniform, Br=4)"; one runs/U$(printf '%04d' $N) $N 1 4
+    done
+fi

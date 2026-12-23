@@ -1,0 +1,25 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P37: film dragged up by a moving belt (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    p { solver PCG; preconditioner DIC; tolerance 1e-15; relTol 0; }
+    U { solver PBiCGStab; preconditioner DILU; tolerance 1e-15; relTol 0; }
+}
+SIMPLE
+{
+    consistent      yes;
+    pRefCell        0;
+    pRefValue       0;
+    // no residualControl: Ux and p are round-off noise whose normalised residuals
+    // never drop; Uy reaches 1e-14 by about 15000 iterations on the finest mesh
+}
+relaxationFactors { equations { U 0.99; ".*" 1; } }

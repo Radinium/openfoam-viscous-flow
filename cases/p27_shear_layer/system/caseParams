@@ -1,0 +1,21 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P27: laminar free shear layer (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Allrun overwrites nx and ny per run.
+U1      1;       // fast stream (y > 0) [m/s]
+U2      0.5;     // slow stream (y < 0) [m/s], lam = U2/U1 = 0.5
+nu      1e-4;    // kinematic viscosity [m^2/s]; Re_x = U1 x/nu = 1e4 at x = 1 m
+Lx      1;       // domain length [m]
+Hy      0.5;     // half height [m] (about 50 layer half-thicknesses at x = 1 m)
+nx      120;     // cells along x
+ny      80;      // cells across each half (y > 0 and y < 0)
+gx      20;      // last/first cell along x (fine at the inlet, where the layer is thin)
+gy      40;      // outer/centre cell across each half (fine at y = 0)
