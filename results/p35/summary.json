@@ -1,0 +1,81 @@
+{
+  "solver": "simpleFoam, laminar, 2D half domain (OpenFOAM ESI v2412)",
+  "jet": {
+    "finest_nx": 288,
+    "finest_cells": 55296,
+    "exponent_centreline": -0.3330874002817229,
+    "exponent_centreline_exact": -0.3333333333333333,
+    "exponent_half_width": 0.6669863547923124,
+    "exponent_half_width_exact": 0.6666666666666666,
+    "invariant_drift": 0.0015399676650660332,
+    "invariant_rel_err": 0.0013551262117315055,
+    "invariant_with_pressure_drift": 0.00020738436335543398,
+    "centreline_mesh_diff_rel": [
+      0.00024961771120307093,
+      6.057682992431422e-05
+    ],
+    "observed_order_mesh_to_mesh": 2.0428823149794337,
+    "centreline_rel_err_near_outlet": 0.001080923747212914,
+    "L2_u_x0.1": 0.0005516475043489856,
+    "L2_u_x0.2": 0.0005048090181853152,
+    "L2_u_x0.3": 0.0004307208240049029,
+    "K_m3_s2": 0.0002,
+    "nu_m2_s": 1e-05,
+    "Re_inlet": 67.54048931956162,
+    "Re_outlet": 135.08097863912323
+  },
+  "wake": {
+    "finest_nx": 288,
+    "finest_cells": 55296,
+    "exponent_centreline": -0.5064079261319668,
+    "exponent_centreline_exact": -0.5,
+    "exponent_half_width": 0.5008492599329972,
+    "exponent_half_width_exact": 0.5,
+    "invariant_drift": 0.01341996149741509,
+    "invariant_rel_err": 0.02047165771343118,
+    "invariant_with_pressure_drift": 4.9987687749109e-06,
+    "centreline_mesh_diff_rel": [
+      0.0005323652579255057,
+      9.884916716450903e-05
+    ],
+    "observed_order_mesh_to_mesh": 2.42911570830987,
+    "centreline_rel_err_near_outlet": -0.021605077623301328,
+    "L2_u_x0.2": 0.004562717332794809,
+    "L2_u_x0.5": 0.008297755554053902,
+    "L2_u_x0.8": 0.009301404643275172,
+    "U_m_s": 1.0,
+    "m_m": 0.00056,
+    "nu_m2_s": 0.0001,
+    "defect_inlet": 0.04995547525227758,
+    "defect_outlet": 0.015797308339337176
+  },
+  "wake_defect_study": [
+    {
+      "s": 0.25,
+      "defect_inlet": 0.012488868813069395,
+      "exp_centre": -0.5018581751798817,
+      "exp_half": 0.5005032692636417,
+      "centre_err_end": -0.006526604273188408,
+      "inv_drift": 0.0032676242712639247,
+      "inv_ns_drift": 2.2389230255770443e-05
+    },
+    {
+      "s": 0.5,
+      "defect_inlet": 0.02497773762613879,
+      "exp_centre": -0.5034096964286245,
+      "exp_half": 0.5006603497627199,
+      "centre_err_end": -0.011803402187415157,
+      "inv_drift": 0.006570350078501486,
+      "inv_ns_drift": 1.667431474694503e-05
+    },
+    {
+      "s": 1.0,
+      "defect_inlet": 0.04995547525227758,
+      "exp_centre": -0.5065149419061443,
+      "exp_half": 0.5009914085417819,
+      "centre_err_end": -0.022401677433655176,
+      "inv_drift": 0.013306004159849838,
+      "inv_ns_drift": 5.485035668106875e-06
+    }
+  ]
+}
