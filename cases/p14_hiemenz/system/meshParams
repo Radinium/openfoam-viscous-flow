@@ -1,0 +1,15 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P14: Hiemenz plane stagnation-point flow (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nX      10;      // cells in x (uniform)
+nY      20;      // cells in y (graded toward the wall)
+gY      8;       // last/first cell height in y

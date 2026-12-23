@@ -1,0 +1,23 @@
+#!/bin/sh
+# P12b: Taylor-vortex onset. Axisymmetric (wedge) pimpleFoam runs at several Re,
+# each started from circular Couette flow plus a tiny vortex-shaped disturbance.
+# Usage: ./Allrun [Re ...]     (default: 62 64 66 68 70 72 75 80 90)
+cd "${0%/*}" || exit 1
+
+levels="${*:-62 64 66 68 70 72 75 80 90}"
+for Re in $levels
+do
+    run=runs/Re$(printf '%03d' "$Re")
+    echo "== Re=$Re  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^Re .*/Re      $Re;/" "$run"/system/caseParams
+    W=$(awk -v re="$Re" 'BEGIN{printf "%.12g", re*0.01/0.25}')
+    sed "s/OMEGA/$W/g" system/setExprFieldsDict.template > "$run"/system/setExprFieldsDict
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && setExprFields > log.setExprFields 2>&1 \
+               && pimpleFoam > log.pimpleFoam 2>&1 \
+               && postProcess -latestTime -func writeCellCentres > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

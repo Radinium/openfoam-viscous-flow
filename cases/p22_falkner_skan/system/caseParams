@@ -1,0 +1,18 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P22: Falkner-Skan wedge boundary layers, U_e = K x^m (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Scaled problem (SI units). Allrun overwrites m (and the expressions in 0/).
+m       -0.047619047619;  // U_e = K x^m; beta = 2m/(m+1) = -0.1
+K       1;       // outer-flow constant [m^(1-m)/s]
+nu      1e-5;    // kinematic viscosity [m^2/s]  (Re = K L^(m+1)/nu = 1e5 at x = L = 1)
+x0      0.2;     // inlet [m] (similarity profile imposed there)
+L       1;       // outlet [m]
+H       0.05;    // domain height [m]: about 11 similarity units at x = L, 25 at the inlet
