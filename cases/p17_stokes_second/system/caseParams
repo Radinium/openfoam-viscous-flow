@@ -1,0 +1,18 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P17: Stokes' second problem, oscillating plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units)
+// Plate velocity U0 cos(omega t). U0 = 1 m/s and omega = 2 pi rad/s (period 1 s)
+// are written as numbers in 0.orig/U and system/setExprFieldsDict.
+nu      0.01;    // kinematic viscosity [m^2/s]
+// k = sqrt(omega/2nu) = sqrt(100 pi) = 17.72 1/m: penetration depth 1/k = 5.6 cm
+H       1;       // domain height [m] = 17.7/k, so exp(-kH) = 2e-8
+L       0.1;     // streamwise and spanwise cell size [m] (1 cell, cyclic/empty)

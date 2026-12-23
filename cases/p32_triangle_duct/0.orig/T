@@ -1,0 +1,20 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P32: laminar flow in an equilateral-triangle duct (laplacianFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      T;
+}
+
+// T is the axial velocity u [m/s] (laplacianFoam's generic scalar)
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform 0;
+
+boundaryField
+{
+    wall         { type fixedValue; value uniform 0; }   // no slip
+    frontAndBack { type empty; }
+}
