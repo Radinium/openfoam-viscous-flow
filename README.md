@@ -38,6 +38,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
 | P22 | Falkner-Skan wedge flows, $\beta = 0.5, 0, -0.1, -0.15$ ([page](https://radinium.github.io/openfoam-viscous-flow/p22_falkner_skan.html)) | `simpleFoam` (laminar), Falkner-Skan inlet + corner-flow top | $f''' + ff'' + \beta(1-f'^2) = 0$, $U_e = Kx^m$ | done: $C_f$ within 0.03-0.44% (mean, 200 cells along), profiles to $1.2\times10^{-3}U_e$; $\beta=-0.1$ grid study order 1.84 |
+| P38 | Radial flow from a porous cylinder, with and without swirl ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p38_porous_cylinder.html)) | `simpleFoam` | $v_r = Q/r$, $v_\theta = A/r + Br^{1+Re}$, $\omega_z = 0$ without swirl | done: velocities order 2.0 (3 configs, 4 meshes up to 65k cells); pressure order 1.9 in the interior; radial-flow vorticity $<10^{-9}$ s$^{-1}$; inner-wall shear 1.0-1.5% (fit, 1st order), 0.07% after Richardson |
 
 ## Quick start
 

@@ -1,0 +1,14 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P38: radial flow from a porous cylinder (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Geometry (SI units). Flow parameters are set per run by Allrun.
+R       0.5;     // porous inner cylinder radius [m]
+R2      2.0;     // porous outer cylinder radius [m]

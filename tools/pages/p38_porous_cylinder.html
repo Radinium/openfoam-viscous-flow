@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P38: Radial flow from a porous cylinder</title>
+<!--@HEAD@-->
+<style>#ctab td,#ctab th{white-space:nowrap;padding:3px 6px}</style>
+</head>
+<body>
+<main>
+
+<h1>P38: Radial flow from a porous cylinder</h1>
+<p class="goal">Goal: fluid is blown out of (or sucked into) a porous cylinder, $v_r = U_0R/r$. Find the vorticity, the pressure and the stresses. Then let the cylinder turn inside a fixed porous outer cylinder: the swirl now depends on a Reynolds number in a way pure rotation never does. Verify both with OpenFOAM in three configurations on four meshes.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Pure radial flow</h3>
+<p>Steady, incompressible, plane flow with $v_r = v_r(r)$ only. Continuity in polar form, $\frac{1}{r}\frac{d(rv_r)}{dr} = 0$, gives $rv_r$ = const, so with the wall value $U_0$ at $r = R$:</p>
+$$v_r = \frac{U_0R}{r} = \frac{Q}{r}, \qquad Q = U_0R\ \ (\text{volume flux }2\pi Q\text{ per unit length}).$$
+<p><b>Vorticity:</b> $\omega_z = \frac1r\frac{\partial(rv_\theta)}{\partial r} - \frac1r\frac{\partial v_r}{\partial\theta} = 0$. The flow is irrotational: a line source (or sink).</p>
+<p><b>Viscous term:</b> $\nabla^2\mathbf v = \nabla(\nabla\cdot\mathbf v) - \nabla\times\vec\omega = 0$, so viscosity drops out of the momentum equation entirely, even though $\mu \ne 0$. This is an exact Navier-Stokes solution for any Reynolds number.</p>
+<p><b>Pressure:</b> what is left is Euler's equation, $\rho v_r\,dv_r/dr = -dp/dr$, i.e. Bernoulli: $p + \tfrac12\rho v_r^2$ = const,</p>
+$$p(r) = p_\infty - \frac{\rho Q^2}{2r^2}.$$
+<p>The same for blowing and suction: pressure is lowest at the wall either way.</p>
+<p><b>Stresses:</b> $\tau_{r\theta} = \mu\left[r\frac{d}{dr}\left(\frac{v_\theta}{r}\right) + \frac1r\frac{\partial v_r}{\partial\theta}\right] = 0$, no shear. But the normal viscous stresses are not zero: $\tau_{rr} = 2\mu\,dv_r/dr = -2\mu Q/r^2$ and $\tau_{\theta\theta} = 2\mu v_r/r = +2\mu Q/r^2$. Viscosity stretches fluid elements in $\theta$ and squeezes them in $r$, but these stresses have zero divergence, so they produce no net force. The wall feels $\sigma_{rr} = -p + \tau_{rr}$.</p>
+
+<h3>Adding swirl: rotating porous cylinder</h3>
+<p>Let the inner cylinder turn at $\Omega$ and put a fixed porous cylinder at $R_2$ that passes the same flow. Now $v_\theta(r)$ obeys the $\theta$-momentum equation, where radial convection of angular momentum competes with viscous diffusion:</p>
+$$\frac{Q}{r}\left(\frac{dv_\theta}{dr} + \frac{v_\theta}{r}\right) = \nu\left(\frac{d^2v_\theta}{dr^2} + \frac1r\frac{dv_\theta}{dr} - \frac{v_\theta}{r^2}\right).$$
+<p>Try $v_\theta = r^n$: $Re\,(n+1) = n^2 - 1$ with $Re = Q/\nu$, so $n = -1$ or $n = 1 + Re$:</p>
+$$v_\theta = \frac{A}{r} + B\,r^{1+Re}, \qquad v_\theta(R) = \Omega R,\quad v_\theta(R_2) = 0 .$$
+<p>For $Re = 0$ this is circular Couette flow ($A/r + Br$). Blowing ($Re &gt; 0$) carries the wall's angular momentum outwards and the swirl fills the gap; suction ($Re &lt; 0$) squeezes it against the inner wall into a thin layer. The $A/r$ part is a free vortex and carries no vorticity: $\omega_z = B(2 + Re)\,r^{Re}$. The shear stress is $\tau_{r\theta} = \mu(-2A/r^2 + Re\,B\,r^{Re})$, and the pressure follows from the radial balance $dp/dr = \rho(v_\theta^2/r + Q^2/r^3)$. (For $Re = -2$ and $Re = -1$ the two powers coincide or vanish and a $\ln r$ appears; the page below handles that.)</p>
+
+<h2>2. Try it</h2>
+<p>Move the sliders; the left picture shows tracers in the gap (top view). With $\Omega = 0$ they move straight out; with swirl they spiral.</p>
+<div class="play">
+  <div>
+    <canvas id="anim"></canvas>
+    <div class="two" style="margin-top:12px">
+      <canvas id="tv"></canvas>
+      <canvas id="tp"></canvas>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <canvas id="tw"></canvas>
+      <canvas id="tt"></canvas>
+    </div>
+  </div>
+  <div class="panel">
+    <label>Wall Reynolds number $Re = U_0R/\nu$ = <b id="reo"></b></label><input id="re" type="range" min="-6" max="6" step="0.1" value="3">
+    <label>Inner cylinder spin $\Omega$ = <b id="omo"></b></label><input id="om" type="range" min="0" max="1" step="0.01" value="0.2">
+    <label>Outer radius $R_2/R$ = <b id="r2o"></b></label><input id="r2" type="range" min="1.5" max="8" step="0.1" value="4">
+    <button id="pause">Pause</button><button id="nos">No swirl</button>
+    <div class="readout" id="ro"></div>
+  </div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+  <tr><th>Item</th><th>Choice</th></tr>
+  <tr><td>Solver</td><td><code>simpleFoam</code>, laminar (OpenFOAM ESI v2412)</td></tr>
+  <tr><td>Domain</td><td>annulus $R = 0.5$ m to $R_2 = 2$ m, one cell deep (<code>empty</code>), $\nu = 0.01$ m²/s</td></tr>
+  <tr><td>Configurations</td><td><b>radial</b>: $Re = 3$, $\Omega = 0$; <b>blow</b>: $Re = 3$, $\Omega = 0.2$ rad/s; <b>suck</b>: $Re = -3$, $\Omega = 0.2$ rad/s ($Q = Re\,\nu$)</td></tr>
+  <tr><td>Mesh</td><td>log-polar O-grid, $r_k = R(R_2/R)^{k/n_r}$, $N_\theta$ = 64, 128, 256, 512 around and $n_r = N_\theta/4$ (1 024 to 65 536 cells), refinement ratio 2</td></tr>
+  <tr><td>Walls</td><td>both porous: <code>exprFixedValue</code> with the exact $(v_r, v_\theta)$ at the face centres</td></tr>
+  <tr><td>Pressure</td><td><code>fixedFluxPressure</code> on both walls, level pinned with <code>pRefCell</code>; compared after removing the mean offset</td></tr>
+  <tr><td>Schemes</td><td><code>bounded Gauss linear</code> convection, <code>Gauss linear corrected</code> Laplacian; SIMPLEC to residuals $10^{-11}$/$10^{-12}$</td></tr>
+  <tr><td>Post</td><td>vorticity from the <code>vorticity</code> function object; wall shear on the inner cylinder from a quadratic in $r$ of $v_\theta/r$ through the wall value and the first two rings of cells</td></tr>
+</table>
+<div class="box trap"><b>Pressure pitfall found on the way.</b> The first version fixed $p = 0$ on the outer wall, where the velocity was also fixed. With both fixed, the pressure correction cannot change the boundary flux, so the solver ends up with zero pressure gradient in the last cell. The pressure was only first order, even though the velocity was second order. With <code>fixedFluxPressure</code> on both walls and a reference cell instead, the interior pressure converges at order 1.9. Only the two rings of cells next to each wall keep an $O(h)$ error (see the error plot below), which pulls the overall $L_2$ order down to 1.4 to 1.6. That is a local boundary effect of the pressure-velocity coupling, not a modelling error.</div>
+
+<h2>4. Comparison</h2>
+<div class="ctl"><label>Configuration:</label><select id="ccfg"><option value="radial">radial (Re = 3, Ω = 0)</option><option value="blow" selected>blow (Re = 3, Ω = 0.2)</option><option value="suck">suck (Re = −3, Ω = 0.2)</option></select>
+<label>Mesh:</label><select id="cmesh"><option>64</option><option selected>128</option><option>256</option><option>512</option></select>
+<label>Quantity:</label><select id="cq"><option value="vr">v_r</option><option value="vt" selected>v_θ</option><option value="p">p/ρ</option><option value="w">vorticity</option></select></div>
+<div class="two">
+  <canvas id="cmp"></canvas>
+  <canvas id="cerr"></canvas>
+</div>
+<h3>Grid convergence</h3>
+<canvas id="conv" style="max-width:640px"></canvas>
+<div id="ctab" style="font-size:.8rem;overflow-x:auto"></div>
+<div class="box"><p><b>Reading the table.</b> Velocities: order 2.0 (swirl) to 2.2 (radial). Pressure: interior order about 1.9; overall lower because of the wall rings. Wall shear: from a quadratic fit through the wall value and two rings of cells, first order (1.0% off for blowing and 1.5% for suction on 512 cells): the cell values carry an $O(h^2)$ error, and dividing by the cell size costs one order (same lesson as P19 and P37). Richardson extrapolation of the last two meshes brings it to 0.07% or better. Pure radial flow: vorticity and shear are zero to $10^{-9}$ or better, round-off.</p></div>
+
+<h2>5. Exercises</h2>
+<div class="ex"><b>E1.</b> For pure radial flow, show that the net viscous force on any ring $R_a &lt; r &lt; R_b$ is zero even though $\tau_{rr}$ and $\tau_{\theta\theta}$ are not. What viscous force acts on the inner cylinder per unit area?
+<details><summary>Answer</summary><p>Radial component of $\nabla\cdot\tau$: $\frac1r\frac{d(r\tau_{rr})}{dr} - \frac{\tau_{\theta\theta}}{r} = \frac1r\frac{d}{dr}\left(-\frac{2\mu Q}{r}\right) - \frac{2\mu Q}{r^3} = \frac{2\mu Q}{r^3} - \frac{2\mu Q}{r^3} = 0$. On the wall the fluid exerts $\tau_{rr} = -2\mu Q/R^2$ per unit area, pulling the wall outwards for blowing ($Q &gt; 0$). It is uniform around the cylinder, so the net force is zero, but it adds to the normal stress the wall material must carry.</p></details></div>
+<div class="ex"><b>E2.</b> A porous cylinder of radius 10 mm blows water ($\nu = 10^{-6}$ m²/s, $\rho$ = 1000 kg/m³) at $U_0$ = 1 mm/s into a large tank. How much lower is the pressure at the wall than far away? What is $Re$?
+<details><summary>Answer</summary><p>$Q = U_0R = 10^{-5}$ m²/s, $Re = Q/\nu$ = <b>10</b>. $p_\infty - p_w = \rho Q^2/2R^2 = \tfrac12\rho U_0^2$ = <b>5×10⁻⁴ Pa</b>: tiny, it is just the dynamic pressure at the wall.</p></details></div>
+<div class="ex"><b>E3.</b> Use the slider: at $Re = -3$ (suction) how thick is the swirl layer next to the inner cylinder, as a fraction of the gap? Explain physically why suction makes the torque on the inner cylinder larger than in plain Couette flow ($Re = 0$), and blowing smaller.
+<details><summary>Answer</summary><p>For suction, $v_\theta = A/r + Br^{-2}$ (with $n = -2$): the fluid arriving from outside brings no swirl, and the inner wall's angular momentum can only diffuse outwards against the inflow, so $v_\theta$ falls off within a thin layer (roughly $R/|Re|$ for large $|Re|$). Steeper gradient, larger shear, larger torque. Blowing carries the wall's angular momentum outwards with the flow, so the swirl spreads over the gap, gradients relax and the torque on the inner cylinder drops. (Check the readout: torque per unit length $T = 2\pi R^2\tau_{r\theta}(R)$.)</p></details></div>
+
+<h2>6. Takeaways</h2>
+<ul>
+  <li><b>Matches:</b> radial velocity and swirl at second order in all three configurations; pressure at order 1.9 in the interior; the vorticity and shear of the pure radial flow are zero to round-off.</li>
+  <li><b>Pitfalls:</b> a fixed pressure on a patch whose velocity is also fixed makes the pressure first order: use <code>fixedFluxPressure</code> there. Wall shear from near-wall cell values is first order: extrapolate, or use the solver's own flux where the discrete balance makes it exact (P37).</li>
+  <li><b>Physics:</b> pure radial flow is irrotational, so viscosity does no net work on it, yet the normal viscous stresses are not zero. Add rotation and the swirl depends on $Re = Q/\nu$ through the power $r^{1+Re}$.</li>
+</ul>
+
+<footer>P38 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: all controls run in your browser; MathJax is loaded from cdnjs for the equations. This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com, and owner of the OPENFOAM® and OpenCFD® trade marks.</footer>
+</main>
+
+<script>
+/*@MINIPLOT@*/
+</script>
+<script>
+/*@DATA:prof@*/
+/*@DATA:conv@*/
+/*@DATA:cfg@*/
+/*@DATA:consts@*/
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  // exact solution for given R, R2, nu, Re, Omega (handles the log cases)
+  function exact(R, R2, nu, Re, Om) {
+    const Q = Re * nu, n = 1 + Re;
+    let vt;
+    if (Math.abs(n + 1) < 1e-9) {            // Re = -2: v = (A + B ln r)/r
+      const B = Om * R * R / Math.log(R / R2), A = -B * Math.log(R2);
+      vt = r => (A + B * Math.log(r)) / r;
+    } else {
+      const B = Om * R / (Math.pow(R, n) - Math.pow(R2, n + 1) / R), A = -B * Math.pow(R2, n + 1);
+      vt = r => A / r + B * Math.pow(r, n);
+    }
+    const vr = r => Q / r;
+    const h = 1e-6;
+    const w = r => ((r + h) * vt(r + h) - (r - h) * vt(r - h)) / (2 * h) / r;
+    const tau = r => nu * r * ((vt(r + h) / (r + h)) - (vt(r - h) / (r - h))) / (2 * h);
+    // pressure: integrate dp/dr = vt^2/r + Q^2/r^3 from R2 (p = 0 there)
+    const N = 800, rr = [], pp = [];
+    for (let i = 0; i <= N; i++) rr.push(R + (R2 - R) * i / N);
+    const g = r => vt(r) * vt(r) / r + Q * Q / (r * r * r);
+    pp[N] = 0; for (let i = N - 1; i >= 0; i--) pp[i] = pp[i + 1] - 0.5 * (g(rr[i]) + g(rr[i + 1])) * (rr[i + 1] - rr[i]);
+    const p = r => { const t = (r - R) / (R2 - R) * N, i = Math.max(0, Math.min(N - 1, Math.floor(t))); return pp[i] + (pp[i + 1] - pp[i]) * (t - i); };
+    return { Q, vr, vt, w, tau, p, R, R2, nu, Re, Om };
+  }
+  const parts = []; for (let i = 0; i < 220; i++) parts.push({ r: Math.random(), th: Math.random() * 2 * Math.PI });
+  let paused = false;
+  const cur = () => { let Re = +$("re").value; if (Math.abs(Re + 1) < 1e-9) Re = -1 + 1e-4; if (Math.abs(Re) < 1e-9) Re = 1e-4;
+    return exact(0.5, 0.5 * +$("r2").value, 0.01, Re, +$("om").value); };
+  function drawPlots() {
+    const e = cur();
+    $("reo").textContent = (+$("re").value).toFixed(1) + (+$("re").value > 0 ? " (blowing)" : +$("re").value < 0 ? " (suction)" : "");
+    $("omo").textContent = (+$("om").value).toFixed(2) + " rad/s";
+    $("r2o").textContent = (+$("r2").value).toFixed(1);
+    const rs = MP.linspace(e.R, e.R2, 200);
+    MP.plot($("tv"), { aspect: 0.75, title: "velocity", xlabel: "r [m]", ylabel: "[m/s]",
+      series: [{ x: rs, y: rs.map(e.vr), label: "v_r = Q/r" }, { x: rs, y: rs.map(e.vt), label: "v_θ" }] });
+    MP.plot($("tp"), { aspect: 0.75, title: "pressure (0 at outer wall)", xlabel: "r [m]", ylabel: "p/ρ [m²/s²]",
+      series: [{ x: rs, y: rs.map(e.p), color: "#8250df", label: "p/ρ" }] });
+    MP.plot($("tw"), { aspect: 0.75, title: "vorticity", xlabel: "r [m]", ylabel: "ω_z [1/s]",
+      series: [{ x: rs, y: rs.map(e.w), color: "#1a7f37", label: "ω_z" }], hlines: [0] });
+    MP.plot($("tt"), { aspect: 0.75, title: "shear stress", xlabel: "r [m]", ylabel: "τ_rθ/ρ [m²/s²]",
+      series: [{ x: rs, y: rs.map(e.tau), color: "#bc4c00", label: "τ_rθ/ρ" }], hlines: [0] });
+    const T = 2 * Math.PI * e.R * e.R * e.tau(e.R), c0 = exact(0.5, e.R2, 0.01, 1e-4, e.Om);
+    const T0 = 2 * Math.PI * e.R * e.R * c0.tau(e.R);
+    $("ro").textContent = "Q   = " + e.Q.toFixed(3) + " m²/s\nv_r(R) = " + (e.Q / e.R).toFixed(3) + " m/s\nΔp/ρ wall-outer = " + e.p(e.R).toExponential(3) +
+      "\ntorque/ρ on inner = " + T.toExponential(3) + " m⁴/s²\n(Couette, Re=0:  " + T0.toExponential(3) + ")\nratio = " + (T0 ? (T / T0).toFixed(3) : "-");
+  }
+  function drawAnim() {
+    const cv = $("anim"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = Math.round(W * 0.55);
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; }
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const e = cur(), s = 0.46 * H / e.R2, cx = W / 2, cy = H / 2;
+    c.fillStyle = "#eef3fb"; c.beginPath(); c.arc(cx, cy, e.R2 * s, 0, 2 * Math.PI); c.fill();
+    c.setLineDash([3, 3]); c.strokeStyle = "#57606a"; c.beginPath(); c.arc(cx, cy, e.R2 * s, 0, 2 * Math.PI); c.stroke();
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(cx, cy, e.R * s, 0, 2 * Math.PI); c.fill(); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "#1f2328";
+    for (const p of parts) { const r = e.R + p.r * (e.R2 - e.R); c.fillRect(cx + r * s * Math.cos(p.th) - 1, cy - r * s * Math.sin(p.th) - 1, 2.4, 2.4); }
+    c.font = "12px system-ui"; c.fillText(e.Re > 0 ? "blowing: fluid leaves the inner cylinder" : "suction: fluid enters the inner cylinder", 8, 16);
+    const a = (cur.t = (cur.t || 0)); c.strokeStyle = "#cf222e"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + e.R * s * Math.cos(a), cy - e.R * s * Math.sin(a)); c.stroke(); c.lineWidth = 1;
+  }
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused) {
+      const e = cur(), sp = 1.5;
+      cur.t = (cur.t || 0) + sp * e.Om * dt;
+      for (const p of parts) {
+        const r = e.R + p.r * (e.R2 - e.R);
+        const nr = r + sp * e.vr(r) * dt; p.th += sp * e.vt(r) / r * dt;
+        p.r = (nr - e.R) / (e.R2 - e.R);
+        if (p.r > 1) { p.r = 0; p.th = Math.random() * 2 * Math.PI; }
+        if (p.r < 0) { p.r = 1; p.th = Math.random() * 2 * Math.PI; }
+      }
+    }
+    drawAnim(); requestAnimationFrame(tick);
+  }
+  ["re", "om", "r2"].forEach(id => $(id).addEventListener("input", drawPlots));
+  $("pause").addEventListener("click", () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; });
+  $("nos").addEventListener("click", () => { $("om").value = 0; drawPlots(); });
+
+  // ---------- comparison ----------
+  const NAMES = { vr: "v_r [m/s]", vt: "v_θ [m/s]", p: "p/ρ [m²/s²]", w: "ω_z [1/s]" };
+  function drawCmp() {
+    const c = $("ccfg").value, n = $("cmesh").value, q = $("cq").value, d = prof[c + "_" + n];
+    const e = exact(consts.R, consts.R2, consts.nu, cfg[c].Re, cfg[c].Omega);
+    const fn = { vr: e.vr, vt: e.vt, p: e.p, w: r => cfg[c].Omega ? e.w(r) : 0 }[q];
+    const rs = MP.linspace(consts.R, consts.R2, 200);
+    MP.plot($("cmp"), { aspect: 0.8, title: NAMES[q] + ", " + c + ", N_θ = " + n, xlabel: "r [m]", ylabel: NAMES[q],
+      series: [{ x: rs, y: rs.map(fn), color: "#1f2328", label: "exact" },
+               { x: d.r, y: d[q], mode: "dots", color: "#cf222e", r: 2.4, label: "OpenFOAM (ring average)" }] });
+    MP.plot($("cerr"), { aspect: 0.8, title: "error", xlabel: "r [m]", ylabel: "OpenFOAM − exact", hlines: [0],
+      series: ["64", "128", "256", "512"].filter(m => prof[c + "_" + m]).map(m => { const dd = prof[c + "_" + m]; return { x: dd.r, y: dd[q].map((v, i) => v - fn(dd.r[i])), label: "N_θ = " + m }; }) });
+  }
+  function drawConv() {
+    const ser = [], C = conv;
+    const add = (c, k, lab, dash) => { const h = C[c].N_theta.map(n => 2 * Math.PI / n), y = C[c][k];
+      const xs = [], ys = []; h.forEach((v, i) => { if (y[i] != null && y[i] > 0) { xs.push(v); ys.push(y[i]); } });
+      ser.push({ x: xs, y: ys, mode: "both", dash, label: lab }); };
+    add("blow", "rel_L2_vt", "blow: v_θ"); add("suck", "rel_L2_vt", "suck: v_θ"); add("radial", "rel_L2_vr", "radial: v_r");
+    add("blow", "rel_L2_p", "blow: p", [4, 3]); add("suck", "rel_L2_p", "suck: p", [4, 3]); add("radial", "rel_L2_p", "radial: p", [4, 3]);
+    const h = C.blow.N_theta.map(n => 2 * Math.PI / n), y0 = C.suck.rel_L2_vt[0];
+    ser.push({ x: h, y: h.map(v => y0 * Math.pow(v / h[0], 2)), color: "#8c959f", dash: [2, 3], width: 1, label: "slope 2" });
+    MP.plot($("conv"), { aspect: 0.65, xlog: true, ylog: true, title: "relative L2 error vs cell size", xlabel: "h = 2π/N_θ [-]", ylabel: "[-]", legendPos: "br", series: ser });
+    const o = v => v == null ? "–" : v.toFixed(2), x = v => v == null ? "–" : v.toExponential(2);
+    let t = "<table><tr><th>config</th><th>N_θ</th><th>L2 v_r</th><th>L2 v_θ</th><th>order v_θ</th><th>L2 p</th><th>L2 p interior</th><th>order (interior)</th><th>τ_w rel. error</th><th>τ_w Richardson</th><th>max |ω|</th></tr>";
+    for (const c of ["radial", "blow", "suck"]) C[c].N_theta.forEach((n, i) => {
+      const sw = c !== "radial", te = C[c].tau_inner_exact[i];
+      t += `<tr><td>${c}</td><td class="num">${n}</td><td class="num">${x(C[c].rel_L2_vr[i])}</td><td class="num">${sw ? x(C[c].rel_L2_vt[i]) : "–"}</td><td class="num">${sw ? o(C[c].p_L2_vt[i]) : "–"}</td>` +
+           `<td class="num">${x(C[c].rel_L2_p[i])}</td><td class="num">${x(C[c].rel_L2_p_int[i])}</td><td class="num">${o(C[c].p_L2_p_int[i])}</td>` +
+           `<td class="num">${sw ? x(Math.abs(C[c].err_tau[i] / te)) : "–"}</td><td class="num">${sw && C[c].tau_richardson[i] != null ? x(Math.abs(C[c].tau_richardson[i] / te - 1)) : "–"}</td>` +
+           `<td class="num">${sw ? "" : x(C[c].max_abs_w[i])}</td></tr>`; });
+    $("ctab").innerHTML = t + "</table>";
+  }
+  ["ccfg", "cmesh", "cq"].forEach(id => $(id).addEventListener("change", drawCmp));
+  function all() { drawPlots(); drawCmp(); drawConv(); }
+  window.addEventListener("resize", all);
+  all(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
