@@ -1,0 +1,48 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>U [m/s] <input id="p18-u" type="range" min="0.1" max="5" step="0.1" value="1"> <span id="p18-u-v"></span></label>
+ <label>log<sub>10</sub>&nbsp;V<sub>0</sub> [m/s] <input id="p18-v" type="range" min="-5" max="-1" step="0.1" value="-1"> <span id="p18-v-v"></span></label>
+ <label>log<sub>10</sub>&nbsp;&nu; [m²/s] <input id="p18-nu" type="range" min="-6" max="-1" step="0.25" value="-2"> <span id="p18-nu-v"></span></label>
+ <label>compare Blasius shape <input id="p18-bl" type="checkbox"></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p18-c1" style="width:45%;min-width:280px;height:330px"></canvas>
+ <canvas id="p18-c2" style="width:55%;min-width:300px;height:330px"></canvas>
+</div>
+<div id="p18-out" style="font-family:monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  // Blasius f' table (f''' + f f''/2 = 0, f''(0) = 0.332057) for the shape comparison at equal delta*
+  const BL = (function () { let y = [0, 0, 0.33205733621519], h = 0.01, e = [], fp = [], f = [];
+    const r = s => [s[1], s[2], -0.5 * s[0] * s[2]], ad = (a, b, c) => a.map((v, i) => v + c * b[i]);
+    for (let k = 0; k <= 1000; k++) { e.push(k * h); fp.push(y[1]); f.push(y[0]);
+      const k1 = r(y), k2 = r(ad(y, k1, h / 2)), k3 = r(ad(y, k2, h / 2)), k4 = r(ad(y, k3, h)); y = y.map((v, i) => v + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])); }
+    return {e, fp, ds: 1.7207876573}; })();
+  const RE_C = 54382;                       // critical U delta*/nu of the asymptotic suction profile (linear stability)
+  function draw() {
+    const U = +$("p18-u").value, V0 = Math.pow(10, +$("p18-v").value), nu = Math.pow(10, +$("p18-nu").value);
+    $("p18-u-v").textContent = U.toFixed(1); $("p18-v-v").textContent = V0.toExponential(2); $("p18-nu-v").textContent = nu.toExponential(2);
+    const L = nu / V0, d99 = Math.log(100) * L, Y = 8 * L, sc = Y > 1 ? 1 : 1e3, un = sc === 1 ? "m" : "mm";
+    const ys = [], us = []; for (let i = 0; i <= 300; i++) { const y = Y * i / 300; ys.push(y * sc); us.push(U * (1 - Math.exp(-y / L))); }
+    const s1 = [{x: us, y: ys, color: "#1f77b4", width: 2.5, label: "u = U (1 - exp(-V0 y/nu))"},
+                {x: [0, 5], y: [d99 * sc, d99 * sc], color: "#d62728", dash: [3, 3], width: 1, label: "delta_99 = 4.6 nu/V0"},
+                {x: [0, 5], y: [L * sc, L * sc], color: "#888", dash: [6, 3], width: 1, label: "delta* = nu/V0"}];
+    if ($("p18-bl").checked) s1.push({x: BL.fp.map(v => U * v), y: BL.e.map(e => e / BL.ds * L * sc), color: "#2ca02c", dash: [5, 4], label: "Blasius, same delta*"});
+    mp.plot($("p18-c1"), {xlabel: "u [m/s]", ylabel: "y [" + un + "]", xlim: [0, 5.2], ylim: [0, Y * sc], series: s1});
+    const cq = [], re = []; for (let l = -6; l <= 0.001; l += 0.05) { cq.push(Math.pow(10, l)); re.push(Math.pow(10, -l)); }
+    mp.plot($("p18-c2"), {xlabel: "suction coefficient V0/U", ylabel: "Re_delta* = U delta*/nu = U/V0", logx: true, logy: true, xlim: [1e-6, 1], ylim: [1, 1e6],
+      series: [{x: cq, y: re, color: "#222", label: "asymptotic suction: Re_delta* = U/V0 (independent of nu)"},
+               {x: [1e-6, 1], y: [RE_C, RE_C], color: "#d62728", dash: [5, 4], label: "linear instability, Re_delta* = 54382 (Hocking 1975)"},
+               {x: [V0 / U], y: [U / V0], mode: "dots", color: "#1f77b4", r: 6, label: "current"}]});
+    $("p18-out").textContent =
+      `delta_99 = ${(d99 * sc).toPrecision(4)} ${un}, delta* = ${(L * sc).toPrecision(4)} ${un}, theta = ${(L / 2 * sc).toPrecision(4)} ${un}, H = delta*/theta = 2 (Blasius 2.59)\n` +
+      `tau_w/rho = U V0 = ${(U * V0).toExponential(3)} m²/s² (independent of nu);  Cf = 2 V0/U = ${(2 * V0 / U).toExponential(3)};  Re_delta* = ${(U / V0).toPrecision(4)} ` +
+      (U / V0 < RE_C ? "(linearly stable)" : "(above the critical value: Tollmien-Schlichting waves can grow)");
+  }
+  ["p18-u", "p18-v", "p18-nu"].forEach(id => $(id).addEventListener("input", draw)); $("p18-bl").addEventListener("change", draw);
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
