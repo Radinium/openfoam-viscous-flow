@@ -1,0 +1,35 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<b>Interactive:</b> pick a mesh to compare the simpleFoam profile with the exact asymptotic suction profile.<br>
+<label>mesh <select id="p18c-m"></select></label>
+<label style="margin-left:14px">log error axis <input id="p18c-log" type="checkbox" checked></label>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p18c-a" style="width:50%;min-width:280px;height:320px"></canvas>
+ <canvas id="p18c-b" style="width:50%;min-width:280px;height:320px"></canvas>
+</div>
+<div id="p18c-out" style="font-family:monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  const D = /*@include results/p18/web.json@*/;
+  const U = 1, V0 = 0.1, NU = 0.01, ex = y => U * (1 - Math.exp(-V0 * y / NU));
+  const ks = Object.keys(D.meshes).sort((a, b) => a - b), cols = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"];
+  ks.forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = "n_y = " + k; $("p18c-m").appendChild(o); });
+  $("p18c-m").value = ks[0];
+  const yy = []; for (let i = 0; i <= 200; i++) yy.push(0.8 * i / 200);
+  function draw() {
+    const key = $("p18c-m").value, M = D.meshes[key], lg = $("p18c-log").checked;
+    mp.plot($("p18c-a"), {xlabel: "u [m/s]", ylabel: "y [m]", xlim: [0, 1.05], ylim: [0, 0.8],
+      series: [{x: yy.map(ex), y: yy, color: "#222", label: "exact 1 - exp(-V0 y/nu)"},
+               {x: M.u, y: M.y, mode: "dots", hollow: true, color: "#1f77b4", label: "simpleFoam, n_y = " + key}]});
+    const ser = ks.map((k, i) => { const m = D.meshes[k]; return {x: m.u.map((u, j) => Math.max(Math.abs(u - ex(m.y[j])), 1e-12)), y: m.y,
+      color: cols[i % 5], width: k === key ? 3 : 1, dash: k === key ? undefined : [4, 3], label: "n_y = " + k}; });
+    mp.plot($("p18c-b"), {xlabel: "|u_OF - u_exact| [m/s]", ylabel: "y [m]", logx: lg, xlim: lg ? [1e-7, 1e-1] : undefined, ylim: [0, 0.8], series: ser});
+    const e = M.u.map((u, j) => Math.abs(u - ex(M.y[j]))), em = Math.max(...e);
+    $("p18c-out").textContent = `n_y = ${key}: max |u_OF - u_exact| (y < 0.8 m) = ${em.toExponential(3)} m/s; error falls 4x per mesh doubling (order 2)`;
+  }
+  $("p18c-m").addEventListener("change", draw); $("p18c-log").addEventListener("change", draw);
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>

@@ -1,0 +1,61 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P18: flat plate with uniform suction, asymptotic profile (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// 1D slab: one cell in x (cyclic) and z (empty), nY cells in y,
+// geometrically graded so the smallest cells sit on the porous wall.
+// gY is kept fixed when nY doubles, so every level has the same
+// (smooth) stretching and the refinement ratio is 2 everywhere.
+#include "caseParams"
+#include "meshParams"
+
+scale 1;
+
+vertices
+(
+    (0  0  0) ($L  0  0) ($L $H  0) (0 $H  0)
+    (0  0 $L) ($L  0 $L) ($L $H $L) (0 $H $L)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (1 $nY 1) simpleGrading (1 $gY 1)
+);
+
+boundary
+(
+    wall
+    {
+        type wall;
+        faces ( (0 1 5 4) );
+    }
+    top
+    {
+        type patch;
+        faces ( (3 7 6 2) );
+    }
+    left
+    {
+        type cyclic;
+        neighbourPatch right;
+        faces ( (0 4 7 3) );
+    }
+    right
+    {
+        type cyclic;
+        neighbourPatch left;
+        faces ( (1 2 6 5) );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces ( (0 3 2 1) (4 5 6 7) );
+    }
+);

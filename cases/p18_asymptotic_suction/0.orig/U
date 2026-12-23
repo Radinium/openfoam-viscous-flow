@@ -1,0 +1,31 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P18: flat plate with uniform suction, asymptotic profile (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "../system/caseParams"
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform ($Uinf -$V0 0);
+
+boundaryField
+{
+    wall
+    {
+        type    fixedValue;          // porous wall: no slip, but fluid leaves at V0
+        value   uniform (0 -$V0 0);
+    }
+    top
+    {
+        type    fixedValue;          // free stream, fed from above at the suction rate
+        value   uniform ($Uinf -$V0 0);
+    }
+    left  { type cyclic; }
+    right { type cyclic; }
+    frontAndBack { type empty; }
+}

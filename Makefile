@@ -21,11 +21,12 @@
 # make p08          P08 (and p08-post)
 # make p05          P5 inclined film (and p05-post)
 # make p36          P36 von Karman rotating disk (and p36-post)
+# make p18          P18 asymptotic suction profile (and p18-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p05 p08 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p21 p22 p27 p31 p32 p33 p35 p36 p37 p41
+PROBLEMS = p01 p05 p08 p09 p10 p11 p12 p13 p14 p15 p16 p17 p18 p19 p20 p21 p22 p27 p31 p32 p33 p35 p36 p37 p41
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -147,6 +148,11 @@ p36:
 
 p36-post:
 	$(PY) post/p36_post.py
+p18:
+	cases/p18_asymptotic_suction/Allrun
+	$(MAKE) p18-post
+p18-post:
+	$(PY) post/p18_post.py
 
 docker:
 	docker build -t $(IMAGE) .
