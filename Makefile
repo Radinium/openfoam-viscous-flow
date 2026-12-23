@@ -18,11 +18,12 @@
 # make p20          P20/P23/P24 laminar flat plate, Re sweep + grid study (and p20-post)
 # make p37          P37 belt drag-out film (and p37-post)
 # make p08          P08 (and p08-post)
+# make p05          P5 inclined film (and p05-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p08 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p27 p31 p32 p33 p35 p37 p41
+PROBLEMS = p01 p05 p08 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p27 p31 p32 p33 p35 p37 p41
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -123,6 +124,11 @@ p08:
 	$(MAKE) p08-post
 p08-post:
 	$(PY) post/p08_post.py
+p05:
+	cases/p05_inclined_film/Allrun
+	$(MAKE) p05-post
+p05-post:
+	$(PY) post/p05_post.py
 
 docker:
 	docker build -t $(IMAGE) .
