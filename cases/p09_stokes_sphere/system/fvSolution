@@ -1,0 +1,47 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P9: creeping (Stokes) flow past a sphere, axisymmetric wedge
+  (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    p
+    {
+        solver          GAMG;
+        smoother        DIC;
+        tolerance       1e-12;
+        relTol          0.05;
+    }
+    U
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-13;
+        relTol          0.05;
+    }
+}
+
+SIMPLE
+{
+    consistent      yes;     // SIMPLEC
+    nNonOrthogonalCorrectors 1;
+    pRefCell        0;      // no fixed-pressure boundary: fix the level
+    pRefValue       0;
+    // No residualControl: Uz is round-off noise on a wedge and p levels off
+    // near 2e-12, so neither normalised residual is a usable stop criterion.
+    // Allrun sets endTime = 25 N_phi iterations; Ux, Uy reach 1e-12 in about
+    // half of that (checked in the logs by post/p09_post.py).
+}
+
+relaxationFactors
+{
+    equations { U 0.95; }
+    fields    { p 1; }
+}

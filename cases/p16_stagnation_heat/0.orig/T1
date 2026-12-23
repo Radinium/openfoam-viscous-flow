@@ -1,0 +1,22 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P16: heat transfer at a plane stagnation point (simpleFoam + scalarTransport, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      T1;
+}
+
+// theta = (T - T_inf)/(T_w - T_inf); top value = exact theta(eta = 6) for this Pr
+dimensions      [0 0 0 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    wall         { type fixedValue; value uniform 1; }
+    symmetry     { type symmetryPlane; }
+    top          { type fixedValue; value uniform 5.338978e-08; }
+    outlet       { type zeroGradient; }    // exact: theta depends on y only
+    frontAndBack { type empty; }
+}

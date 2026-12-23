@@ -1,0 +1,16 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P14: Hiemenz plane stagnation-point flow (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Outer flow u = a x, v = -a y toward a wall at y = 0 (SI units, rho = 1).
+a       1.0;     // strain rate [1/s]
+nu      0.01;    // kinematic viscosity [m^2/s]  ->  sqrt(nu/a) = 0.1 m
+L       1.0;     // domain length in x [m]  (Re_x = a L^2/nu = 100 at the outlet)
+H       0.6;     // domain height [m]       (eta_H = H sqrt(a/nu) = 6)
