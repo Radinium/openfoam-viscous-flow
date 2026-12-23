@@ -1,0 +1,21 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P41: thermal boundary layer on an isothermal flat plate (simpleFoam + scalarTransport, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Flat plate from x = 0 to L, slip section upstream (x = -Lu..0), free stream U.
+// Temperature as passive scalars theta = (T - T_inf)/(T_w - T_inf), two Prandtl numbers.
+L       1;          // plate length [m]
+Lu      0.25;       // slip section upstream of the leading edge [m]
+H       0.25;       // domain height [m] (about 16 delta_99 at x = L)
+U       1;          // free stream [m/s]
+nu      1e-5;       // kinematic viscosity [m^2/s] -> Re_L = 1e5
+Pr1     0.7;        // air-like
+Pr2     7;          // water-like
+depth   0.01;       // z thickness of the 2D slab [m]
