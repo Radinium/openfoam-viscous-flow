@@ -1,0 +1,128 @@
+<!-- p31 interactive widget: plain JavaScript, no kernel needed. The notebook injects the OpenFOAM data at the DATA marker. -->
+<div id="p31w" class="ofw" style="font:14px system-ui,sans-serif;max-width:980px">
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <label>radius ratio k = a/R: <input class="ks" type="range" min="0.05" max="0.95" step="0.01" value="0.5" style="width:180px;vertical-align:middle"> <b class="kv"></b></label>
+    <label>pressure gradient G / G<sub>closed</sub>: <input class="gs" type="range" min="-0.5" max="1.5" step="0.05" value="0" style="width:180px;vertical-align:middle"> <b class="gv"></b></label>
+    <span>OpenFOAM runs (k = 0.1, 0.5, 0.9): <button data-g="0">Couette, G = 0</button> <button data-g="1">closed tube, Q = 0</button></span>
+    <label><input class="ofc" type="checkbox" checked> show OpenFOAM points</label>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+    <canvas style="width:470px;height:340px;max-width:100%"></canvas>
+    <canvas style="width:470px;height:340px;max-width:100%"></canvas>
+  </div>
+  <div class="info" style="font-size:13px;color:#333"></div>
+</div>
+<script>
+// miniplot: tiny dependency-free canvas line plot (works in a static HTML page)
+// miniplot(canvas, series, opts)
+//   series: [{x:[], y:[], color:'#1f77b4', dash:[], width:1.6, marker:false, label:''}]
+//   opts:   {xlabel, ylabel, title, xlim:[a,b], ylim:[a,b], logx, logy, legend:'tr'|'tl'|'br'|'bl'}
+function miniplot(cv, series, o) {
+  o = o || {};
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 480, H = cv.clientHeight || 320;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 62, R = 14, T = o.title ? 26 : 12, B = 44, pw = W - L - R, ph = H - T - B;
+  const fx = o.logx ? Math.log10 : (v => v), fy = o.logy ? Math.log10 : (v => v);
+  const all = (k, f) => series.flatMap(s => s[k].map(f)).filter(Number.isFinite);
+  let [x0, x1] = o.xlim ? o.xlim.map(fx) : [Math.min(...all('x', fx)), Math.max(...all('x', fx))];
+  let [y0, y1] = o.ylim ? o.ylim.map(fy) : [Math.min(...all('y', fy)), Math.max(...all('y', fy))];
+  if (x1 === x0) { x0 -= 1; x1 += 1; } if (y1 === y0) { y0 -= 1; y1 += 1; }
+  if (!o.ylim && !o.logy) { const d = 0.05 * (y1 - y0); y0 -= d; y1 += d; }
+  const X = v => L + (fx(v) - x0) / (x1 - x0) * pw, Y = v => T + ph - (fy(v) - y0) / (y1 - y0) * ph;
+  g.font = '12px system-ui,sans-serif'; g.strokeStyle = '#ccc'; g.fillStyle = '#333'; g.lineWidth = 1;
+  const ticks = (a, b, log) => {
+    if (log) { const t = []; for (let k = Math.ceil(a); k <= Math.floor(b); k++) t.push(k); return t; }
+    const raw = (b - a) / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    const st = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p, t = [];
+    for (let v = Math.ceil(a / st) * st; v <= b + 1e-9 * st; v += st) t.push(Math.abs(v) < 1e-12 * st ? 0 : v);
+    return t;
+  };
+  const fmt = (v, log) => log ? '1e' + v : (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0)) ? v.toExponential(0) : +v.toPrecision(4) + '';
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const t of ticks(x0, x1, o.logx)) {
+    const px = L + (t - x0) / (x1 - x0) * pw;
+    g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke(); g.fillText(fmt(t, o.logx), px, T + ph + 4);
+  }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const t of ticks(y0, y1, o.logy)) {
+    const py = T + ph - (t - y0) / (y1 - y0) * ph;
+    g.beginPath(); g.moveTo(L, py); g.lineTo(L + pw, py); g.stroke(); g.fillText(fmt(t, o.logy), L - 4, py);
+  }
+  g.strokeStyle = '#333'; g.strokeRect(L, T, pw, ph);
+  g.textAlign = 'center'; g.textBaseline = 'bottom';
+  if (o.xlabel) g.fillText(o.xlabel, L + pw / 2, H - 4);
+  if (o.title) { g.font = 'bold 13px system-ui,sans-serif'; g.fillText(o.title, L + pw / 2, T - 6); g.font = '12px system-ui,sans-serif'; }
+  if (o.ylabel) { g.save(); g.translate(13, T + ph / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle'; g.fillText(o.ylabel, 0, 0); g.restore(); }
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  for (const s of series) {
+    g.strokeStyle = g.fillStyle = s.color || '#1f77b4'; g.lineWidth = s.width || 1.6; g.setLineDash(s.dash || []);
+    if (s.marker) {
+      for (let i = 0; i < s.x.length; i++) {
+        if (!Number.isFinite(fx(s.x[i])) || !Number.isFinite(fy(s.y[i]))) continue;
+        g.beginPath(); g.arc(X(s.x[i]), Y(s.y[i]), s.size || 3, 0, 2 * Math.PI);
+        s.fill ? g.fill() : g.stroke();
+      }
+      continue;
+    }
+    g.beginPath(); let pen = false;
+    for (let i = 0; i < s.x.length; i++) {
+      const px = X(s.x[i]), py = Y(s.y[i]);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) { pen = false; continue; }
+      pen ? g.lineTo(px, py) : g.moveTo(px, py); pen = true;
+    }
+    g.stroke();
+  }
+  g.restore(); g.setLineDash([]);
+  const lab = series.filter(s => s.label); if (!lab.length) return;
+  const lw = Math.max(...lab.map(s => g.measureText(s.label).width)) + 34, lh = 17 * lab.length + 6;
+  const pos = o.legend || 'tr', lx = pos[1] === 'l' ? L + 6 : L + pw - lw - 6, ly = pos[0] === 't' ? T + 6 : T + ph - lh - 6;
+  g.fillStyle = 'rgba(255,255,255,.88)'; g.fillRect(lx, ly, lw, lh); g.strokeStyle = '#bbb'; g.lineWidth = 1; g.strokeRect(lx, ly, lw, lh);
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  lab.forEach((s, i) => {
+    const yy = ly + 12 + 17 * i; g.strokeStyle = g.fillStyle = s.color || '#1f77b4';
+    if (s.marker) { g.beginPath(); g.arc(lx + 14, yy, 3, 0, 2 * Math.PI); s.fill ? g.fill() : g.stroke(); }
+    else { g.lineWidth = s.width || 1.6; g.setLineDash(s.dash || []); g.beginPath(); g.moveTo(lx + 4, yy); g.lineTo(lx + 24, yy); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = '#222'; g.fillText(s.label, lx + 30, yy);
+  });
+}
+
+(function () {
+  const root = document.getElementById('p31w');
+  const OF = /*DATA*/null;      // {"0.1_0": {r:[], u:[]}, "0.1_1": ..., ...} N = 128, key = k_lambda
+  const R = 1, U = 1, nu = 0.01;
+  const ks = root.querySelector('.ks'), gs = root.querySelector('.gs'), ofc = root.querySelector('.ofc');
+  const cvs = root.querySelectorAll('canvas'), info = root.querySelector('.info');
+  const coef = (g, k) => { const a = k * R, A = (U + g * (a * a - R * R) / 4) / Math.log(a / R); return [A, g * R * R / 4 - A * Math.log(R)]; };
+  const vel = (r, g, k) => { const [A, B] = coef(g, k); return -g * r * r / 4 + A * Math.log(r) + B; };
+  const dudr = (r, g, k) => { const [A] = coef(g, k); return -g * r / 2 + A / r; };
+  const Q = (g, k) => { const a = k * R, [A, B] = coef(g, k);
+    const I3 = (R ** 4 - a ** 4) / 4, Ilr = (R * R * (2 * Math.log(R) - 1) - a * a * (2 * Math.log(a) - 1)) / 4, I1 = (R * R - a * a) / 2;
+    return 2 * Math.PI * (-g / 4 * I3 + A * Ilr + B * I1); };
+  const gClosed = k => -Q(0, k) / (Q(1, k) - Q(0, k));   // Q is affine in g
+  function draw() {
+    const k = +ks.value, lam = +gs.value; root.querySelector('.kv').textContent = k.toFixed(2); root.querySelector('.gv').textContent = lam.toFixed(2);
+    const g = lam * gClosed(k), a = k * R;
+    const rr = Array.from({length: 300}, (_, i) => a + (R - a) * i / 299);
+    const ser = [{x: rr.map(r => vel(r, 0, k)), y: rr, color: '#777', dash: [4, 3], label: 'Couette (G = 0)'},
+                 {x: rr.map(r => vel(r, g, k)), y: rr, color: '#1f77b4', width: 2, label: 'exact, current G'}];
+    const key = k.toFixed(1) + '_' + Math.round(lam);
+    const ofk = OF && OF[key] && Math.abs(k * 10 - Math.round(k * 10)) < 1e-9 && Math.abs(lam - Math.round(lam)) < 1e-9 && Math.abs(lam) <= 1;
+    if (ofk && ofc.checked) ser.push({x: OF[key].u, y: OF[key].r, marker: true, color: '#d62728', label: 'pimpleFoam, N = 128'});
+    miniplot(cvs[0], ser, {xlabel: 'u  [m/s]  (rod speed U = 1 m/s)', ylabel: 'r / R  [-]', xlim: [-0.5, 1.05], ylim: [0, 1.02], title: 'Axial velocity, k = ' + k.toFixed(2), legend: 'tr'});
+    const ksx = Array.from({length: 181}, (_, i) => 0.05 + 0.9 * i / 180);
+    miniplot(cvs[1], [
+      {x: ksx, y: ksx.map(kk => -2 * Math.PI * nu / Math.log(1 / kk)), color: '#2ca02c', label: 'rod drag, G = 0'},
+      {x: ksx, y: ksx.map(kk => 2 * Math.PI * kk * R * nu * dudr(kk * R, lam * gClosed(kk), kk)), color: '#1f77b4', width: 2, label: 'rod drag, current G/G_closed'},
+      {x: ksx, y: ksx.map(kk => Q(0, kk) / Math.PI), color: '#9467bd', dash: [4, 3], label: 'Q / pi, G = 0 (m^3/s)'},
+      {x: [k], y: [2 * Math.PI * a * nu * dudr(a, g, k)], marker: true, fill: true, size: 5, color: '#000'}],
+      {xlabel: 'k = a / R  [-]', ylabel: 'drag per unit length / rho  [m^3/s^2]', xlim: [0.05, 0.95], ylim: [-2, 0.6], title: 'Rod drag and flow rate vs radius ratio', legend: 'bl'});
+    info.textContent = `G/mu = ${g.toFixed(3)} 1/(m s), Q = ${Q(g, k).toFixed(4)} m^3/s, rod drag/rho = ${(2 * Math.PI * a * nu * dudr(a, g, k)).toFixed(4)} m^3/s^2, ` +
+      `tube shear force/rho = ${(2 * Math.PI * R * nu * dudr(R, g, k)).toFixed(4)}` + (ofk ? '  [OpenFOAM run available]' : '');
+  }
+  [ks, gs].forEach(e => e.addEventListener('input', draw)); ofc.addEventListener('change', draw);
+  root.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    gs.value = b.dataset.g; const k = +ks.value; ks.value = [0.1, 0.5, 0.9].reduce((m, v) => Math.abs(v - k) < Math.abs(m - k) ? v : m); draw(); }));
+  draw(); window.addEventListener('resize', draw);
+})();
+</script>

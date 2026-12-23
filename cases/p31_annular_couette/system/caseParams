@@ -1,0 +1,18 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P31: axial annular Couette flow (pimpleFoam, axisymmetric wedge, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Allrun overwrites N, k and K per run.
+R       1;       // tube radius [m]
+k       0.5;     // radius ratio rod/tube [-]
+U       1;       // rod speed along +x [m/s]
+nu      0.01;    // kinematic viscosity [m^2/s]
+K       0;       // -(1/rho) dp/dx [m/s^2]; 0 = pure annular Couette flow
+N       64;      // radial cells
