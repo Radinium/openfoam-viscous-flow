@@ -1,0 +1,20 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P33: power-law fluid between parallel plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Allrun overwrites n, K, Uw and N per run.
+h       1;       // half gap [m]: plates at y = -h and y = +h
+kc      0.01;    // consistency [m^2 s^(n-2)]: nu = kc |dudy|^(n-1); for n = 1 this is nu [m^2/s]
+n       1;       // power-law index [-]: n < 1 shear-thinning, n > 1 shear-thickening
+K       0.02;    // -(1/rho) dp/dx [m/s^2]
+Uw      0;       // speed of the upper plate [m/s] (the lower one is fixed)
+nuMax   1e5;     // viscosity clip [m^2/s], needed for n < 1 where nu -> infinity at du/dy = 0
+nuMin   1e-9;    // viscosity clip [m^2/s], needed for n > 1 where nu -> 0 at du/dy = 0
+N       64;      // cells across the gap
