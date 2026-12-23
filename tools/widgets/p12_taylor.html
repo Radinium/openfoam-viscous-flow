@@ -1,0 +1,58 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<p style="margin:.2em 0"><b>Interactive:</b> pick a Reynolds number to see the flow in the gap at t = 600 s (one axial period, r horizontal, z vertical) and how the vortex amplitude grew or died.</p>
+<label>Re <input id="p12t-re" type="range" min="0" max="8" step="1" value="6"> <span id="p12t-re-v"></span></label>
+<label style="margin-left:18px">colour <select id="p12t-f"><option value="uz">u_z (axial)</option><option value="ur">u_r (radial)</option><option value="ut">u_theta (swirl)</option></select></label>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">
+ <canvas id="p12t-map" style="width:300px;height:420px"></canvas>
+ <canvas id="p12t-h" style="width:calc(100% - 320px);min-width:300px;height:420px"></canvas>
+</div>
+<div id="p12t-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const D = /*@include results/p12/taylor.json@*/;
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  function colour(v) {            // blue - white - red
+    const t = Math.max(-1, Math.min(1, v));
+    const a = Math.abs(t), c = Math.round(255 * (1 - a));
+    return t >= 0 ? `rgb(255,${c},${c})` : `rgb(${c},${c},255)`;
+  }
+  function map(cv, F, f) {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const L = 40, T = 10, pw = W - L - 10, ph = H - T - 40, nr = D.nr, nz = D.nz, v = F[f];
+    let s = 1e-12; v.forEach(x => s = Math.max(s, Math.abs(x)));
+    if (f === "ut") s = Math.max(...v);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nr; i++) {
+      const x = v[j * nr + i] / s;
+      g.fillStyle = colour(f === "ut" ? x : x); g.fillRect(L + i * pw / nr, T + ph - (j + 1) * ph / nz, pw / nr + 0.6, ph / nz + 0.6);
+    }
+    // arrows of (u_r, u_z) on a coarse grid
+    let m = 1e-12; F.ur.forEach((x, k) => m = Math.max(m, Math.hypot(x, F.uz[k])));
+    g.strokeStyle = "#222"; g.lineWidth = 1;
+    for (let j = 2; j < nz; j += 4) for (let i = 2; i < nr; i += 4) {
+      const k = j * nr + i, ux = F.ur[k] / m, uy = F.uz[k] / m;
+      if (Math.hypot(ux, uy) < 0.05) continue;
+      const x0 = L + (i + 0.5) * pw / nr, y0 = T + ph - (j + 0.5) * ph / nz, x1 = x0 + 14 * ux, y1 = y0 - 14 * uy;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      const a = Math.atan2(y1 - y0, x1 - x0); g.beginPath(); g.moveTo(x1, y1);
+      g.lineTo(x1 - 4 * Math.cos(a - 0.5), y1 - 4 * Math.sin(a - 0.5)); g.lineTo(x1 - 4 * Math.cos(a + 0.5), y1 - 4 * Math.sin(a + 0.5)); g.closePath(); g.fill();
+    }
+    g.strokeStyle = "#333"; g.strokeRect(L, T, pw, ph); g.fillStyle = "#333"; g.font = "12px system-ui"; g.textAlign = "center";
+    g.fillText("r = " + D.r1 + " m (rotating)", L + 45, T + ph + 16); g.fillText("r = " + D.r2 + " m", L + pw - 25, T + ph + 16);
+    g.fillText(`colour: ${f}, max |${f}| = ${s.toExponential(2)} m/s`, L + pw / 2, T + ph + 32);
+    g.save(); g.translate(14, T + ph / 2); g.rotate(-Math.PI / 2); g.fillText("z: 0 to " + D.Lz + " m", 0, 0); g.restore();
+  }
+  function draw() {
+    const i = +$("p12t-re").value, Re = D.Re[i];
+    $("p12t-re-v").textContent = Re + (Re > D.Re_c ? "  (above Re_c)" : "  (below Re_c)");
+    map($("p12t-map"), D.fields[String(Re)], $("p12t-f").value);
+    const ser = D.Re.map((r, k) => ({x: D.t, y: D.hist[String(r)], color: r === Re ? "#d62728" : "#ccc", width: r === Re ? 2.5 : 1, label: r === Re ? "Re = " + r : undefined}));
+    mp.plot($("p12t-h"), {xlabel: "t [s]", ylabel: "max |u_z| [m/s]", logy: true, ylim: [1e-11, 1], series: ser});
+    $("p12t-out").textContent = `Re = ${Re}: growth rate sigma = ${D.sigma[i].toExponential(3)} 1/s, amplitude at 600 s = ${D.A[i].toExponential(3)} m/s;  OpenFOAM Re_c = ${D.Re_c.toFixed(2)}`;
+  }
+  $("p12t-re").addEventListener("input", draw); $("p12t-f").addEventListener("change", draw);
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
