@@ -1,0 +1,37 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<p style="margin:.2em 0"><b>Interactive:</b> pick a grid and a station.</p>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>grid <select id="p21c-r"></select></label>
+ <label>station x/L <input id="p21c-s" type="range" min="0" max="4" step="1" value="2"> <span id="p21c-s-v"></span></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p21c-a" style="width:50%;min-width:300px;height:300px"></canvas>
+ <canvas id="p21c-b" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p21c-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const D = window.P21, B = D.blasius, $ = id => document.getElementById(id), mp = window.miniplot;
+  Object.keys(D.runs).forEach(k => { const o = document.createElement("option"); o.value = k;
+    o.textContent = `N = ${D.runs[k].N} cells along the plate` + (k.endsWith("_H2") ? ", domain x2" : ""); $("p21c-r").appendChild(o); });
+  const fp = e => e >= 10 ? 1 : (() => { const i = Math.min(Math.floor(e / 0.05), B.eta.length - 2), t = (e - B.eta[i]) / 0.05; return B.fp[i] * (1 - t) + B.fp[i + 1] * t; })();
+  function draw() {
+    const R = D.runs[$("p21c-r").value], xs = D.stations[+$("p21c-s").value], P = R.prof[String(xs)];
+    $("p21c-s-v").textContent = xs;
+    const k8 = P.eta.findIndex(e => e > 8), Ue = P.u[Math.max(k8, 1) - 1];
+    const r = P.u.map(u => u / Ue), err = P.eta.map((e, i) => r[i] - fp(e));
+    mp.plot($("p21c-a"), {xlabel: "u/U_e [-]", ylabel: "eta = y sqrt(U/(nu x)) [-]", xlim: [0, 1.05], ylim: [0, 8], legend: "left",
+      series: [{x: B.fp, y: B.eta, color: "#222", label: "Blasius"},
+               {x: r, y: P.eta, mode: "dots", hollow: true, color: "#d62728", label: `simpleFoam, x = ${P.x.toFixed(3)}`}]});
+    mp.plot($("p21c-b"), {xlabel: "x/L [-]", ylabel: "Cf sqrt(Re_x) [-]", xlim: [0, 1], ylim: [0.55, 0.85],
+      series: [{x: [0, 1], y: [2 * B.fpp0, 2 * B.fpp0], color: "#222", dash: [5, 4], label: "Blasius 0.664"},
+               {x: R.x, y: R.cf, color: "#d62728", label: "simpleFoam"},
+               {x: [xs, xs], y: [0.55, 0.85], color: "#999", width: 1, label: "station"}]});
+    const m = Math.max(...err.filter((_, i) => P.eta[i] <= 8).map(Math.abs));
+    $("p21c-out").textContent = `x = ${P.x.toFixed(3)} m:  max |u/U_e - f'| = ${m.toExponential(2)} (eta <= 8),  U_e = ${Ue.toFixed(4)} m/s`;
+  }
+  ["p21c-r", "p21c-s"].forEach(id => { $(id).addEventListener("input", draw); $(id).addEventListener("change", draw); });
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>

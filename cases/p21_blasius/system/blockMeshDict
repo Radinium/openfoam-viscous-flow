@@ -1,0 +1,50 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P21: Blasius flat plate, delta, delta*, theta, Cf, CD (simpleFoam, OpenFOAM
+  ESI v2412). Same layout as cases/p20_flat_plate, run at Re_L = 1e5.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Three blocks along x: slip section (-XU..0), plate (0..1), wake (1..1+XD).
+// All share nY and gY, so the mesh is conformal. 2D: one cell in z.
+#include "caseParams"
+#include "meshParams"
+
+scale 1;
+xu  #eval{ -$XU };
+xd  #eval{ 1 + $XD };
+
+vertices
+(
+    ($xu 0 0) (0 0 0) (1 0 0) ($xd 0 0)
+    ($xu $H 0) (0 $H 0) (1 $H 0) ($xd $H 0)
+    ($xu 0 0.01) (0 0 0.01) (1 0 0.01) ($xd 0 0.01)
+    ($xu $H 0.01) (0 $H 0.01) (1 $H 0.01) ($xd $H 0.01)
+);
+
+blocks
+(
+    hex (0 1 5 4 8 9 13 12)   ($nXu $nY 1) simpleGrading ($gXu $gY 1)
+    hex (1 2 6 5 9 10 14 13)  ($nX  $nY 1) simpleGrading ($gX  $gY 1)
+    hex (2 3 7 6 10 11 15 14) ($nXd $nY 1) simpleGrading ($gXd $gY 1)
+);
+
+boundary
+(
+    inlet   { type patch; faces ((0 8 12 4)); }
+    outlet  { type patch; faces ((3 7 15 11)); }
+    top     { type patch; faces ((4 12 13 5) (5 13 14 6) (6 14 15 7)); }
+    front   { type symmetryPlane; faces ((0 1 9 8)); }     // y = 0 ahead of the plate
+    plate   { type wall; faces ((1 2 10 9)); }
+    wake    { type symmetryPlane; faces ((2 3 11 10)); }   // y = 0 behind the plate
+    frontAndBack
+    {
+        type empty;
+        faces ((0 4 5 1) (1 5 6 2) (2 6 7 3) (8 9 13 12) (9 10 14 13) (10 11 15 14));
+    }
+);

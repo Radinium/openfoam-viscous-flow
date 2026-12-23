@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P36: Rotating disk (von Kármán)</title>
+<!--@HEAD@-->
+</head>
+<body>
+<main>
+
+<h1>P36: Rotating disk (von Kármán)</h1>
+<p class="goal">Goal: a large disk spins in fluid that is at rest far away. It drags the fluid round, flings it outwards, and draws fluid down onto itself. Reduce the Navier-Stokes equations to three ODEs, solve them, and verify the profiles, the wall gradients, the pumping rate and the torque with an axisymmetric OpenFOAM case on five meshes.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Why a similarity solution exists</h3>
+<p>Disk at $z = 0$ turning at $\Omega$; fluid above it, at rest far away. On the disk the speed is $\Omega r$, proportional to $r$, and there is no other length in the problem except the viscous one, $\sqrt{\nu/\Omega}$. So try velocities proportional to $r$ in the plane and independent of $r$ along the axis, all depending on $z$ only through $\zeta = z\sqrt{\Omega/\nu}$:</p>
+$$v_r = r\Omega F(\zeta), \qquad v_\theta = r\Omega G(\zeta), \qquad v_z = \sqrt{\nu\Omega}\,H(\zeta), \qquad p = p_0 + \rho\nu\Omega\,P(\zeta).$$
+<p>Put them into the axisymmetric Navier-Stokes equations. Every term in the radial and azimuthal equations comes out as $r$ times a function of $\zeta$, so $r$ cancels; the pressure has no $r$-dependence, so it drops out of the radial equation. What is left is an exact reduction, not an approximation:</p>
+$$2F + H' = 0, \qquad F'' = F^2 - G^2 + HF', \qquad G'' = 2FG + HG', \qquad P' = H'' - HH' .$$
+<p>Boundary conditions: no slip and no penetration on the disk, $F(0) = 0$, $G(0) = 1$, $H(0) = 0$; still fluid far away, $F(\infty) = G(\infty) = 0$. ($H(\infty)$ is not prescribed: it comes out of the solution.) The pressure follows by integration: $P = H' - H^2/2 = -2F - H^2/2$ with $P(0) = 0$.</p>
+
+<h3>What the numbers mean</h3>
+<table>
+  <tr><th>Quantity</th><th>Value</th><th>Meaning</th></tr>
+  <tr><td>$F'(0)$</td><td class="num">0.5102</td><td>radial wall shear $\tau_{zr} = \mu r\Omega\sqrt{\Omega/\nu}\,F'(0)$, pushing the fluid out</td></tr>
+  <tr><td>$G'(0)$</td><td class="num">−0.6159</td><td>swirl wall shear: the drag torque, $M = -\pi\rho R^4\sqrt{\nu\Omega^3}\,G'(0)/2$ per face</td></tr>
+  <tr><td>$H(\infty)$</td><td class="num">−0.8845</td><td>axial inflow far above: the disk is a pump. One face draws $Q = \pi R^2\,0.8845\sqrt{\nu\Omega}$</td></tr>
+  <tr><td>$P(\infty)$</td><td class="num">−0.391</td><td>pressure far above is lower than on the disk by $0.391\rho\nu\Omega$</td></tr>
+</table>
+<p>The boundary layer has a constant thickness, about $5\sqrt{\nu/\Omega}$, the same at every radius. The fluid spirals outwards near the disk ($F &gt; 0$), and to feed that outflow fluid comes straight down the axis. The ODEs are solved here with <code>scipy.integrate.solve_bvp</code> on $0 \le \zeta \le 30$ (tolerance $10^{-10}$).</p>
+
+<h2>2. Try it</h2>
+<p>Left: the profiles in your units. Middle: a fluid particle released at height $z$ above the disk, seen from above. It spirals out at the fixed angle $\arctan(F/G)$ to the circle. Right: side view of the boundary layer and the pumped flow.</p>
+<div class="play">
+  <div>
+    <div class="two">
+      <canvas id="tprof"></canvas>
+      <canvas id="top"></canvas>
+    </div>
+    <canvas id="side" style="margin-top:12px"></canvas>
+  </div>
+  <div class="panel">
+    <label>Spin $\Omega$ = <b id="omo"></b></label><input id="om" type="range" min="-1" max="3" step="0.01" value="1.5">
+    <label>Viscosity $\nu$ = <b id="nuo"></b></label><input id="nu" type="range" min="-6" max="-3" step="0.01" value="-6">
+    <label>Disk radius $R$ = <b id="Ro"></b></label><input id="R" type="range" min="0.02" max="0.5" step="0.01" value="0.1">
+    <label>Particle height $z/\sqrt{\nu/\Omega}$ = <b id="zo"></b></label><input id="zp" type="range" min="0.1" max="6" step="0.1" value="1">
+    <button id="pause">Pause</button>
+    <div class="readout" id="ro" style="font-size:.78rem;white-space:pre-wrap;overflow-wrap:anywhere"></div>
+  </div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+  <tr><th>Item</th><th>Choice</th></tr>
+  <tr><td>Solver</td><td><code>simpleFoam</code>, laminar (OpenFOAM ESI v2412), steady</td></tr>
+  <tr><td>Domain</td><td>5° axisymmetric <code>wedge</code> around the $z$ axis, $0 \le r \le R = 0.1$ m, $0 \le z \le Z = 0.12$ m; one block whose $\theta$ edge collapses onto the axis (prism cells at $r = 0$)</td></tr>
+  <tr><td>Flow</td><td>$\Omega$ = 1 rad/s, $\nu = 10^{-4}$ m²/s: length scale $\sqrt{\nu/\Omega}$ = 10 mm, so $Z$ is $\zeta = 12$; $\Omega R^2/\nu = 100$</td></tr>
+  <tr><td>Disk</td><td><code>rotatingWallVelocity</code>, $\Omega$ = 1 rad/s about $z$; pressure <code>fixedFluxPressure</code></td></tr>
+  <tr><td>Outer edge $r = R$</td><td>stands in for the rest of the infinite disk: <code>timeVaryingMappedFixedValue</code> with the exact $(r\Omega F, r\Omega G, \sqrt{\nu\Omega}H)$ (from <code>post/p36_boundary_data.py</code>); pressure <code>fixedFluxPressure</code></td></tr>
+  <tr><td>Top $z = Z$</td><td>open: $p = \rho\nu\Omega P(12)$ fixed, <code>pressureInletOutletVelocity</code>, so the inflow rate is whatever the disk pumps (and $v_r = v_\theta = 0$ there)</td></tr>
+  <tr><td>Reference</td><td>Because the top patch sets $F = G = 0$ at $\zeta = 12$, the case is compared with the same ODEs solved with $F(12) = G(12) = 0$: the exact solution of the truncated problem. It differs from the infinite-domain one by about $10^{-5}$ ($G'(0)$ = −0.615920 vs −0.615922, $H(12)$ = −0.8840 vs $H(\infty)$ = −0.8845), which would otherwise show up as an error floor on the fine meshes.</td></tr>
+  <tr><td>Mesh</td><td>$n_r$ = 8, 16, 32, 64, 128 radial cells (uniform), $n_z = 3n_r$ axial cells graded 20:1 towards the disk; 192 to 49 152 cells</td></tr>
+  <tr><td>Post</td><td>$F, G, H$ at every cell from $(v_r, v_\theta, v_z)$; $F'(0)$, $G'(0)$ from a quadratic through the wall value and the first two cells of each column; torque by summing $r\,\tau_{z\theta}$ over the disk faces</td></tr>
+</table>
+<div class="box trap"><b>Two set-up details.</b> (1) The block must be ordered so that $r \times z$ points along $+\theta$, or <code>blockMesh</code> reports inward-pointing faces. (2) <code>timeVaryingMappedFixedValue</code> triangulates its points: points on a single vertical line are collinear and fail, so the profile is given on the two wedge edges ($\theta = \pm2.5°$), and the face centres sit exactly halfway between them.</div>
+
+<h2>4. Comparison</h2>
+<div class="ctl"><label>Mesh:</label><select id="cmesh"></select>
+<label>Quantity:</label><select id="cq"><option value="F">F (radial)</option><option value="G" selected>G (swirl)</option><option value="H">H (axial)</option><option value="Pi">P (pressure)</option></select></div>
+<div class="two">
+  <canvas id="cmp"></canvas>
+  <canvas id="cerr"></canvas>
+</div>
+<p style="font-size:.9rem;color:#59636e">OpenFOAM values from the column of cells at $r = R/2$. Exact $F, G, H, P$ are the same at every radius; OpenFOAM's agree across the disk too, apart from the first few columns at the axis, where the wedge cells are degenerate.</p>
+<h3>Grid convergence</h3>
+<canvas id="conv" style="max-width:640px"></canvas>
+<div id="ctab" style="font-size:.88rem"></div>
+<div class="box" id="cbox"></div>
+
+<h2>5. Exercises</h2>
+<div class="ex"><b>E1.</b> A 300 mm diameter disk spins at 600 rpm in water ($\nu = 10^{-6}$ m²/s, $\rho$ = 1000 kg/m³), wetted on both faces. Find the boundary-layer thickness, the torque and power to drive it, and the flow it pumps. Is it still laminar ($Re = \Omega R^2/\nu$ below about $2\times10^5$)?
+<details><summary>Answer</summary><p>$\Omega = 62.8$ rad/s, $R$ = 0.15 m. $\sqrt{\nu/\Omega}$ = 0.126 mm, so $\delta \approx 5\sqrt{\nu/\Omega}$ = <b>0.63 mm</b>. Torque, both faces: $M = \pi\rho R^4\sqrt{\nu\Omega^3}\times0.6159 = \pi\times1000\times5.06\times10^{-4}\times0.498\times0.6159$ = <b>0.488 N·m</b>; power $M\Omega$ = <b>30.6 W</b>. Pumping, both faces: $Q = 2\pi R^2\times0.8845\sqrt{\nu\Omega} = 2\pi\times0.0225\times0.8845\times7.93\times10^{-3}$ = <b>9.9×10⁻⁴ m³/s</b> (about 59 L/min). $Re = 62.8\times0.0225/10^{-6} = 1.4\times10^6$: <b>turbulent</b> over the outer part, so the laminar numbers only hold inside $r \approx 56$ mm.</p></details></div>
+<div class="ex"><b>E2.</b> Show from the ODEs that $H(\infty) = -2\int_0^\infty F\,d\zeta$, and explain it as a mass balance on a cylinder of radius $r$ above the disk.
+<details><summary>Answer</summary><p>Integrate $H' = -2F$ from 0 to ∞ with $H(0) = 0$. Mass balance: radial outflow through the side of the cylinder, $2\pi r\int_0^\infty v_r\,dz = 2\pi r^2\Omega\sqrt{\nu/\Omega}\int F\,d\zeta$, must equal the inflow through the top, $\pi r^2\sqrt{\nu\Omega}\,(-H(\infty))$. Both are proportional to $r^2$, which is why one constant $H(\infty)$ can feed every radius.</p></details></div>
+<div class="ex"><b>E3.</b> Why does the radial velocity reach a maximum ($F_{max} \approx 0.18$ at $\zeta \approx 0.9$) instead of being largest on the disk? What drives the outflow?
+<details><summary>Answer</summary><p>On the disk $v_r = 0$ (no slip). Just above it the fluid still rotates almost with the disk ($G \approx 1$), and the centrifugal term $G^2$ in $F'' = F^2 - G^2 + HF'$ has no matching inward pressure gradient (the pressure is independent of $r$), so it pushes fluid out. Further up the swirl decays ($G \to 0$), the push fades and $F \to 0$. The maximum sits where the push from the swirl and the viscous drag from the wall and from the still fluid above balance.</p></details></div>
+
+<h2>6. Takeaways</h2>
+<ul id="take">
+  <li><b>Matches:</b> the three von Kármán profiles, the pumping rate and the drag torque, from a full Navier-Stokes solve on a 5° wedge; second order away from the axis.</li>
+  <li><b>Compare like with like:</b> a domain cut at $\zeta = 12$ is a slightly different problem. Solving the ODEs with the same top condition removed a $10^{-5}$ error floor.</li>
+  <li><b>Watch out:</b> wall gradients from cell values are first order (use Richardson or the solver's own flux); a wedge axis gives degenerate cells where errors converge slowly; compare the torque with the exact stress integrated over the same faceted disk.</li>
+</ul>
+
+<footer>P36 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: all controls run in your browser; MathJax is loaded from cdnjs for the equations. This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com, and owner of the OPENFOAM® and OpenCFD® trade marks.</footer>
+</main>
+
+<script>
+/*@MINIPLOT@*/
+</script>
+<script>
+/*@DATA:exact@*/
+/*@DATA:book@*/
+/*@DATA:prof@*/
+/*@DATA:conv@*/
+/*@DATA:consts@*/
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const Z = exact.zeta;
+  function at(arr, z) { if (z >= Z[Z.length - 1]) return arr[arr.length - 1];
+    const t = z / (Z[1] - Z[0]), i = Math.floor(t); return arr[i] + (arr[i + 1] - arr[i]) * (t - i); }
+  let paused = false, ang = 0, path = [], pr = 0.15;
+  const P = () => { const Om = Math.pow(10, +$("om").value) * 2 * Math.PI / 60, nu = Math.pow(10, +$("nu").value), R = +$("R").value;
+    return { Om, nu, R, L: Math.sqrt(nu / Om), zp: +$("zp").value }; };
+  function drawPlots() {
+    const p = P();
+    $("omo").textContent = (Math.pow(10, +$("om").value)).toFixed(1) + " rpm (" + p.Om.toFixed(3) + " rad/s)";
+    $("nuo").textContent = p.nu.toExponential(2) + " m²/s";
+    $("Ro").textContent = (p.R * 1000).toFixed(0) + " mm";
+    $("zo").textContent = p.zp.toFixed(1) + " (z = " + (p.zp * p.L * 1000).toFixed(3) + " mm)";
+    const zz = Z.filter(z => z <= 8);
+    const vals = zz.flatMap(z => [p.R / 2 * p.Om * at(exact.F, z), p.R / 2 * p.Om * at(exact.G, z), Math.sqrt(p.nu * p.Om) * at(exact.H, z)]).map(v => 1000 * v);
+    const xa = Math.min(...vals), xb = Math.max(...vals);
+    MP.plot($("tprof"), { aspect: 1.0, title: "profiles at r = R/2", xlabel: "velocity [mm/s]", ylabel: "z [mm]",
+      series: [{ x: zz.map(z => 1000 * p.R / 2 * p.Om * at(exact.F, z)), y: zz.map(z => 1000 * z * p.L), label: "v_r" },
+               { x: zz.map(z => 1000 * p.R / 2 * p.Om * at(exact.G, z)), y: zz.map(z => 1000 * z * p.L), label: "v_θ" },
+               { x: zz.map(z => 1000 * Math.sqrt(p.nu * p.Om) * at(exact.H, z)), y: zz.map(z => 1000 * z * p.L), label: "v_z" },
+               { x: [xa, xb], y: [1000 * p.zp * p.L, 1000 * p.zp * p.L], color: "#8c959f", dash: [3, 3], width: 1 }],
+      xlim: undefined, legendPos: "tr" });
+    const Re = p.Om * p.R * p.R / p.nu, M1 = -Math.PI / 2 * 1000 * Math.pow(p.R, 4) * Math.sqrt(p.nu * Math.pow(p.Om, 3)) * book.Gp0;
+    const Q1 = Math.PI * p.R * p.R * (-book.Hinf) * Math.sqrt(p.nu * p.Om), F = at(exact.F, p.zp), G = at(exact.G, p.zp);
+    $("ro").textContent = "sqrt(nu/Omega) = " + (p.L * 1000).toFixed(3) + " mm\nBL thickness ~ " + (5 * p.L * 1000).toFixed(2) + " mm\nRe = Omega R²/nu = " + Re.toExponential(2) +
+      (Re > 2e5 ? "  (turbulent!)" : "  (laminar)") + "\ntorque, one face (water) = " + M1.toExponential(3) + " N·m\npower = " + (M1 * p.Om).toExponential(3) + " W\npumped, one face = " +
+      (Q1 * 6e4).toExponential(3) + " L/min\nspiral angle at z: " + (Math.atan2(F, G) * 180 / Math.PI).toFixed(1) + "° outwards";
+    path = []; pr = 0.15; ang = 0;
+  }
+  function drawTop() {
+    const cv = $("top"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = W;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; }
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2, s = 0.45 * W;
+    c.fillStyle = "#f1f3f5"; c.beginPath(); c.arc(cx, cy, s, 0, 2 * Math.PI); c.fill(); c.strokeStyle = "#8c959f"; c.stroke();
+    c.strokeStyle = "#cf222e"; c.lineWidth = 2; for (let k = 0; k < 4; k++) { const a = ang * 0 + k * Math.PI / 2 + (drawTop.disk || 0);
+      c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + s * Math.cos(a), cy - s * Math.sin(a)); c.stroke(); }
+    c.lineWidth = 1.5; c.strokeStyle = "#1f6feb"; c.beginPath();
+    path.forEach((q, i) => { const x = cx + q[0] * s * Math.cos(q[1]), y = cy - q[0] * s * Math.sin(q[1]); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
+    const q = path[path.length - 1]; if (q) { c.fillStyle = "#1f6feb"; c.beginPath(); c.arc(cx + q[0] * s * Math.cos(q[1]), cy - q[0] * s * Math.sin(q[1]), 4, 0, 2 * Math.PI); c.fill(); }
+    c.fillStyle = "#1f2328"; c.font = "12px system-ui"; c.fillText("top view: particle at fixed z (blue), disk (red spokes)", 6, 14);
+  }
+  function drawSide() {
+    const cv = $("side"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = Math.round(W * 0.32);
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; }
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const base = H - 18, zs = (H - 30) / 8;      // 8 viscous lengths shown
+    c.fillStyle = "#57606a"; c.fillRect(20, base, W - 40, 6);
+    for (let k = 0; k <= 16; k++) for (const sgn of [-1, 1]) {
+      const rx = k / 16, x = W / 2 + sgn * rx * (W / 2 - 30);
+      for (let j = 1; j <= 7; j++) { const z = j * 1.1, u = rx * 1.2 * at(exact.F, z) * sgn, w = 0.25 * at(exact.H, z);
+        const y = base - z * zs, L = 70; c.strokeStyle = "rgba(31,111,235,0.55)"; c.beginPath(); c.moveTo(x, y); c.lineTo(x + L * u, y - L * w * -1 * -1); c.stroke(); }
+    }
+    c.fillStyle = "#1f2328"; c.font = "12px system-ui"; c.fillText("side view: in-plane (v_r, v_z) arrows; fluid comes down the axis and leaves sideways near the disk", 6, 14);
+  }
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused) { const p = P(), F = at(exact.F, p.zp), G = at(exact.G, p.zp);
+      drawTop.disk = (drawTop.disk || 0) + 1.2 * dt;
+      pr *= Math.exp(1.2 * F * dt); ang += 1.2 * G * dt; path.push([pr, ang]); if (path.length > 2000) path.shift();
+      if (pr > 1) { pr = 0.15; path = []; } }
+    drawTop(); requestAnimationFrame(tick);
+  }
+  ["om", "nu", "R", "zp"].forEach(id => $(id).addEventListener("input", () => { drawPlots(); drawSide(); }));
+  $("pause").addEventListener("click", () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; });
+
+  // ---------- comparison ----------
+  const meshes = Object.keys(prof).sort((a, b) => a - b);
+  meshes.forEach((m, i) => { const o = document.createElement("option"); o.value = m; o.textContent = "n_r = " + m + " (" + m * m * 3 + " cells)"; if (i === 1) o.selected = true; $("cmesh").appendChild(o); });
+  function drawCmp() {
+    const m = $("cmesh").value, q = $("cq").value, d = prof[m];
+    MP.plot($("cmp"), { aspect: 0.85, title: q + "(ζ), n_r = " + m, xlabel: "ζ = z √(Ω/ν)", ylabel: q,
+      series: [{ x: exact.zeta, y: exact[q], color: "#1f2328", label: "exact (ODE)" }, { x: d.zeta, y: d[q], mode: "dots", r: 2.4, color: "#cf222e", label: "OpenFOAM, r = R/2" }] });
+    MP.plot($("cerr"), { aspect: 0.85, title: "error at r = R/2", xlabel: "ζ", ylabel: q + " − exact", hlines: [0],
+      series: meshes.map(mm => ({ x: prof[mm].zeta, y: prof[mm][q].map((v, i) => v - at(exact[q], prof[mm].zeta[i])), label: "n_r = " + mm })) });
+  }
+  function drawConv() {
+    const h = conv.nr.map(n => 1 / n), ab = a => a.map(v => v == null ? null : Math.abs(v));
+    const y0 = conv.L2_G[0];
+    MP.plot($("conv"), { aspect: 0.65, xlog: true, ylog: true, title: "errors vs mesh size", xlabel: "1/n_r [-]", ylabel: "[-]", legendPos: "br",
+      series: [{ x: h, y: conv.L2_F, mode: "both", label: "L2 v_r / ΩR" }, { x: h, y: conv.L2_G, mode: "both", label: "L2 v_θ / ΩR" },
+               { x: h, y: conv.L2_H, mode: "both", label: "L2 v_z / √(νΩ)" }, { x: h, y: conv.L2far_Pi, mode: "both", label: "L2 P, R/4 < r < 0.9R" },
+               { x: h, y: ab(conv.err_Fp0), mode: "both", label: "|F'(0) error| (fit)" }, { x: h, y: ab(conv.Gp0.map(g => g - exact.Gp0)), mode: "both", label: "|G'(0) error| (fit)" },
+               { x: h, y: ab(conv.err_torque), mode: "both", label: "|torque rel. error|" },
+               { x: h, y: h.map(v => y0 * Math.pow(v / h[0], 2)), color: "#8c959f", dash: [4, 4], width: 1, label: "slope 2" }] });
+    const x = v => v == null ? "–" : v.toExponential(2), o = v => v == null ? "–" : v.toFixed(2), f4 = v => v.toFixed(4);
+    let t = "<table><tr><th>n_r × n_z</th><th>L2 v_r</th><th>L2 v_θ</th><th>order</th><th>L2 v_z</th><th>F'(0)</th><th>G'(0)</th><th>H at top</th><th>torque rel. err</th></tr>";
+    conv.nr.forEach((n, i) => t += `<tr><td class="num">${n} × ${conv.nz[i]}</td><td class="num">${x(conv.L2_F[i])}</td><td class="num">${x(conv.L2_G[i])}</td><td class="num">${o(conv.p_L2_G[i])}</td><td class="num">${x(conv.L2_H[i])}</td>` +
+      `<td class="num">${f4(conv.Fp0[i])}</td><td class="num">${f4(conv.Gp0[i])}</td><td class="num">${f4(conv.Hinf[i])}</td><td class="num">${x(conv.err_torque[i])}</td></tr>`);
+    t += `<tr><td>exact</td><td></td><td></td><td></td><td></td><td class="num">${f4(exact.Fp0)}</td><td class="num">${f4(exact.Gp0)}</td><td class="num">${f4(exact.Htop)}</td><td class="num">0</td></tr>`;
+    $("ctab").innerHTML = t + "</table>";
+    const last = conv.nr.length - 1, i64 = conv.nr.indexOf(64), k = i64 >= 0 ? i64 : last, pc = v => (100 * Math.abs(v)).toFixed(v && Math.abs(v) < 1e-3 ? 3 : 2) + "%";
+    $("cbox").innerHTML = `<p><b>Reading the results</b> (orders from n<sub>r</sub> = ${conv.nr[k - 1]} to ${conv.nr[k]}).</p><ul>` +
+      `<li><b>Swirl</b> $v_\\theta$: $L_2$ error ${x(conv.L2_G[k])} of $\\Omega R$, order ${o(conv.p_L2_G[k])}.</li>` +
+      `<li><b>Radial and axial</b> velocities: order ${o(conv.p_L2far_F[k])} and ${o(conv.p_L2far_H[k])} away from the axis. The prism cells on the axis converge more slowly, which pulls the all-cell orders down (${o(conv.p_L2_F[k])}, ${o(conv.p_L2_H[k])}).</li>` +
+      `<li><b>Pressure</b> $P$: order ${o(conv.p_L2far_Pi[k])} for $R/4 < r < 0.9R$. Next to the axis and the outer patch it is only first order (all cells: ${o(conv.p_L2_Pi[k])}).</li>` +
+      `<li><b>Wall gradients</b> from a quadratic through the wall and two cells are first order: $F'(0)$ = ${f4(conv.Fp0[k])} (${pc(conv.err_Fp0[k] / exact.Fp0)} high). Richardson on the last two meshes gives ${f4(conv.Fp0_rich[k])} (exact ${f4(exact.Fp0)}). $G'(0)$ is much less sensitive: the fit gives ${f4(conv.Gp0[k])}, ${pc((conv.Gp0[k] - exact.Gp0) / exact.Gp0)} off.</li>` +
+      `<li><b>Torque</b> summed over the disk faces: ${pc(conv.err_torque[k])} off the exact torque on the same faceted disk, order ${o(conv.p_err_torque[k])}.</li>` +
+      `<li><b>Pumping</b>: $H$ in the top cells ${f4(conv.Hinf[k])} against ${f4(exact.Htop)} for the truncated domain ($H(\\infty)$ = ${f4(book.Hinf)}).</li>` +
+      (last > k ? `<li><b>Error floor at n<sub>r</sub> = ${conv.nr[last]}:</b> the field errors stop falling at about ${x(conv.L2far_G[last])} of $\\Omega R$ (swirl, away from the axis), so the orders above come from the coarser pair. The floor is a few parts per million of the disk speed. Its source is not pinned down: candidates are the linear interpolation of the mapped outer profile and the last digits of the steady solve (residuals $10^{-11}$, and the solution still drifted by $3\\times10^{-6}$ m/s RMS between iterations 7 000 and 16 000).</li>` : "") + `</ul>`;
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$("cbox")]);
+  }
+  $("cmesh").addEventListener("change", drawCmp); $("cq").addEventListener("change", drawCmp);
+  function all() { drawPlots(); drawSide(); drawCmp(); drawConv(); }
+  window.addEventListener("resize", all);
+  all(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
