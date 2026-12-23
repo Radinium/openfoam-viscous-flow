@@ -154,3 +154,7 @@ p27:
 	$(MAKE) p27-post
 p27-post:
 	$(PY) post/p27_post.py
+# P40 momentum integral with transpiration (no OpenFOAM): exact BL solve + page build
+p40:
+	$(PY) post/p40_post.py
+	$(PY) post/p40_build_page.py
