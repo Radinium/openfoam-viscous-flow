@@ -1,0 +1,27 @@
+{
+  "solver": "simpleFoam (laminar, SIMPLEC, linearUpwind), OpenFOAM ESI v2412",
+  "Re_L": 99999.99999999999,
+  "levels_N": [
+    100,
+    200,
+    400
+  ],
+  "finest_N": 400,
+  "finest_cells": 120000,
+  "CD_finest": 0.004303431686720572,
+  "CD_richardson": 0.0043051709225185066,
+  "CD_observed_order": 1.8279394431557223,
+  "CD_blasius": 0.004200229984833409,
+  "CD_blasius_te": 0.004312401254745412,
+  "CD_rich_rel_blasius": 0.024984569431680814,
+  "CD_rich_rel_te": -0.00167663716796973,
+  "cf_sqrtRex_maxrel_0p1_0p9": 0.008186392580764812,
+  "cf_sqrtRex_rel_x0p5": 0.0018969786378211229,
+  "dstar_rel_x0p5": 0.0005009641697120149,
+  "theta_rel_x0p5": -0.0008669139922756752,
+  "H_x0p5": 2.59464825576994,
+  "Ue_x0p5": 1.0048274759683815,
+  "profile_maxerr_x0p5": 0.0006612840560191735,
+  "tall_domain_CD_change": -0.0010191831367102333,
+  "tall_domain_Ue_x0p5": 1.0046740278773518
+}

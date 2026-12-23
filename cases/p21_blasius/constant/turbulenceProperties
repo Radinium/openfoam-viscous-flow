@@ -1,0 +1,13 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P21: Blasius flat plate, delta, delta*, theta, Cf, CD (simpleFoam, OpenFOAM
+  ESI v2412). Same layout as cases/p20_flat_plate, run at Re_L = 1e5.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties;
+}
+
+simulationType  laminar;

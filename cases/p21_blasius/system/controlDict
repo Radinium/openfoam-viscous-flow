@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P21: Blasius flat plate, delta, delta*, theta, Cf, CD (simpleFoam, OpenFOAM
+  ESI v2412). Same layout as cases/p20_flat_plate, run at Re_L = 1e5.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     simpleFoam;
+startFrom       latestTime;     // resumes after an interrupted run
+startTime       0;
+stopAt          endTime;
+endTime         20000;          // iterations; residualControl stops it earlier
+deltaT          1;
+writeControl    timeStep;
+writeInterval   200;            // with purgeWrite 1: keep only the latest
+purgeWrite      1;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   8;
+runTimeModifiable false;
+
+functions
+{
+    wallShearStress
+    {
+        type            wallShearStress;
+        libs            (fieldFunctionObjects);
+        patches         (plate);
+        writeControl    writeTime;
+        log             false;
+    }
+}
