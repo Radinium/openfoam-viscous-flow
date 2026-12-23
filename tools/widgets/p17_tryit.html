@@ -1,0 +1,56 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+ <label>frequency f [Hz] <input id="p17-f" type="range" min="-1" max="2" step="0.05" value="0"> <span id="p17-f-v"></span></label>
+ <label>log<sub>10</sub>&nbsp;&nu; [m²/s] <input id="p17-nu" type="range" min="-6" max="-1" step="0.25" value="-2"> <span id="p17-nu-v"></span></label>
+ <label>phase &omega;t / 2&pi; <input id="p17-ph" type="range" min="0" max="1" step="0.01" value="0"> <span id="p17-ph-v"></span></label>
+ <button id="p17-play" type="button">play</button>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p17-c1" style="width:45%;min-width:280px;height:330px"></canvas>
+ <canvas id="p17-c2" style="width:55%;min-width:300px;height:330px"></canvas>
+</div>
+<canvas id="p17-c3" style="width:100%;height:280px"></canvas>
+<div id="p17-out" style="font-family:monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  let timer = null;
+  function draw() {
+    const fr = Math.pow(10, +$("p17-f").value), w = 2 * Math.PI * fr, nu = Math.pow(10, +$("p17-nu").value), ph = +$("p17-ph").value;
+    const k = Math.sqrt(w / (2 * nu)), d = 1 / k, Y = 6 * d, wt = 2 * Math.PI * ph;
+    $("p17-f-v").textContent = fr.toPrecision(3); $("p17-nu-v").textContent = nu.toExponential(2); $("p17-ph-v").textContent = ph.toFixed(2);
+    const ys = [], u = [], ep = [], em = [];
+    for (let i = 0; i <= 300; i++) { const y = Y * i / 300; ys.push(y / d); u.push(Math.exp(-k * y) * Math.cos(wt - k * y)); ep.push(Math.exp(-k * y)); em.push(-Math.exp(-k * y)); }
+    mp.plot($("p17-c1"), {xlabel: "u / U0", ylabel: "k y = y / sqrt(2 nu/omega)", xlim: [-1.05, 1.05], ylim: [0, 6],
+      series: [{x: u, y: ys, color: "#1f77b4", width: 2.5, label: "u(y) at this phase"},
+               {x: ep, y: ys, color: "#999", dash: [4, 4], width: 1, label: "envelope exp(-ky)"}, {x: em, y: ys, color: "#999", dash: [4, 4], width: 1},
+               {x: [-1.05, 1.05], y: [Math.log(100), Math.log(100)], color: "#d62728", dash: [2, 3], width: 1, label: "1% depth, ky = 4.6"}]});
+    const ts = [], up = [], tw = [], ud = []; for (let i = 0; i <= 400; i++) { const p = 2 * i / 400; ts.push(p); const a = 2 * Math.PI * p;
+      up.push(Math.cos(a)); tw.push((Math.sin(a) - Math.cos(a)) / Math.SQRT2); ud.push(Math.exp(-1) * Math.cos(a - 1)); }
+    mp.plot($("p17-c2"), {xlabel: "omega t / 2 pi", ylabel: "normalised", xlim: [0, 2], ylim: [-1.1, 1.1],
+      series: [{x: ts, y: up, color: "#222", label: "plate velocity u/U0"},
+               {x: ts, y: tw, color: "#d62728", label: "wall shear tau_w / (sqrt2 mu U0 k)"},
+               {x: ts, y: ud, color: "#1f77b4", dash: [5, 4], label: "u/U0 at ky = 1"},
+               {x: [ph, ph + 1], y: [Math.cos(wt), Math.cos(wt)], mode: "dots", color: "#222", r: 4},
+               {x: [ph, ph + 1], y: [(Math.sin(wt) - Math.cos(wt)) / Math.SQRT2, (Math.sin(wt) - Math.cos(wt)) / Math.SQRT2], mode: "dots", color: "#d62728", r: 4}]});
+    const fs = [], dn = [], dw = [], da = []; for (let l = -1; l <= 2.0001; l += 0.05) { const q = Math.pow(10, l), ww = 2 * Math.PI * q; fs.push(q);
+      dn.push(1e3 * Math.sqrt(2 * nu / ww)); dw.push(1e3 * Math.sqrt(2e-6 / ww)); da.push(1e3 * Math.sqrt(3e-5 / ww)); }
+    mp.plot($("p17-c3"), {xlabel: "frequency f [Hz]", ylabel: "penetration depth 1/k [mm]", logx: true, logy: true, xlim: [0.1, 100],
+      series: [{x: fs, y: dn, color: "#1f77b4", width: 2.5, label: "current nu = " + nu.toExponential(1) + " m²/s"},
+               {x: fs, y: dw, color: "#2ca02c", dash: [5, 4], label: "water, nu = 1e-6"}, {x: fs, y: da, color: "#9467bd", dash: [5, 4], label: "air, nu = 1.5e-5"},
+               {x: [fr], y: [d * 1e3], mode: "dots", color: "#d62728", r: 5, label: "current f"}]});
+    const mu = nu * 1000;
+    $("p17-out").textContent = `k = sqrt(omega/2nu) = ${k.toPrecision(4)} 1/m:  penetration depth 1/k = ${(d * 1e3).toPrecision(4)} mm,  1% depth = ${(4.605 * d * 1e3).toPrecision(4)} mm,  wavelength 2 pi/k = ${(2 * Math.PI * d * 1e3).toPrecision(4)} mm\n` +
+      `wave speed omega/k = ${(w / k).toPrecision(3)} m/s;  tau_w lags the plate velocity by 135 deg (the drag on the plate, -tau_w, leads it by 45 deg);  amplitude sqrt2 mu U0 k = ${(Math.SQRT2 * mu * k).toPrecision(3)} Pa per m/s (water-like rho = 1000)`;
+  }
+  ["p17-f", "p17-nu", "p17-ph"].forEach(id => $(id).addEventListener("input", draw));
+  $("p17-play").addEventListener("click", () => {
+    if (timer) { clearInterval(timer); timer = null; $("p17-play").textContent = "play"; return; }
+    $("p17-play").textContent = "pause";
+    timer = setInterval(() => { $("p17-ph").value = ((+$("p17-ph").value + 0.01) % 1).toFixed(2); draw(); }, 40);
+  });
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>

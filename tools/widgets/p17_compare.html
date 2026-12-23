@@ -1,0 +1,43 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<b>Interactive:</b> left, the periodic state on a chosen mesh and phase; right, the start-up from rest (n_y = 128) against the periodic solution.<br>
+<label>mesh <select id="p17c-m"></select></label>
+<label style="margin-left:14px">phase <input id="p17c-p" type="range" min="0" max="7" step="1" value="0"> <span id="p17c-p-v"></span></label>
+<label style="margin-left:14px">time since start <input id="p17c-t" type="range" min="0" max="79" step="1" value="3"> <span id="p17c-t-v"></span></label>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p17c-a" style="width:50%;min-width:280px;height:330px"></canvas>
+ <canvas id="p17c-b" style="width:50%;min-width:280px;height:330px"></canvas>
+</div>
+<div id="p17c-out" style="font-family:monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  const D = /*@include results/p17/web.json@*/;
+  const NU = 0.01, W = 2 * Math.PI, K = Math.sqrt(W / (2 * NU));
+  const ex = (y, t) => Math.exp(-K * y) * Math.cos(W * t - K * y);
+  const ks = Object.keys(D.meshes).sort((a, b) => a - b);
+  ks.forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = "n_y = " + k; $("p17c-m").appendChild(o); });
+  $("p17c-m").value = ks[0];
+  const yy = []; for (let i = 0; i <= 200; i++) yy.push(0.4 * i / 200);
+  function draw() {
+    const M = D.meshes[$("p17c-m").value], j = +$("p17c-p").value, t = D.phases[j];
+    $("p17c-p-v").textContent = "t = " + t + " s";
+    const err = M.u[j].map((u, i) => Math.abs(u - ex(M.y[i], t))), emax = Math.max(...err);
+    mp.plot($("p17c-a"), {xlabel: "u / U0", ylabel: "y [m]", xlim: [-1.05, 1.05], ylim: [0, 0.4],
+      series: [{x: yy.map(y => ex(y, t)), y: yy, color: "#222", label: "exact periodic"},
+               {x: M.u[j], y: M.y, mode: "dots", hollow: true, color: "#1f77b4", label: "icoFoam, n_y = " + $("p17c-m").value}]});
+    const R = D.rest, m = +$("p17c-t").value, tr = R.t[m];
+    $("p17c-t-v").textContent = tr.toFixed(3) + " s";
+    const dif = R.u[m].map((u, i) => Math.abs(u - ex(R.y[i], tr))), dmax = Math.max(...dif);
+    mp.plot($("p17c-b"), {xlabel: "u / U0", ylabel: "y [m]", xlim: [-1.05, 1.05], ylim: [0, 0.4],
+      series: [{x: yy.map(y => ex(y, tr)), y: yy, color: "#222", dash: [5, 4], label: "periodic solution"},
+               {x: R.u[m], y: R.y, mode: "dots", hollow: true, color: "#d62728", label: "icoFoam from rest"}]});
+    $("p17c-out").textContent = `left: max |u_OF - u_exact| = ${emax.toExponential(3)} m/s\n` +
+      `right: t = ${tr.toFixed(3)} s (${(tr).toFixed(2)} periods): max |u_rest - u_periodic| = ${dmax.toExponential(3)} m/s (start-up transient decays like t^-3/2)`;
+  }
+  $("p17c-m").addEventListener("change", draw);
+  ["p17c-p", "p17c-t"].forEach(id => $(id).addEventListener("input", draw));
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
