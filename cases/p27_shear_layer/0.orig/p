@@ -1,0 +1,26 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P27: laminar free shear layer (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+#include "$FOAM_CASE/system/caseParams"
+
+// kinematic pressure; both free streams are at p = 0
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+
+boundaryField
+{
+    inletFast    { type zeroGradient; }
+    inletSlow    { type zeroGradient; }
+    outlet       { type fixedValue; value uniform 0; }
+    top          { type freestreamPressure; freestreamValue uniform 0; value uniform 0; }
+    bottom       { type freestreamPressure; freestreamValue uniform 0; value uniform 0; }
+    frontAndBack { type empty; }
+}

@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P27: laminar free shear layer (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Two blocks, split at y = 0 where the two streams meet at x = 0.
+#include "caseParams"
+
+ngy     #eval{ 1.0/$gy };
+scale 1;
+
+vertices
+(
+    (0   #eval{-$Hy} 0) ($Lx #eval{-$Hy} 0) ($Lx 0 0) (0 0 0) ($Lx $Hy 0) (0 $Hy 0)
+    (0   #eval{-$Hy} 1) ($Lx #eval{-$Hy} 1) ($Lx 0 1) (0 0 1) ($Lx $Hy 1) (0 $Hy 1)
+);
+
+blocks
+(
+    hex (0 1 2 3 6 7 8 9)   ($nx $ny 1) simpleGrading ($gx $ngy 1)   // y < 0, fine near y = 0
+    hex (3 2 4 5 9 8 10 11) ($nx $ny 1) simpleGrading ($gx $gy 1)    // y > 0, fine near y = 0
+);
+
+boundary
+(
+    inletSlow { type patch; faces ((0 6 9 3)); }
+    inletFast { type patch; faces ((3 9 11 5)); }
+    outlet    { type patch; faces ((1 2 8 7) (2 4 10 8)); }
+    bottom    { type patch; faces ((0 1 7 6)); }
+    top       { type patch; faces ((5 11 10 4)); }
+    frontAndBack { type empty; faces ((0 3 2 1) (3 5 4 2) (6 7 8 9) (9 8 10 11)); }
+);
