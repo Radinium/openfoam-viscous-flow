@@ -1,0 +1,20 @@
+#!/bin/sh
+# P18 grid study: simpleFoam on nested graded 1D meshes (cyclic in x).
+# Usage: ./Allrun [nY ...]     (default: 16 32 64 128 256)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+
+levels="${*:-16 32 64 128 256}"
+for N in $levels
+do
+    run=runs/N$(printf '%04d' "$N")
+    echo "== nY=$N  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nY .*/nY      $N;/" "$run"/system/meshParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -funcs "(writeCellCentres writeCellVolumes)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done
