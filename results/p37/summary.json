@@ -1,0 +1,19 @@
+{
+  "solver": "simpleFoam, laminar, 1D slab with gravity source (OpenFOAM ESI v2412)",
+  "V_m_s": 0.1,
+  "nu_m2_s": 0.0001,
+  "g_m_s2": 9.81,
+  "h_star_m": 0.0010096375546923045,
+  "Q_max_exact_m2_s": 6.73091703128203e-05,
+  "sweep_max_rel_err_Q": 0.00048828124912114745,
+  "sweep_Q_at_sqrt3_hstar_m2_s": -2.1346975704352422e-08,
+  "finest_nx": 128,
+  "finest_Linf_u_m_s": 7.629394910141363e-07,
+  "finest_err_Q": -1.5258789401562112e-05,
+  "finest_err_tau_solver_flux": 6.505906924303417e-13,
+  "finest_err_tau_fit": 0.0026041666672342867,
+  "order_tau_fit": 0.9999999997379854,
+  "order_Linf_u": 1.999999935181101,
+  "order_Q": 1.9999999713379748,
+  "offset_u_exact_m_s": -7.629394531366303e-07
+}

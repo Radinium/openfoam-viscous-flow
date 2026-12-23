@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P37: Film dragged up by a moving belt</title>
+<!--@HEAD@-->
+</head>
+<body>
+<main>
+
+<h1>P37: Film dragged up by a moving belt</h1>
+<p class="goal">Goal: a belt is pulled straight up out of a liquid bath and carries a film with it. Viscosity drags the liquid up, gravity pulls it down. Find the velocity profile, the net flow rate and the shear on the belt, then check them with OpenFOAM: a 1D film with gravity as a body force, six film thicknesses and five meshes.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Set-up</h3>
+<p>Belt at $x = 0$ moving up ($+y$) at speed $V$; film of constant thickness $h$; free surface at $x = h$ in contact with still air; gravity $g$ acting down. Far enough above the bath the film is uniform, so look for a <b>fully developed</b> flow: $u = u(x)$ along the belt, no velocity across it ($v = 0$), steady, laminar, constant $\rho$ and $\mu$.</p>
+
+<h3>Equations</h3>
+<p>Continuity, $\partial u/\partial y = 0$, is satisfied automatically. The convective terms vanish because $u$ does not change along the flow. Across the film the momentum equation is just hydrostatics in $x$ (nothing to balance), and along the film the pressure cannot vary: the free surface is at the same air pressure everywhere. What is left of the $y$-momentum equation is a balance between viscous diffusion and weight:</p>
+$$0 = \mu\frac{d^2u}{dx^2} - \rho g .$$
+<p>Boundary conditions: no slip on the belt, and no shear at the free surface (air drag is neglected):</p>
+$$u(0) = V, \qquad \mu\frac{du}{dx}\Big|_{x=h} = 0 .$$
+
+<h3>Solution</h3>
+<p>Integrate twice: $u = \frac{g}{2\nu}x^2 + C_1 x + C_2$. No slip gives $C_2 = V$; zero shear at $x = h$ gives $C_1 = -gh/\nu$. So</p>
+$$u(x) = V - \frac{g}{\nu}\left(hx - \frac{x^2}{2}\right).$$
+<p>The profile is a half-parabola that starts at $V$ on the belt and is flat at the surface. The surface speed and the net flow rate per unit width are</p>
+$$u_s = u(h) = V - \frac{gh^2}{2\nu}, \qquad Q = \int_0^h u\,dx = Vh - \frac{gh^3}{3\nu}.$$
+<p>The first term in $Q$ is what a rigid film moving with the belt would carry; the second is the film draining under its own weight, the same expression as a free-falling film on a fixed wall.</p>
+
+<h3>What follows from it</h3>
+<ul>
+  <li><b>Net direction.</b> $Q > 0$ (net lift) only if $h < \sqrt{3}\,h^*$, with $h^* = \sqrt{\nu V/g}$. Thicker films drain faster than the belt can lift them.</li>
+  <li><b>Most liquid lifted.</b> $dQ/dh = V - gh^2/\nu = 0$ at $h = h^*$, giving $Q_{max} = \tfrac{2}{3}Vh^*$. At that thickness the surface still moves up, at $u_s = V/2$ (since $gh^{*2}/2\nu = V/2$).</li>
+  <li><b>Surface flows down</b> when $h > \sqrt{2}\,h^*$, even while the net flux is still up (for $\sqrt2 h^* &lt; h &lt; \sqrt3 h^*$).</li>
+  <li><b>Shear on the belt.</b> $\tau_w = \mu\,du/dx|_0 = -\rho g h$. The belt carries the full weight of the film above each unit area, whatever $V$ is. A force balance on a slice of film says the same: the free surface takes no shear, so the wall must.</li>
+</ul>
+
+<div class="box trap"><b>What sets $h$?</b> This model takes $h$ as given. In a real drag-out the thickness is chosen by the meniscus where the belt leaves the bath. For slow withdrawal (small capillary number $Ca = \mu V/\sigma$) the classical Landau-Levich result is $h \approx 0.94\,\ell_c\,Ca^{2/3}$ with $\ell_c = \sqrt{\sigma/\rho g}$; for fast withdrawal surface tension drops out and $h$ scales with $h^*$. Neither is checked here: that needs a two-phase (free-surface) simulation.</div>
+
+<h2>2. Try it</h2>
+<p>Move the sliders. The left picture shows the belt and the film with tracer particles moving at $u(x)$ (time slowed down so you can follow them). The plots show the profile and where you sit on the $Q(h)$ curve. Tilting the belt by $\beta$ from vertical only changes the gravity component along it, $g\cos\beta$.</p>
+<div class="play">
+  <div>
+    <div class="two">
+      <canvas id="film"></canvas>
+      <canvas id="prof"></canvas>
+    </div>
+    <canvas id="qcurve" style="margin-top:12px"></canvas>
+  </div>
+  <div class="panel">
+    <label>Belt speed $V$ = <b id="Vo"></b></label><input id="V" type="range" min="5" max="300" step="1" value="100">
+    <label>Kinematic viscosity $\nu$ = <b id="nuo"></b></label><input id="nu" type="range" min="0" max="3" step="0.01" value="2">
+    <label>Film thickness $h/h^*$ = <b id="ho"></b></label><input id="h" type="range" min="0.1" max="3" step="0.01" value="1">
+    <label>Belt tilt from vertical $\beta$ = <b id="bo"></b></label><input id="beta" type="range" min="0" max="80" step="1" value="0">
+    <button id="opt">h = h* (max lift)</button><button id="zero">Q = 0</button><button id="pause">Pause</button>
+    <div class="readout" id="ro"></div>
+  </div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+  <tr><th>Item</th><th>Choice</th></tr>
+  <tr><td>Solver</td><td><code>simpleFoam</code>, laminar (OpenFOAM ESI v2412)</td></tr>
+  <tr><td>Domain</td><td>1D slab across the film, $0 \le x \le h$; one cell along the belt (<code>cyclic</code> top/bottom: fully developed), one cell deep (<code>empty</code>)</td></tr>
+  <tr><td>Gravity</td><td><code>vectorSemiImplicitSource</code> fvOption, specific mode: a body force $(0, -9.81, 0)$ m/s² on the U equation. (No <code>g</code> file: the incompressible solvers have no gravity term, and here nothing would balance it in the pressure anyway.)</td></tr>
+  <tr><td>Belt</td><td><code>fixedValue</code> $(0, V, 0)$, $V$ = 0.1 m/s</td></tr>
+  <tr><td>Free surface</td><td><code>slip</code> (no shear, no flow through): a flat surface, air drag neglected</td></tr>
+  <tr><td>Fluid</td><td>$\nu = 10^{-4}$ m²/s (a light oil), so $h^* = \sqrt{\nu V/g}$ = 1.0096 mm</td></tr>
+  <tr><td>Runs</td><td>(1) $h/h^*$ = 0.5, 1, 1.5, $\sqrt3$, 2, 2.5 at 64 cells; (2) grid study at $h = h^*$ with 8, 16, 32, 64, 128 cells</td></tr>
+  <tr><td>Schemes</td><td><code>Gauss linear corrected</code> Laplacian; SIMPLEC, U relaxation 0.99, 20 000 iterations (the along-belt residual reaches $10^{-14}$)</td></tr>
+</table>
+
+<h2>4. Comparison</h2>
+<div class="ctl"><label>Film thickness run:</label><select id="run"></select></div>
+<div class="two">
+  <canvas id="cmp"></canvas>
+  <canvas id="cmpq"></canvas>
+</div>
+<p id="cmptext"></p>
+
+<h3>Grid convergence at $h = h^*$</h3>
+<canvas id="conv" style="max-width:620px"></canvas>
+<div id="convtab"></div>
+<div class="box">
+<p><b>Why the error is a constant offset.</b> The exact profile is a parabola, and the central-difference Laplacian is exact for parabolas between cell centres. The only approximation is at the belt: the solver takes the wall gradient as $(u_1 - V)/(\Delta/2)$, a one-sided difference over half a cell. The discrete momentum balance forces that wall flux to carry the full weight, $\nu(u_1 - V)/(\Delta/2) = -gh$, so $u_1 = V - gh\Delta/2\nu$. The exact value at $x = \Delta/2$ is $V - (g/\nu)(h\Delta/2 - \Delta^2/8)$. The first cell, and with it the whole profile, therefore sits low by the constant $g\Delta^2/(8\nu)$: $7.63\times10^{-7}$ m/s at 128 cells, exactly what is measured. Second order, and the shape is exact.</p>
+<p><b>Two wall shears.</b> The solver's own wall flux $\nu(u_1 - V)/(\Delta/2)$ equals $-gh$ to round-off on every mesh: the discrete momentum balance is exact, so the wall must carry exactly the discrete weight. A "better" quadratic fit through the wall value and the first two cells is only <i>first</i> order, because it mixes the exact wall value with cell values that carry the offset. Same lesson as P1: evaluate wall quantities the way the scheme defines them.</p>
+</div>
+
+<h2>5. Exercises</h2>
+<div class="ex"><b>E1.</b> Show that the surface moves down while the net flow is still up for $\sqrt2\,h^* &lt; h &lt; \sqrt3\,h^*$. Sketch the profile at $h = 1.6\,h^*$ and find where $u = 0$.
+<details><summary>Answer</summary>
+<p>$u_s = V - gh^2/2\nu &lt; 0$ for $h &gt; \sqrt{2\nu V/g} = \sqrt2 h^*$, while $Q &gt; 0$ for $h &lt; \sqrt3 h^*$. With $s = x/h$ and $h = a h^*$: $u/V = 1 - a^2(s - s^2/2)$. For $a = 1.6$, $u = 0$ at $s - s^2/2 = 1/2.56$, i.e. $s = 1 - \sqrt{1 - 2/2.56} = 0.532$: the outer 47% of the film flows down. Try it with the slider.</p></details></div>
+
+<div class="ex"><b>E2.</b> A belt runs at $V$ = 0.2 m/s through glycerin ($\nu \approx 1.1\times10^{-3}$ m²/s, $\rho$ = 1260 kg/m³). What is the most it can lift per metre of belt width, in litres per minute, and how thick is the film then? What shear stress does the belt feel?
+<details><summary>Answer</summary>
+<p>$h^* = \sqrt{\nu V/g} = \sqrt{1.1\times10^{-3}\times0.2/9.81}$ = <b>4.74 mm</b>. $Q_{max} = \tfrac23 V h^* = 6.32\times10^{-4}$ m²/s = <b>37.9 L/min per metre</b>. $\tau_w = -\rho g h^* = -1260\times9.81\times4.74\times10^{-3}$ = <b>−58.6 Pa</b> (pulling the belt down).</p></details></div>
+
+<div class="ex"><b>E3.</b> Now let the air drag on the surface matter: air moving down at the surface exerts a shear $\tau_a$ on the film (positive up). Redo the derivation and say how $h^*$ changes. How would you add that to the OpenFOAM case?
+<details><summary>Answer</summary>
+<p>The surface condition becomes $\mu u'(h) = \tau_a$, so $C_1 = (\tau_a/\mu) - gh/\nu$ and $u = V + \tau_a x/\mu - (g/\nu)(hx - x^2/2)$, $Q = Vh + \tau_a h^2/2\mu - gh^3/3\nu$. Setting $dQ/dh = 0$: $g h^2/\nu - \tau_a h/\mu - V = 0$, so $h^*$ grows if $\tau_a &gt; 0$ (air helps lift) and shrinks if it opposes. In OpenFOAM replace <code>slip</code> by a fixed-gradient condition on the tangential velocity, e.g. <code>fixedGradient</code> on U with gradient $(0, \tau_a/\mu, 0)$ (it then also needs the normal component held at 0, which the 1D slab does by itself).</p></details></div>
+
+<h2>6. Takeaways</h2>
+<ul>
+  <li><b>Matches:</b> profile, flow rate and the $Q(h)$ curve at all six thicknesses; maximum lift at $h^* = \sqrt{\nu V/g}$, zero net flux at $\sqrt3 h^*$. Velocity error $7.6\times10^{-7}$ m/s on 128 cells, order 2.00.</li>
+  <li><b>Exact to round-off:</b> the wall shear from the solver's own wall flux, $-\rho g h$, because the discrete momentum balance is exact.</li>
+  <li><b>Not covered:</b> what picks $h$ in a real drag-out (the meniscus). That is a free-surface problem with surface tension, not a 1D one.</li>
+</ul>
+
+<footer>P37 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: all controls run in your browser; MathJax is loaded from cdnjs for the equations. This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com, and owner of the OPENFOAM® and OpenCFD® trade marks.</footer>
+</main>
+
+<script>
+/*@MINIPLOT@*/
+</script>
+<script>
+/*@DATA:sweep@*/
+/*@DATA:grid@*/
+/*@DATA:consts@*/
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const G = 9.81;
+  // ---------- playground ----------
+  const st = { paused: false, parts: [] };
+  for (let i = 0; i < 160; i++) st.parts.push({ s: Math.random(), y: Math.random() });
+  function params() {
+    const V = +$("V").value / 1000, nu = Math.pow(10, +$("nu").value) * 1e-6;
+    const beta = +$("beta").value * Math.PI / 180, g = G * Math.cos(beta);
+    const hs = Math.sqrt(nu * V / g), h = +$("h").value * hs;
+    return { V, nu, g, hs, h, beta };
+  }
+  const uOf = (p, x) => p.V - p.g / p.nu * (p.h * x - x * x / 2);
+  const Qof = (p, h) => p.V * h - p.g * h * h * h / (3 * p.nu);
+  function labels() {
+    const p = params();
+    $("Vo").textContent = (p.V * 1000).toFixed(0) + " mm/s";
+    $("nuo").textContent = (p.nu * 1e6).toPrecision(3) + " cSt (" + p.nu.toExponential(2) + " m²/s)";
+    $("ho").textContent = (+$("h").value).toFixed(2);
+    $("bo").textContent = $("beta").value + "°";
+  }
+  function drawStatic() {
+    labels();
+    const p = params();
+    const xs = MP.linspace(0, p.h, 101);
+    MP.plot($("prof"), { aspect: 1.05, title: "velocity profile", xlabel: "u [mm/s] (up +)", ylabel: "x/h [-] (0 = belt)",
+      series: [{ x: xs.map(x => uOf(p, x) * 1000), y: xs.map(x => x / p.h), color: "#1f6feb", label: "u(x)" },
+               { x: [0, 0], y: [0, 1], color: "#8c959f", width: 1, dash: [4, 4] }] });
+    const hh = MP.linspace(0, 3 * p.hs, 200);
+    const pl = MP.plot($("qcurve"), { aspect: 0.4, title: "net flow rate per unit width vs film thickness", xlabel: "h / h* [-]", ylabel: "Q [mm²/s]",
+      series: [{ x: hh.map(h => h / p.hs), y: hh.map(h => Qof(p, h) * 1e6), color: "#1a7f37", label: "Q = Vh − gh³/3ν" },
+               { x: [p.h / p.hs], y: [Qof(p, p.h) * 1e6], mode: "dots", r: 5, color: "#cf222e", label: "your film" }],
+      hlines: [0] });
+    const Q = Qof(p, p.h), us = uOf(p, p.h);
+    $("ro").textContent =
+      "h*       = " + (p.hs * 1000).toFixed(3) + " mm\n" +
+      "h        = " + (p.h * 1000).toFixed(3) + " mm\n" +
+      "Q        = " + (Q * 1e6).toFixed(2) + " mm²/s  (" + (Q * 6e4).toFixed(3) + " L/min per m)\n" +
+      "Q_max    = " + (2 / 3 * p.V * p.hs * 1e6).toFixed(2) + " mm²/s\n" +
+      "u_surf   = " + (us * 1000).toFixed(2) + " mm/s " + (us < 0 ? "(down)" : "(up)") + "\n" +
+      "tau_w/rho= " + (-p.g * p.h).toExponential(3) + " m²/s²\n" +
+      "Re = |Q|/nu = " + (Math.abs(Q) / p.nu).toFixed(2) + "\n" +
+      "net flow: " + (Q > 1e-12 ? "UP (lifted)" : Q < -1e-12 ? "DOWN (drains)" : "zero");
+  }
+  function drawFilm() {
+    const cv = $("film"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = Math.round(W * 1.05);
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; }
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const p = params(), bx = 40, fw = (W - bx - 20) * Math.min(1, p.h / (3 * p.hs)) + 4;
+    c.fillStyle = "#57606a"; c.fillRect(10, 0, bx - 10, H);
+    c.strokeStyle = "#d0d7de"; c.lineWidth = 2;
+    const off = (st.belt || 0) % 20;
+    for (let y = -20 + off; y < H + 20; y += 20) { c.beginPath(); c.moveTo(12, H - y); c.lineTo(bx - 2, H - y - 8); c.stroke(); }
+    c.fillStyle = "rgba(31,111,235,0.12)"; c.fillRect(bx, 0, fw, H);
+    c.strokeStyle = "#1f6feb"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx + fw, 0); c.lineTo(bx + fw, H); c.stroke();
+    c.fillStyle = "#1f2328"; c.font = "12px system-ui"; c.fillText("belt ↑ V", 2, 14); c.fillText("air", bx + fw + 6, 14);
+    c.fillText("g ↓", W - 30, H - 10);
+    for (const q of st.parts) {
+      const u = uOf(p, q.s * p.h) / p.V;
+      c.fillStyle = u >= 0 ? "#1f6feb" : "#cf222e";
+      c.beginPath(); c.arc(bx + q.s * fw, H * (1 - q.y), 2.4, 0, 2 * Math.PI); c.fill();
+    }
+  }
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!st.paused) {
+      const p = params();
+      for (const q of st.parts) { q.y += 0.25 * dt * uOf(p, q.s * p.h) / p.V; q.y -= Math.floor(q.y); }
+      st.belt = (st.belt || 0) + 0.25 * dt * 400;
+    }
+    drawFilm(); requestAnimationFrame(tick);
+  }
+  ["V", "nu", "h", "beta"].forEach(id => $(id).addEventListener("input", drawStatic));
+  $("opt").addEventListener("click", () => { $("h").value = 1; drawStatic(); });
+  $("zero").addEventListener("click", () => { $("h").value = Math.sqrt(3).toFixed(2); drawStatic(); });
+  $("pause").addEventListener("click", () => { st.paused = !st.paused; $("pause").textContent = st.paused ? "Play" : "Pause"; });
+
+  // ---------- comparison ----------
+  const keys = Object.keys(sweep.profiles);
+  keys.forEach((k, i) => { const o = document.createElement("option"); o.value = k; o.textContent = "h/h* = " + (+k.slice(1)).toFixed(3); if (i === 1) o.selected = true; $("run").appendChild(o); });
+  function drawCmp() {
+    const k = $("run").value, d = sweep.profiles[k], f = +k.slice(1);
+    const h = f * consts.hs, xs = MP.linspace(0, h, 120);
+    const ue = x => consts.V - consts.g / consts.nu * (h * x - x * x / 2);
+    MP.plot($("cmp"), { aspect: 0.9, title: "profile, h/h* = " + f.toFixed(3), xlabel: "u [mm/s]", ylabel: "x [mm]",
+      series: [{ x: xs.map(x => ue(x) * 1000), y: xs.map(x => x * 1000), color: "#1f2328", label: "exact" },
+               { x: d.u.map(v => v * 1000), y: d.x.map(v => v * 1000), mode: "dots", color: "#cf222e", r: 2.2, label: "OpenFOAM, 64 cells" }] });
+    const hh = MP.linspace(0, 2.7 * consts.hs, 200);
+    const Qe = h => consts.V * h - consts.g * h * h * h / (3 * consts.nu);
+    MP.plot($("cmpq"), { aspect: 0.9, title: "flow rate vs thickness", xlabel: "h/h* [-]", ylabel: "Q [mm²/s]", hlines: [0],
+      series: [{ x: hh.map(h => h / consts.hs), y: hh.map(h => Qe(h) * 1e6), color: "#1f2328", label: "exact" },
+               { x: sweep.f, y: sweep.Q.map(q => q * 1e6), mode: "dots", color: "#cf222e", r: 4, label: "OpenFOAM" },
+               { x: [f], y: [Qe(h) * 1e6], mode: "dots", color: "#1f6feb", r: 6, label: "selected run" }] });
+    let emax = 0; d.x.forEach((x, i) => emax = Math.max(emax, Math.abs(d.u[i] - ue(x))));
+    const i = sweep.f.findIndex(v => Math.abs(v - f) < 1e-3);
+    $("cmptext").textContent = "Selected run: max |u − u_exact| = " + emax.toExponential(2) + " m/s; Q = " + (sweep.Q[i] * 1e6).toFixed(4) +
+      " mm²/s vs exact " + (Qe(h) * 1e6).toFixed(4) + " mm²/s.";
+  }
+  $("run").addEventListener("change", drawCmp);
+  function drawConv() {
+    const hx = grid.nx.map(n => 1 / n), abs = a => a.map(v => Math.abs(v));
+    const ref2 = hx.map(x => grid.Linf_u[0] * Math.pow(x / hx[0], 2));
+    MP.plot($("conv"), { aspect: 0.7, xlog: true, ylog: true, title: "errors vs cell size", xlabel: "1/nx [-]", ylabel: "error", legendPos: "br",
+      series: [{ x: hx, y: grid.Linf_u, mode: "both", label: "max |u err| [m/s]" },
+               { x: hx, y: abs(grid.err_Q), mode: "both", label: "|Q rel. err|" },
+               { x: hx, y: abs(grid.err_tau_fit), mode: "both", label: "|τw rel. err|, 3-pt fit" },
+               { x: hx, y: ref2, color: "#8c959f", dash: [4, 4], width: 1, label: "slope 2" }] });
+    let t = "<table><tr><th>cells</th><th>max |u err| [m/s]</th><th>order</th><th>Q rel. err</th><th>τw rel. err (solver flux)</th><th>τw rel. err (fit)</th><th>order</th></tr>";
+    grid.nx.forEach((n, i) => {
+      const o = v => v == null ? "–" : v.toFixed(3);
+      t += `<tr><td class="num">${n}</td><td class="num">${grid.Linf_u[i].toExponential(2)}</td><td class="num">${o(grid.p_Linf_u[i])}</td>` +
+           `<td class="num">${grid.err_Q[i].toExponential(2)}</td><td class="num">${grid.err_tau[i].toExponential(1)}</td>` +
+           `<td class="num">${grid.err_tau_fit[i].toExponential(2)}</td><td class="num">${o(grid.p_err_tau_fit[i])}</td></tr>`;
+    });
+    $("convtab").innerHTML = t + "</table>";
+  }
+  function all() { drawStatic(); drawCmp(); drawConv(); }
+  window.addEventListener("resize", all);
+  all(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
