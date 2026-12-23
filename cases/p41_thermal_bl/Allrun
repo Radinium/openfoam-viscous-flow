@@ -1,0 +1,23 @@
+#!/bin/sh
+# P41 grid study: simpleFoam + two passive scalars on nested meshes.
+# Usage: ./Allrun [level ...]   level 1, 2, 4, 8 multiplies the base mesh (20+80) x 40
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+levels="${*:-1 2 4}"
+for m in $levels
+do
+    run=runs/M$m
+    echo "== level $m: nXu=$((20*m)) nXp=$((80*m)) nY=$((40*m))  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nXu .*/nXu     $((20*m));/; s/^nXp .*/nXp     $((80*m));/; s/^nY .*/nY      $((40*m));/" \
+        "$run"/system/meshParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -func writeCellCentres > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+    grep -m1 "SIMPLE solution converged" "$run"/log.simpleFoam || echo "  (not converged to residualControl, see log)"
+done

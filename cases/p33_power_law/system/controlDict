@@ -1,0 +1,25 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P33: power-law fluid between parallel plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     pimpleFoam;   // marched in time to the steady state
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         2000;
+deltaT          0.1;          // dt >= 0.25 oscillates for n = 0.5 (lagged nu ~ 1/shear rate), see error-log
+writeControl    runTime;
+writeInterval   2000;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;

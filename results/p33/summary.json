@@ -1,0 +1,46 @@
+{
+  "solver": "pimpleFoam, powerLaw transport model, marched to steady state (OpenFOAM ESI v2412)",
+  "h_m": 1.0,
+  "kc": 0.01,
+  "poiseuille_n0.5": {
+    "finest_N": 64,
+    "L2_u": 0.00045479034612341574,
+    "Linf_u": 0.0007356491197583782,
+    "Q_relerr": 0.0006888994575966478,
+    "tau_relerr": 7.511122740377907e-05,
+    "order_L2_last": 1.7812244783638012,
+    "order_Q_last": 1.6384221736331919
+  },
+  "poiseuille_n1.0": {
+    "finest_N": 256,
+    "L2_u": 1.5258788863271825e-05,
+    "Linf_u": 1.5258789060400117e-05,
+    "Q_relerr": 3.0517577825905917e-05,
+    "tau_relerr": -2.686739719592879e-13,
+    "order_L2_last": 2.00000001831767,
+    "order_Q_last": 2.00000001374843
+  },
+  "poiseuille_n1.5": {
+    "finest_N": 256,
+    "L2_u": 1.6512979754246094e-05,
+    "Linf_u": 8.17410177318493e-05,
+    "Q_relerr": 2.928319719686101e-05,
+    "tau_relerr": -1.5232259897857148e-13,
+    "order_L2_last": 1.9838357805407387,
+    "order_Q_last": 1.996687685775615
+  },
+  "couette": {
+    "n0.5": {
+      "max_u_error": 8.004708007547379e-14,
+      "tau_relerr": -6.084022174945858e-14
+    },
+    "n1.5": {
+      "max_u_error": 1.9984014443252818e-14,
+      "tau_relerr": -4.796163466380676e-14
+    },
+    "n1.0": {
+      "max_u_error": 1.3000711618360583e-13,
+      "tau_relerr": 4.667377595524158e-13
+    }
+  }
+}
