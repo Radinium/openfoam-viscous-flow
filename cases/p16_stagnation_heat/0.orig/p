@@ -1,0 +1,21 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P16: heat transfer at a plane stagnation point (simpleFoam + scalarTransport, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    wall         { type fixedFluxPressure; value uniform 0; }
+    symmetry     { type symmetryPlane; }
+    top          { type fixedFluxPressure; value uniform 0; }
+    outlet       { type fixedFluxPressure; value uniform 0; }   // all U fixed: p gradient from momentum
+    frontAndBack { type empty; }
+}

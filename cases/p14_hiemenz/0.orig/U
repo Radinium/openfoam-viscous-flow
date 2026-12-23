@@ -1,0 +1,105 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P14: Hiemenz plane stagnation-point flow (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+
+// Exact Hiemenz velocity on the inflow (top) and outflow (outlet) patches:
+//   u = a x f'(eta),  v = -sqrt(a nu) f(eta),  eta = y sqrt(a/nu),
+//   f''' + f f'' + 1 - f'^2 = 0,  f(0) = f'(0) = 0,  f'(inf) = 1.
+// f is integrated once (RK4 from the known f''(0)) into a table and
+// interpolated with cubic Hermite polynomials. a and nu come from caseParams.
+// u on the outlet is the exact face average, so inflow = outflow to round-off.
+hiemenzExact
+{
+    type            codedFixedValue;
+    value           uniform (0 0 0);
+    name            hiemenzExactU;
+    code
+    #{
+        IOdictionary prm
+        (
+            IOobject("caseParams", this->db().time().system(), this->db(),
+                     IOobject::MUST_READ, IOobject::NO_WRITE, IOobject::NO_REGISTER)
+        );
+        const scalar a = prm.get<scalar>("a");
+        const scalar nu = prm.get<scalar>("nu");
+
+        // table of f, f', f'' on 0 <= eta <= 7 (f''(0) from shooting, 1e-12 accurate)
+        const label n = 7000;
+        const scalar h = 7.0/n;
+        static List<vector> tab;       // (f, f', f'')
+        if (tab.empty())
+        {
+            tab.resize(n + 1);
+            vector s(0, 0, 1.2325876568203682);
+            auto rhs = [](const vector& y)
+            { return vector(y[1], y[2], -y[0]*y[2] - 1 + y[1]*y[1]); };
+            tab[0] = s;
+            for (label k = 0; k < n; ++k)
+            {
+                const vector k1 = rhs(s);
+                const vector k2 = rhs(s + 0.5*h*k1);
+                const vector k3 = rhs(s + 0.5*h*k2);
+                const vector k4 = rhs(s + h*k3);
+                s += h/6.0*(k1 + 2*k2 + 2*k3 + k4);
+                tab[k + 1] = s;
+            }
+        }
+        const scalar beta = 0.6479004743896875;   // eta - f -> beta for large eta
+
+        auto eval = [&](scalar eta, scalar& f, scalar& fp)
+        {
+            if (eta >= 7.0) { f = eta - beta; fp = 1; return; }
+            const label k = min(label(eta/h), n - 1);
+            const scalar t = (eta - k*h)/h;
+            const scalar h00 = (1 + 2*t)*sqr(1 - t), h10 = t*sqr(1 - t);
+            const scalar h01 = sqr(t)*(3 - 2*t),     h11 = sqr(t)*(t - 1);
+            const vector& A = tab[k];
+            const vector& B = tab[k + 1];
+            f  = h00*A[0] + h10*h*A[1] + h01*B[0] + h11*h*B[1];
+            fp = h00*A[1] + h10*h*A[2] + h01*B[1] + h11*h*B[2];
+        };
+
+        // u is the face AVERAGE (exact flux: int f' d eta = f), v the centre value.
+        // With centre values the inflow and outflow differ by O(h^2) and
+        // simpleFoam's adjustPhi stops (all velocity BCs are fixed).
+        const vectorField& Cf = patch().Cf();
+        const pointField& P = patch().patch().localPoints();
+        const faceList& F = patch().patch().localFaces();
+        const scalar k = Foam::sqrt(a/nu);
+        vectorField Ub(Cf.size());
+        forAll(Cf, i)
+        {
+            scalar y0 = GREAT, y1 = -GREAT;
+            for (const label pi : F[i]) { y0 = min(y0, P[pi].y()); y1 = max(y1, P[pi].y()); }
+            scalar f, fp, f0, fp0, f1, fp1;
+            eval(Cf[i].y()*k, f, fp);
+            if (y1 - y0 > SMALL)
+            {
+                eval(y0*k, f0, fp0);
+                eval(y1*k, f1, fp1);
+                fp = (f1 - f0)/((y1 - y0)*k);
+            }
+            Ub[i] = vector(a*Cf[i].x()*fp, -Foam::sqrt(a*nu)*f, 0);
+        }
+        operator==(Ub);
+    #};
+}
+
+boundaryField
+{
+    wall         { type noSlip; }
+    symmetry     { type symmetryPlane; }
+    top          { $hiemenzExact; }
+    outlet       { $hiemenzExact; }
+    frontAndBack { type empty; }
+}
