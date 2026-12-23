@@ -14,11 +14,12 @@
 # make p17          P17 Stokes' second problem (oscillating plate) (and p17-post)
 # make p41          P41 thermal boundary layer, Pohlhausen (and p41-post)
 # make p35          P35 laminar plane jet and wake (and p35-post)
+# make p20          P20/P23/P24 laminar flat plate, Re sweep + grid study (and p20-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p10 p12 p13 p14 p15 p16 p17 p19 p22 p32 p33 p35 p41
+PROBLEMS = p01 p09 p10 p12 p13 p14 p15 p16 p17 p19 p20 p22 p31 p32 p33 p35 p41
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -81,7 +82,6 @@ p10:
 	$(MAKE) p10-post
 p10-post:
 	$(PY) post/p10_post.py
-
 p17:
 	cases/p17_stokes_second/Allrun
 	cases/p17_stokes_second/Allrun rest
@@ -93,14 +93,17 @@ p41:
 	$(MAKE) p41-post
 p41-post:
 	$(PY) post/p41_post.py
-
 p35:
 	cases/p35_jet/Allrun
 	cases/p35_wake/Allrun
 	$(MAKE) p35-post
-
 p35-post:
 	$(PY) post/p35_post.py
+p20:
+	cases/p20_flat_plate/Allrun
+	$(MAKE) p20-post
+p20-post:
+	$(PY) post/p20_post.py
 
 docker:
 	docker build -t $(IMAGE) .
@@ -122,6 +125,11 @@ p32:
 	$(MAKE) p32-post
 p32-post:
 	$(PY) post/p32_post.py
+p31:
+	cases/p31_annular_couette/Allrun
+	$(MAKE) p31-post
+p31-post:
+	$(PY) post/p31_post.py
 # P40 momentum integral with transpiration (no OpenFOAM): exact BL solve + page build
 p40:
 	$(PY) post/p40_post.py
