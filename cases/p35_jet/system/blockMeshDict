@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P35: laminar plane jet (Bickley) (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Plane jet: x from x0 = 0.05 m (similarity inlet) to 0.4 m (8 x0).
+// Half domain y >= 0 (symmetry plane on the axis), graded towards the axis.
+// Depth z = -0.005..0.005 m, so face centres sit at z = 0.
+#include "meshParams"
+x0      0.05;
+X       0.4;
+Y       0.15;
+gy      40;       // last/first cell height across the domain
+
+scale 1;
+vertices
+(
+    ($x0 0 -0.005) ($X 0 -0.005) ($X $Y -0.005) ($x0 $Y -0.005)
+    ($x0 0  0.005) ($X 0  0.005) ($X $Y  0.005) ($x0 $Y  0.005)
+);
+blocks ( hex (0 1 2 3 4 5 6 7) ($nx $ny 1) simpleGrading (1 $gy 1) );
+boundary
+(
+    inlet        { type patch; faces ((0 4 7 3)); }
+    outlet       { type patch; faces ((1 2 6 5)); }
+    top          { type patch; faces ((3 7 6 2)); }
+    axis         { type symmetryPlane; faces ((0 1 5 4)); }
+    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7)); }
+);
