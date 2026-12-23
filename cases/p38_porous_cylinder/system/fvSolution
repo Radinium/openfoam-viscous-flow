@@ -1,0 +1,45 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P38: radial flow from a porous cylinder (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    p
+    {
+        // all-Neumann pressure (pRefCell): the residual floors at about 1e-12,
+        // so a tighter absolute tolerance only burns GAMG's 1000 iterations
+        solver          GAMG;
+        smoother        DIC;
+        tolerance       1e-12;
+        relTol          0.01;
+        maxIter         100;
+    }
+    U
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-14;
+        relTol          0.01;
+    }
+}
+
+SIMPLE
+{
+    consistent      yes;
+    pRefCell        0;
+    pRefValue       0;
+    nNonOrthogonalCorrectors 0;
+    residualControl { p 1e-10; U 1e-11; }
+}
+
+relaxationFactors
+{
+    equations { U 0.9; ".*" 1; }
+}
