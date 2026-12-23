@@ -1,0 +1,22 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P37: film dragged up by a moving belt (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "$FOAM_CASE/system/caseParams"
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+boundaryField
+{
+    belt         { type fixedValue; value uniform (0 $V 0); }
+    surface      { type slip; }          // free surface: no shear, no flow through
+    bottom       { type cyclic; }
+    top          { type cyclic; }
+    frontAndBack { type empty; }
+}
