@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P5: gravity-driven film on an inclined plane (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+#include "caseParams"
+
+application     pimpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         1;      // [s]; slowest decay time h^2/(nu (pi/2)^2) = 0.016 s
+deltaT          0.001;
+writeControl    timeStep;
+writeInterval   1000;
+purgeWrite      1;
+writeFormat     ascii;
+writePrecision  14;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;
+
+functions
+{
+    // Start-up profiles every 5 time steps up to t = 0.05 s (cell centres)
+    startup
+    {
+        type            sets;
+        libs            (sampling);
+        writeControl    timeStep;
+        writeInterval   5;
+        timeEnd         0.0505;
+        interpolationScheme cell;
+        setFormat       raw;
+        fields          (U);
+        sets
+        {
+            profile
+            {
+                type    midPoint;
+                axis    y;
+                start   (#eval{0.5*$h} 0 #eval{0.5*$h});
+                end     (#eval{0.5*$h} $h #eval{0.5*$h});
+            }
+        }
+    }
+
+    wallShearStress
+    {
+        type            wallShearStress;
+        libs            (fieldFunctionObjects);
+        patches         (wall);
+        writeControl    writeTime;
+    }
+}
