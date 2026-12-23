@@ -1,0 +1,28 @@
+{
+  "solver": "laplacianFoam, steady (OpenFOAM ESI v2412); u = T, source K = -(1/rho) dp/dx; gradSchemes leastSquares",
+  "a_m": 1.0,
+  "nu_m2_s": 0.01,
+  "K_m_s2": 0.36,
+  "u_max_exact_m_s": 0.9999999999999999,
+  "finest_N": 128,
+  "finest_cells": 49152,
+  "finest_L2_u_over_umax": 1.4990533444183624e-05,
+  "finest_Linf_u_over_umax": 2.6650495371774444e-05,
+  "finest_Q_relerr": 5.312265986523457e-05,
+  "finest_L2_tau": 8.128502266840511e-05,
+  "finest_force_balance_relerr": -3.3306690738754696e-14,
+  "finest_fRe": 53.330500275306754,
+  "fRe_exact": 53.33333333333333,
+  "observed_order_L2_u_last": 2.0167668799699747,
+  "observed_order_Linf_u_last": 1.9961127731905803,
+  "observed_order_Q_last": 2.0107265270883357,
+  "observed_order_tau_last": 1.4513131865276971,
+  "gauss_linear_gradient": {
+    "finest_L2_u": 6.857739245529164e-05,
+    "finest_Linf_u": 0.00048086334305008643,
+    "observed_order_L2_u_last": 0.9994354549122503,
+    "observed_order_Linf_u_last": 0.9422890971334034,
+    "observed_order_L2_u_far_last": 2.091883569123204,
+    "observed_order_L2_u_centre_last": 0.9134136953323352
+  }
+}
