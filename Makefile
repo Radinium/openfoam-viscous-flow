@@ -21,7 +21,7 @@
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p31 p32 p33 p35 p37 p41
+PROBLEMS = p01 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p22 p27 p31 p32 p33 p35 p37 p41
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -147,3 +147,8 @@ p31:
 	$(MAKE) p31-post
 p31-post:
 	$(PY) post/p31_post.py
+p27:
+	cases/p27_shear_layer/Allrun
+	$(MAKE) p27-post
+p27-post:
+	$(PY) post/p27_post.py
