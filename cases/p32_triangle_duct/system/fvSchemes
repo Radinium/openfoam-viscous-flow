@@ -1,0 +1,17 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P32: laminar flow in an equilateral-triangle duct (laplacianFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSchemes;
+}
+
+ddtSchemes      { default steadyState; }      // one steady solve, no time marching
+gradSchemes     { default leastSquares; }   // Gauss linear is only 1st order at the irregular centre node (see Allrun, error-log)
+divSchemes      { default none; }
+laplacianSchemes { default Gauss linear corrected; }   // 2nd order, with non-orthogonal correction
+interpolationSchemes { default linear; }
+snGradSchemes   { default corrected; }
