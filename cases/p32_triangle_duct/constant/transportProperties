@@ -1,0 +1,15 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P32: laminar flow in an equilateral-triangle duct (laplacianFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+#include "$FOAM_CASE/system/caseParams"
+
+// laplacianFoam solves  ddt(T) = laplacian(DT, T) + source ; steady: laplacian(nu u) = -K
+DT              DT [0 2 -1 0 0 0 0] $nu;

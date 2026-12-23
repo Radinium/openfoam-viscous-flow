@@ -1,0 +1,37 @@
+#!/bin/sh
+# P35 plane wake grid study (simpleFoam). Usage: ./Allrun [nx ...] (default: 72 144 288; ny = 2 nx/3)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+for nx in ${*:-72 144 288}
+do
+    ny=$((nx*2/3))
+    run=runs/nx$(printf '%04d' "$nx")
+    echo "== nx=$nx ny=$ny  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nx .*/nx      $nx;/; s/^ny .*/ny      $ny;/" "$run"/system/meshParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+    grep -c '^Time' "$run"/log.simpleFoam
+done
+
+# Defect study (only with the default run): same mesh as nx = 144, inlet defect
+# scaled by s. The linearised theory's error should shrink in proportion to s.
+if [ -z "$*" ]
+then
+    for s in 0.5 0.25
+    do
+        run=runs/defect/s$s
+        echo "== defect x $s  ->  $run"
+        rm -rf "$run" && mkdir -p "$run"
+        cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+        sed -i "s/^nx .*/nx      144;/; s/^ny .*/ny      96;/" "$run"/system/meshParams
+        a=$(awk -v s=$s 'BEGIN{printf "%.15g", 0.0499554752522776*s}')
+        c=$(awk -v s=$s 'BEGIN{printf "%.15g", 0.249777376261388*s}')
+        sed -i "s/0\.0499554752522776\*/$a*/; s/0\.249777376261388\*/$c*/" "$run"/0/U
+        ( cd "$run" && blockMesh > log.blockMesh 2>&1 && simpleFoam > log.simpleFoam 2>&1 ) \
+          || { echo "FAILED in $run (see logs)"; exit 1; }
+    done
+fi
