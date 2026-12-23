@@ -1,0 +1,25 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P27: laminar free shear layer (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     simpleFoam;
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         20000;
+deltaT          1;
+writeControl    timeStep;
+writeInterval   20000;     // residualControl stops earlier and writes then
+writeFormat     ascii;
+writePrecision  12;
+writeCompression off;
+timeFormat      general;
+timePrecision   6;
+runTimeModifiable false;

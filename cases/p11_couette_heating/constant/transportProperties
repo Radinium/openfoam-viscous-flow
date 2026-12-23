@@ -1,0 +1,14 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P11: Couette flow with viscous heating (simpleFoam + laplacianFoam, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+
+#include "../system/caseParams"
+nu      [0 2 -1 0 0 0 0] #eval{ $mu/$rho };     // icoFoam
+DT      [0 2 -1 0 0 0 0] #eval{ $k/($rho*$cp) }; // laplacianFoam

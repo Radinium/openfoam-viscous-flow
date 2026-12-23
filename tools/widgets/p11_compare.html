@@ -1,0 +1,32 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<p style="margin:.2em 0"><b>Interactive:</b> pick a run to compare OpenFOAM with the exact profile.</p>
+<label>run <select id="p11c-r"></select></label>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p11c-a" style="width:50%;min-width:300px;height:300px"></canvas>
+ <canvas id="p11c-b" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p11c-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const D = /*@include results/p11/web.json@*/;
+  const $ = id => document.getElementById(id), mp = window.miniplot, T0 = 300, T1 = 301;
+  const name = k => k[0] === "B" ? `Br = ${D[k].Br}, graded nY = ${D[k].y.length}` :
+                    `Br = 4, ${k[0] === "N" ? "graded" : "uniform"} nY = ${D[k].y.length}`;
+  Object.keys(D).sort((a, b) => a[0] === b[0] ? D[a].y.length - D[b].y.length || D[a].Br - D[b].Br : a < b ? -1 : 1)
+    .forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = name(k); $("p11c-r").appendChild(o); });
+  $("p11c-r").value = "N0016";
+  function draw() {
+    const R = D[$("p11c-r").value], Br = R.Br, ex = y => T0 + (T1 - T0) * (y + 0.5 * Br * y * (1 - y));
+    const yy = mp.linspace(0, 1, 200), e = R.y.map((y, i) => R.T[i] - ex(y));
+    mp.plot($("p11c-a"), {legend: "left", xlabel: "T [K]", ylabel: "y/h [-]", ylim: [0, 1],
+      series: [{x: yy.map(ex), y: yy, color: "#222", label: "exact"},
+               {x: R.T, y: R.y, mode: "dots", hollow: true, color: "#d62728", label: "OpenFOAM"}]});
+    mp.plot($("p11c-b"), {xlabel: "T - T_exact [K]", ylabel: "y/h [-]", ylim: [0, 1],
+      series: [{x: e, y: R.y, color: "#d62728", label: "error"}]});
+    $("p11c-out").textContent = `max |T - T_exact| = ${Math.max(...e.map(Math.abs)).toExponential(3)} K on ${R.y.length} cells`;
+  }
+  $("p11c-r").addEventListener("change", draw); $("p11c-r").addEventListener("input", draw);
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
