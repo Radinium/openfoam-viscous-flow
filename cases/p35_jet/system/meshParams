@@ -1,0 +1,14 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P35: laminar plane jet (Bickley) (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nx      70;
+ny      48;

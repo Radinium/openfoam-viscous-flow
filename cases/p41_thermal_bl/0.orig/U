@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P41: thermal boundary layer on an isothermal flat plate (simpleFoam + scalarTransport, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "$FOAM_CASE/system/caseParams"
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform ($U 0 0);
+boundaryField
+{
+    inlet        { type fixedValue; value uniform ($U 0 0); }
+    outlet       { type zeroGradient; }
+    top          { type pressureInletOutletVelocity; value uniform ($U 0 0); }
+    slip         { type symmetryPlane; }
+    plate        { type noSlip; }
+    frontAndBack { type empty; }
+}

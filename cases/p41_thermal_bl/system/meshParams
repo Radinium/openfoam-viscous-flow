@@ -1,0 +1,17 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P41: thermal boundary layer on an isothermal flat plate (simpleFoam + scalarTransport, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+nXu     20;         // cells upstream (overwritten by Allrun)
+nXp     80;         // cells along the plate
+nY      40;         // cells normal to the plate
+gXu     0.1;        // upstream grading (cells shrink towards the leading edge)
+gXp     12;         // plate grading (last/first cell)
+gY      150;        // wall-normal grading (top/first cell)
