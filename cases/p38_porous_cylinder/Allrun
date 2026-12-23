@@ -1,0 +1,55 @@
+#!/bin/sh
+# P38 grid study: radial flow between two porous cylinders (simpleFoam).
+# Three flow configurations x four nested log-polar O-grids.
+#   radial : Re = +3 (blowing), Omega = 0     -> v_r = Q/r only
+#   blow   : Re = +3 (blowing), Omega = 0.2   -> plus swirl v_theta = A/r + B r^(1+Re)
+#   suck   : Re = -3 (suction), Omega = 0.2
+# Usage: ./Allrun [N_theta ...]     (default: 64 128 256 512)
+#        CONFIGS="blow" ./Allrun   runs one configuration only
+# RESUME=1 ./Allrun skips runs whose solver log already ends with "End"
+# and restarts unfinished ones from their last checkpoint (written every 1000 iterations).
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+
+R=0.5; R2=2.0; NU=0.01
+levels="${*:-64 128 256 512}"
+
+for cfg in "radial 3 0" "blow 3 0.2" "suck -3 0.2"
+do
+    set -- $cfg; name=$1; Re=$2; Om=$3
+    case " ${CONFIGS:-radial blow suck} " in *" $name "*) ;; *) continue ;; esac
+    # exact swirl: v_theta = A/r + B r^n, n = 1 + Re, v_theta(R) = Omega R, v_theta(R2) = 0
+    coef=$(awk -v R=$R -v R2=$R2 -v Re=$Re -v Om=$Om -v nu=$NU 'BEGIN{
+        n = 1 + Re; Q = Re*nu
+        B = Om*R/(R^n - R2^(n+1)/R); A = -B*R2^(n+1)
+        printf "%.16e %.16e %.16e %.16e", Q, A, B, n }')
+    set -- $coef; Q=$1; A=$2; B=$3; n=$4
+    for N in $levels
+    do
+        nQ=$((N/4)); nR=$((N/4))
+        run=runs/$name/N$(printf '%04d' "$N")
+        echo "== $name (Re=$Re, Omega=$Om)  N_theta=$N  nR=$nR  ->  $run"
+        if [ -n "$RESUME" ] && tail -n 3 "$run"/log.simpleFoam 2>/dev/null | grep -q "^End"
+        then echo "   done already (RESUME set)"; continue; fi
+        last=$(ls "$run" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1)
+        if [ -n "$RESUME" ] && [ -n "$last" ] && [ "$last" != 0 ]
+        then
+            echo "   resuming from iteration $last"
+            sed -i "s/^startFrom .*/startFrom       latestTime;/" "$run"/system/controlDict
+            ( cd "$run" && simpleFoam >> log.simpleFoam 2>&1 && postProcess -latestTime -func writeCellVolumes > log.postProcess 2>&1 ) || { echo "FAILED in $run"; exit 1; }
+            continue
+        fi
+        rm -rf "$run" && mkdir -p "$run"
+        cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+        sed -i "s/^nQ .*/nQ      $nQ;/; s/^nR .*/nR      $nR;/" "$run"/system/meshParams
+        sed -i "s/@Q@/$Q/g; s/@A@/$A/g; s/@B@/$B/g; s/@n@/$n/g" "$run"/0/U
+        printf 'Re %s;\nOmega %s;\nQ %s;\nA %s;\nB %s;\nn %s;\n' \
+            "$Re" "$Om" "$Q" "$A" "$B" "$n" > "$run"/flowParams
+        ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+                   && checkMesh > log.checkMesh 2>&1 \
+                   && simpleFoam > log.simpleFoam 2>&1 \
+                   && postProcess -latestTime -func writeCellVolumes > log.postProcess 2>&1 ) \
+          || { echo "FAILED in $run (see logs)"; exit 1; }
+        tail -n 4 "$run"/log.simpleFoam | head -n 1
+    done
+done
