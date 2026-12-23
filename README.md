@@ -40,7 +40,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P13 | Hagen-Poiseuille pipe flow: $Q \propto R^4$, $f = 64/Re$, start-up ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p13_hagen_poiseuille.html)) | `pimpleFoam`, axisymmetric wedge | $u = u_{max}(1-r^2/R^2)$, Szymanski series | done: order 2.000, wall shear and $\Phi = GQ$ exact |
 | P9 | Stokes flow past a sphere: drag $6\pi\mu aU$, pressure/friction split ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p09_stokes_sphere.html)) | `simpleFoam`, axisymmetric wedge | Stokes (1851): $\psi$, $p$, $C_D = 24/Re$ | done: drag error 0.065% on $128^2$ cells, order 2 |
 | P10 | Couette-Poiseuille flow, pressure parameter $P$ ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p10_couette_poiseuille.html)) | `pimpleFoam` to steady state | $u/U_w = \eta + P\,\eta(1-\eta)$ | done: 7 values of $P$, order 2.000, $P=0$ exact, wall shear exact |
-| P11 | Couette flow with viscous heating | | | next |
+| P11 | Couette flow with viscous heating ([page](https://radinium.github.io/openfoam-viscous-flow/p11_couette_heating.html)) | `icoFoam` + `laplacianFoam` with a coded dissipation source | $\theta = \eta + \tfrac{Br}{2}\eta(1-\eta)$ | done: $L_2(T) = 7.6\times10^{-6}$ K on 256 uniform cells at $Br = 4$, order 2.00; wall heat flux exact |
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
 | P22 | Falkner-Skan wedge flows, $\beta = 0.5, 0, -0.1, -0.15$ ([page](https://radinium.github.io/openfoam-viscous-flow/p22_falkner_skan.html)) | `simpleFoam` (laminar), Falkner-Skan inlet + corner-flow top | $f''' + ff'' + \beta(1-f'^2) = 0$, $U_e = Kx^m$ | done: $C_f$ within 0.03-0.44% (mean, 200 cells along), profiles to $1.2\times10^{-3}U_e$; $\beta=-0.1$ grid study order 1.84 |
@@ -67,6 +67,7 @@ make p01                 # run the grid study and post-process
 make p01-post            # post-process existing runs only
 make p19                 # P19 porous channel (same pattern for every problem)
 make p15                 # P15 Stokes' first problem (same pattern for every problem)
+make p11                 # P11 Couette heating (needs a non-root user: coded fvOption)
 ```
 
 ## Layout
