@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P38: radial flow from a porous cylinder (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+// kinematic pressure p/rho [m^2/s^2]. The velocity is fixed on both
+// cylinders, so p is only defined up to a constant: both walls use
+// fixedFluxPressure and the level is pinned with pRefCell (fvSolution).
+// The comparison removes the mean offset. (Fixing p = 0 on the outer wall
+// while U is also fixed there forces dp/dr = 0 in the last cell and makes
+// p first order: see error-log.md.)
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+
+boundaryField
+{
+    inner
+    {
+        // dp/dr = v_theta^2/r + Q^2/r^3 is not zero at the wall: zeroGradient
+        // would make p first order. fixedFluxPressure sets the gradient that
+        // matches the fixed wall velocity.
+        type            fixedFluxPressure;
+        value           uniform 0;
+    }
+    outer
+    {
+        type            fixedFluxPressure;
+        value           uniform 0;
+    }
+    frontAndBack
+    {
+        type            empty;
+    }
+}

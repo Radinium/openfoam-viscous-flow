@@ -9,11 +9,12 @@
 # make p13          P13 (and p13-post)
 # make p09          P09 (and p09-post)
 # make p12          P12 rotating cylinders + Taylor vortices (and p12-post)
+# make p38          P38 porous cylinder radial flow (and p38-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p12 p13 p14 p15 p16 p19 p22
+PROBLEMS = p01 p09 p12 p13 p14 p15 p16 p19 p22 p38
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -71,6 +72,13 @@ p12:
 	$(MAKE) p12-post
 p12-post:
 	$(PY) post/p12_post.py
+
+p38:
+	cases/p38_porous_cylinder/Allrun
+	$(MAKE) p38-post
+
+p38-post:
+	$(PY) post/p38_post.py
 
 docker:
 	docker build -t $(IMAGE) .
