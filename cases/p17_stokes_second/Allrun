@@ -1,0 +1,28 @@
+#!/bin/sh
+# P17 grid/time-step study: icoFoam on nested graded 1D meshes, dt ~ h,
+# started on the exact periodic profile, run for three periods.
+# Usage: ./Allrun [nY ...]        (default: 32 64 128 256 512)
+#        ./Allrun rest [nY]       start from rest instead (default nY = 128, 10 periods)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+
+mode=periodic
+if [ "$1" = rest ]; then mode=rest; shift; fi
+if [ $mode = rest ]; then levels="${*:-128}"; else levels="${*:-32 64 128 256 512}"; fi
+for N in $levels
+do
+    dt=$(awk -v n="$N" 'BEGIN{printf "%.10g", 0.5/n}')   # T/64 at nY = 32: every write time (T/8) is a whole step
+    if [ $mode = rest ]; then run=runs/rest_N$(printf '%04d' "$N"); else run=runs/N$(printf '%04d' "$N"); fi
+    echo "== $mode  nY=$N  dt=$dt  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nY .*/nY      $N;/" "$run"/system/meshParams
+    sed -i "s/^deltaT .*/deltaT          $dt;/" "$run"/system/controlDict
+    [ $mode = rest ] && sed -i "s/^endTime .*/endTime         10;/" "$run"/system/controlDict
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && { [ $mode = rest ] || setExprFields > log.setExprFields 2>&1; } \
+               && icoFoam > log.icoFoam 2>&1 \
+               && postProcess -time 0 -func writeCellCentres > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

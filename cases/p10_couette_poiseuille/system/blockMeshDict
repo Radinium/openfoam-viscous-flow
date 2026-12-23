@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P10: Couette-Poiseuille flow between parallel plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// 1D slab: x along the plates (cyclic), y across the gap (fixed plate at
+// y=0, moving plate at y=h), z one cell deep (empty).
+#include "caseParams"
+#include "meshParams"
+
+L       $h;      // periodic length along the plate [m]
+// ONE cell along the plates: with several, x-varying round-off grows at
+// nu dt/dy^2 >> 1 (explicit part of the viscous term; see P5 in error-log.md).
+nx      1;
+
+scale 1;
+
+vertices
+(
+    (0  0  0) ($L 0  0) ($L $h 0) (0 $h 0)
+    (0  0 $h) ($L 0 $h) ($L $h $h) (0 $h $h)
+);
+
+blocks ( hex (0 1 2 3 4 5 6 7) ($nx $ny 1) simpleGrading (1 1 1) );
+
+boundary
+(
+    lowerWall    { type wall;  faces ((0 1 5 4)); }
+    upperWall    { type wall;  faces ((3 7 6 2)); }
+    left         { type cyclic; neighbourPatch right; faces ((0 4 7 3)); }
+    right        { type cyclic; neighbourPatch left;  faces ((1 2 6 5)); }
+    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7)); }
+);

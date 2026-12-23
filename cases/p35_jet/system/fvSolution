@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P35: laminar plane jet (Bickley) (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    p { solver GAMG; smoother DIC; tolerance 1e-14; relTol 0.01; }
+    U { solver PBiCGStab; preconditioner DILU; tolerance 1e-14; relTol 0.01; }
+}
+SIMPLE
+{
+    consistent      yes;
+    nNonOrthogonalCorrectors 0;
+    residualControl { p 1e-8; U 1e-9; }
+}
+relaxationFactors { equations { U 0.9; ".*" 1; } }

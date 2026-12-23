@@ -1,0 +1,21 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P32: laminar flow in an equilateral-triangle duct (laplacianFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// Axial momentum: nu laplacian(u) + K = 0, K = -(1/rho) dp/dx, as a uniform source on T = u.
+#include "$FOAM_CASE/system/caseParams"
+
+pressureGradient
+{
+    type            scalarSemiImplicitSource;
+    selectionMode   all;
+    volumeMode      specific;
+    sources { T ($K 0); }           // (explicit implicit)
+}
