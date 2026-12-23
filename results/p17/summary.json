@@ -1,0 +1,31 @@
+{
+  "solver": "icoFoam (OpenFOAM ESI v2412), backward (BDF2) in time",
+  "U0_m_s": 1.0,
+  "omega_rad_s": 6.283185307179586,
+  "period_s": 1.0,
+  "nu_m2_s": 0.01,
+  "H_m": 1.0,
+  "k_1_m": 17.72453850905516,
+  "penetration_depth_m": 0.056418958354775624,
+  "depth_1pct_m": 0.2598189049399165,
+  "wavelength_m": 0.35449077018110314,
+  "levels_nY": [
+    32,
+    64,
+    128,
+    256,
+    512
+  ],
+  "finest_nY": 512,
+  "finest_dt_s": 0.0009765625,
+  "finest_L2_u_m_s": 3.616407029252568e-06,
+  "finest_Linf_u_m_s": 1.944266384146416e-05,
+  "finest_tau_err_1cell": 2.4514598373713994e-05,
+  "finest_tau_err_2cell": 0.004129900231179415,
+  "order_L2_u_last": 1.9936583965752375,
+  "order_Linf_u_last": 1.9875462093845893,
+  "order_tau_1cell_last": 1.994394514645025,
+  "order_tau_2cell_last": 0.9842165835215737,
+  "startup_max_err_vs_exact_m_s": 0.00030313751667982933,
+  "startup_diff_from_periodic_t10_m_s": 0.00020282505363605763
+}
