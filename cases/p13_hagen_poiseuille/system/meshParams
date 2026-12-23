@@ -1,0 +1,13 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P13: Hagen-Poiseuille flow in a round pipe (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nr      32;      // cells from the axis to the wall

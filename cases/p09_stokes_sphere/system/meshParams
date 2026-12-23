@@ -1,0 +1,15 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P9: creeping (Stokes) flow past a sphere, axisymmetric wedge
+  (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nQ      16;      // cells per 90 deg of polar angle (N_phi = 2 nQ over 180 deg)
+nR      32;      // radial cells
