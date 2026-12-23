@@ -1,0 +1,34 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P9: creeping (Stokes) flow past a sphere, axisymmetric wedge
+  (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (1 0 0);
+
+boundaryField
+{
+    sphere   { type noSlip; }
+    farfield
+    {
+        // exact Stokes velocity (a = 0.5 m, U = 1 m/s along +x), so the
+        // finite domain adds no truncation error (the disturbance decays only
+        // like a/r). Numbers written out: no $macros inside #{ #} (error-log).
+        type            exprFixedValue;
+        value           uniform (1 0 0);
+        valueExpr
+        #{
+            (1 - 0.375/mag(pos()) - 0.03125/pow(mag(pos()), 3))*vector(1, 0, 0)
+          - (0.375/pow(mag(pos()), 3) - 0.09375/pow(mag(pos()), 5))*pos().x()*pos()
+        #};
+    }
+    front    { type wedge; }
+    back     { type wedge; }
+}

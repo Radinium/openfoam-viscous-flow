@@ -1,0 +1,40 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<script>/*@include tools/miniplot.js@*/</script>
+<b>Interactive:</b> pick a mesh and a Prandtl number to compare the OpenFOAM temperature with the similarity solution.<br>
+<label>mesh <select id="p16c-m"></select></label>
+<label style="margin-left:14px">Pr <select id="p16c-p"></select></label>
+<div style="display:flex;flex-wrap:wrap">
+ <canvas id="p16c-a" style="width:48%;min-width:280px;height:320px"></canvas>
+ <canvas id="p16c-b" style="width:52%;min-width:300px;height:320px"></canvas>
+</div>
+<div id="p16c-out" style="font-family:monospace;white-space:pre-wrap"></div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  const D = /*@include results/p16/web.json@*/;
+/*@include tools/widgets/p16_core.js@*/
+  const tabs = D.Pr.map(p => thetaTable(p));
+  const ks = Object.keys(D.meshes).sort((a, b) => a - b);
+  ks.forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = "n_y = " + k + ", n_x = " + k / 2; $("p16c-m").appendChild(o); });
+  D.Pr.forEach((p, i) => { const o = document.createElement("option"); o.value = i; o.textContent = p; $("p16c-p").appendChild(o); });
+  $("p16c-m").value = ks[ks.length - 1];
+  const ee = []; for (let e = 0; e <= 6; e += 0.02) ee.push(e);
+  function draw() {
+    const M = D.meshes[$("p16c-m").value], i = +$("p16c-p").value, fld = D.fields[i], T = tabs[i];
+    mp.plot($("p16c-a"), {xlabel: "theta [-]", ylabel: "eta = y sqrt(a/nu)", xlim: [0, 1.02], ylim: [0, 6],
+      series: [{x: ee.map(e => at(T.th, e)), y: ee, color: "#222", label: "exact theta, Pr = " + D.Pr[i]},
+               {x: M[fld], y: M.eta, mode: "dots", hollow: true, color: "#d62728", label: "simpleFoam + scalarTransport"}]});
+    const er = M[fld + "_G"].map(g => g / T.G - 1);
+    const em = 1.15 * Math.max(...er.map(Math.abs), 1e-7);
+    mp.plot($("p16c-b"), {xlabel: "x [m]", ylabel: "G_OF / G_exact - 1", xlim: [0, 1], ylim: [-em, em],
+      series: [{x: M.xw, y: er, color: "#d62728", label: "wall heat flux (one-sided)"}, {x: [0, 1], y: [0, 0], color: "#888", width: 1}]});
+    let ef = 0; M.eta.forEach((e, k) => ef = Math.max(ef, Math.abs(M[fld][k] - at(T.th, e))));
+    const Gm = M[fld + "_G"].reduce((s, g, k) => M.xw[k] < 0.5 ? [s[0] + g, s[1] + 1] : s, [0, 0]);
+    $("p16c-out").textContent = `n_y = ${$("p16c-m").value}, Pr = ${D.Pr[i]}: max |theta_OF - theta| at x = L/2 = ${ef.toExponential(3)};  ` +
+      `G (mean over x < L/2) = ${(Gm[0] / Gm[1]).toFixed(6)}  (exact ${T.G.toFixed(6)}, rel. err ${(Gm[0] / Gm[1] / T.G - 1).toExponential(2)})`;
+  }
+  ["p16c-m", "p16c-p"].forEach(id => $(id).addEventListener("change", draw));
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>
