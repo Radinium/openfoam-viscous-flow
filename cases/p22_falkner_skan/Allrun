@@ -1,0 +1,32 @@
+#!/bin/sh
+# P22 Falkner-Skan boundary layers: simpleFoam with the corner-flow outer velocity on top.
+# Usage: ./Allrun [beta:N ...]   N = cells along the wall (nY = N/2)
+#   default: grid study at beta = -0.1 (N = 100, 200, 400) and a beta sweep at N = 200.
+# The inlet profiles in inlet/beta_*/ are made by make_inlet.py (host Python with scipy).
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+runs="${*:--0.1:100 -0.1:200 -0.1:400 0.5:200 0:200 -0.15:200}"
+
+for bn in $runs
+do
+    b=${bn%%:*}; N=${bn##*:}
+    m=$(awk -v b="$b" 'BEGIN{printf "%.12g", b/(2-b)}')
+    tag=$(awk -v b="$b" 'BEGIN{printf "%+.3f", b}')
+    run=runs/beta${tag}_N$(printf '%04d' "$N")
+    [ -d inlet/beta_$tag ] || { echo "no inlet profile for beta=$tag: run make_inlet.py $b"; exit 1; }
+    echo "== beta=$b (m=$m) N=$N  ->  $run"
+    rm -rf "$run" && mkdir -p "$run/constant/boundaryData"
+    cp -r system "$run"/ && cp -r constant/* "$run"/constant/ && cp -r 0.orig "$run"/0
+    cp -r inlet/beta_$tag "$run"/constant/boundaryData/inlet && rm "$run"/constant/boundaryData/inlet/displacement
+    sed -i "s/^m .*/m       $m;/" "$run"/system/caseParams
+    sed -i "s/^nX .*/nX      $N;/; s/^nY .*/nY      $((N/2));/" "$run"/system/meshParams
+    read dc de < inlet/beta_$tag/displacement
+    sed -i "s/MEXP/($m)/g; s/DISPC/($dc)/; s/DISPE/($de)/" "$run"/0/U "$run"/0/p
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -func writeCellCentres > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

@@ -1,0 +1,35 @@
+#!/bin/sh
+# P9 grid study: Stokes flow past a sphere on nested log-polar wedge meshes.
+# Usage: ./Allrun [N_phi ...]     (default: 32 64 128 cells over 180 deg)
+# Needs an OpenFOAM ESI v2412 environment (see the repo Dockerfile).
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+levels="${*:-32 64 128}"
+for N in $levels
+do
+    nQ=$((N/2)); nR=$N
+    run=runs/N$(printf '%04d' "$N")
+    echo "== N_phi=$N  nR=$nR  ->  $run"
+    # RESUME=1 ./Allrun N  continues an interrupted run from its latest write
+    if [ "${RESUME:-0}" = 1 ] && [ -d "$run/constant/polyMesh" ]; then
+        ( cd "$run" && sed -i "s/^startFrom .*/startFrom       latestTime;/" system/controlDict \
+                   && simpleFoam >> log.simpleFoam 2>&1 \
+                   && postProcess -latestTime -funcs "(writeCellCentres writeCellVolumes)" > log.postProcess 2>&1 ) \
+          || { echo "FAILED in $run (see logs)"; exit 1; }
+        continue
+    fi
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^nQ .*/nQ      $nQ;/; s/^nR .*/nR      $nR;/" "$run"/system/meshParams
+    # start from the exact solution (setExprFields): 6N SIMPLEC iterations are
+    # enough for the drag to settle to 1e-6 (checked: N = 32 settles in 150)
+    it=$((${ITER_PER_N:-6}*N))
+    sed -i "s/^endTime .*/endTime         $it;/; s/^writeInterval .*/writeInterval   $it;/" "$run"/system/controlDict
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && checkMesh > log.checkMesh 2>&1 \
+               && setExprFields > log.setExprFields 2>&1 \
+               && simpleFoam > log.simpleFoam 2>&1 \
+               && postProcess -latestTime -funcs "(writeCellCentres writeCellVolumes)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done
