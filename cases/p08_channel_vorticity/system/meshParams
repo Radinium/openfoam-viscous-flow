@@ -1,0 +1,15 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P8: developing plane Poiseuille flow, vorticity and stream function
+  (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+ny      20;      // cells across the channel
+nx      200;     // cells along the channel (= 10 ny)
