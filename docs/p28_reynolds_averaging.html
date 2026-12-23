@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P28: Reynolds averaging: Reynolds stress, closure, TKE</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa;
+          --blue:#1f6feb; --red:#cf222e; --orange:#bc4c00; --green:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.08rem; margin: 22px 0 6px; }
+  .goal { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .trap { border-left: 4px solid var(--orange); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; background: #fff; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .ex { margin: 18px 0; }
+  /* playground */
+  .play { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
+  @media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: crosshair; touch-action: none; }
+  .panel { font-size: .92rem; }
+  .panel label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  .panel select, .panel input[type=range] { width: 100%; }
+  .panel button { margin: 8px 6px 0 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); cursor: pointer; font: inherit; }
+  .panel button:hover { background: #eaeef2; }
+  .readout { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre; background: var(--soft);
+             border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; overflow-x: auto; }
+  .legend span { display: inline-block; margin-right: 12px; font-size: .88rem; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .chk { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .chk label { margin: 0; color: var(--fg); }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+  canvas.plot { cursor: default; }
+  .panel input[type=number] { width: 100%; font: inherit; padding: 2px 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .flag { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>P28: Reynolds averaging: Reynolds stress, closure, turbulent kinetic energy</h1>
+<p class="goal">Goal: average the Navier-Stokes equations, see where the Reynolds stresses come from and why they leave the equations unclosed, then close them with the simplest model (eddy viscosity with a mixing length) for a turbulent channel. No OpenFOAM here: a synthetic turbulence signal and a mixing-length channel solver run in your browser.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Decomposition and averaging rules</h3>
+<p>Split every variable into a mean and a fluctuation, $u = \bar u + u'$, where the bar is a time average over a period much longer than the turbulence time scale (or an ensemble average). By construction $\overline{u'} = 0$. For any two variables and any constant $c$:</p>
+$$\overline{\bar u} = \bar u, \quad \overline{u + v} = \bar u + \bar v, \quad \overline{c\,u} = c\,\bar u, \quad \overline{\partial u/\partial s} = \partial\bar u/\partial s, \quad \overline{\bar u\,v'} = 0,$$
+$$\overline{u v} = \bar u\,\bar v + \overline{u'v'} .$$
+<p>The last line is the important one: the mean of a product is not the product of the means. $\overline{u'v'}$ is zero only if $u'$ and $v'$ are uncorrelated.</p>
+
+<h3>Reynolds-averaged equations</h3>
+<p>Average incompressible continuity and momentum. Continuity is linear, so $\partial\bar u_i/\partial x_i = 0$ and therefore $\partial u'_i/\partial x_i = 0$ as well. In the convective term, write $u_j\,\partial u_i/\partial x_j = \partial(u_i u_j)/\partial x_j$ and average:</p>
+$$\rho\left(\frac{\partial\bar u_i}{\partial t} + \bar u_j\frac{\partial\bar u_i}{\partial x_j}\right) = -\frac{\partial\bar p}{\partial x_i} + \frac{\partial}{\partial x_j}\left(\mu\frac{\partial\bar u_i}{\partial x_j} - \rho\,\overline{u'_i u'_j}\right).$$
+<p>So the mean flow obeys Navier-Stokes with an extra stress, the <b>Reynolds stress</b> $\tau^t_{ij} = -\rho\,\overline{u'_i u'_j}$. It is a symmetric tensor with six independent components; its diagonal is twice the turbulent kinetic energy per unit mass,</p>
+$$k = \tfrac12\overline{u'_iu'_i} = \tfrac12\left(\overline{u'^2} + \overline{v'^2} + \overline{w'^2}\right).$$
+
+<h3>The closure problem</h3>
+<p>In 3D the averaged equations are four (continuity + three momentum) for ten unknowns: $\bar u, \bar v, \bar w, \bar p$ and six stresses. Deriving equations for $\overline{u'_iu'_j}$ brings in triple correlations $\overline{u'_iu'_ju'_k}$, and so on: every new moment equation contains a higher moment. Something must be modelled.</p>
+
+<h3>Eddy viscosity and mixing length</h3>
+<p>Boussinesq's idea: let the turbulence act like an extra viscosity on the mean strain rate,</p>
+$$-\overline{u'_iu'_j} = \nu_t\left(\frac{\partial\bar u_i}{\partial x_j} + \frac{\partial\bar u_j}{\partial x_i}\right) - \tfrac23 k\,\delta_{ij} .$$
+<p>The $\tfrac23k\,\delta_{ij}$ term keeps the trace right; it is usually absorbed into the pressure. Prandtl's mixing length gives $\nu_t$ for a thin shear flow: $\nu_t = \ell^2\,|d\bar u/dy|$ with $\ell = \kappa y$ near a wall ($\kappa \approx 0.41$), damped inside the viscous sublayer by van Driest's factor, $\ell = \kappa y\,\big(1 - e^{-y^+/A^+}\big)$, $A^+ = 26$.</p>
+
+<h3>Turbulent channel: the total stress is known exactly</h3>
+<p>In fully developed flow between walls at $y = 0$ and $y = 2h$, the averaged $x$-momentum equation reduces to $0 = -d\bar p/dx + d\tau/dy$ with $\tau = \mu\,d\bar u/dy - \rho\overline{u'v'}$. Integrating with $\tau(h) = 0$ by symmetry:</p>
+$$\mu\frac{d\bar u}{dy} - \rho\,\overline{u'v'} = \tau_w\left(1 - \frac{y}{h}\right).$$
+<p>That holds for any turbulence; only the split between the two terms needs a model. In wall units ($u_\tau = \sqrt{\tau_w/\rho}$, $y^+ = y u_\tau/\nu$, $u^+ = \bar u/u_\tau$) and with the mixing-length model this becomes an algebraic equation for $du^+/dy^+$ at each $y^+$:</p>
+$$\frac{du^+}{dy^+} = \frac{2\,(1 - y/h)}{1 + \sqrt{1 + 4\,\ell^{+2}(1 - y/h)}} .$$
+
+<h3>Turbulent kinetic energy</h3>
+<p>Subtract the mean momentum equation from the full one, multiply by $u'_i$ and average:</p>
+$$\frac{Dk}{Dt} = \underbrace{-\overline{u'_iu'_j}\,\frac{\partial\bar u_i}{\partial x_j}}_{P,\ \text{production}} - \underbrace{\nu\,\overline{\frac{\partial u'_i}{\partial x_j}\frac{\partial u'_i}{\partial x_j}}}_{\varepsilon,\ \text{dissipation}} - \frac{\partial}{\partial x_j}\Big(\underbrace{\tfrac12\overline{u'_iu'_iu'_j} + \overline{p'u'_j}/\rho - \nu\,\partial k/\partial x_j}_{\text{transport}}\Big).$$
+<p>Production is exactly the term that drains the mean flow: the same $-\overline{u'_iu'_j}\,\partial\bar u_i/\partial x_j$ appears with the opposite sign in the mean kinetic-energy equation. In a thin shear layer it is $P = -\overline{u'v'}\,d\bar u/dy$, positive when the stress and the gradient have opposite signs (the usual case: fluid moving up, $v' &gt; 0$, carries low momentum, $u' &lt; 0$). $k$-$\varepsilon$ and $k$-$\omega$ models (OpenFOAM's <code>kEpsilon</code>, <code>kOmegaSST</code>) solve modelled versions of this equation and set $\nu_t = C_\mu k^2/\varepsilon$ or $k/\omega$.</p>
+<div class="box trap"><b>Trap.</b> $\overline{u'v'}$ is a correlation, not a product of two r.m.s. values. Cauchy-Schwarz caps it: $|\overline{u'v'}| \le \sqrt{\overline{u'^2}}\sqrt{\overline{v'^2}}$. In a boundary layer the correlation coefficient $-\overline{u'v'}/(u_{rms}v_{rms})$ is only about 0.4-0.5, so estimating $\tau^t$ from intensities alone overestimates it by a factor of about 2.</div>
+
+<h2>2. Reference values</h2>
+<table>
+<tr><th>Quantity</th><th>Typical value</th><th>Where</th></tr>
+<tr><td>von Kármán constant $\kappa$</td><td>0.41</td><td>log law $u^+ = \frac1\kappa\ln y^+ + B$</td></tr>
+<tr><td>log-law intercept $B$</td><td>5.0-5.5</td><td>smooth wall</td></tr>
+<tr><td>viscous sublayer</td><td>$u^+ = y^+$ for $y^+ \lesssim 5$</td><td>any smooth wall</td></tr>
+<tr><td>peak of $-\overline{u'v'}^+$ in a channel</td><td>$\approx 1 - 2/\sqrt{Re_\tau}$, near $y^+ \approx \sqrt{Re_\tau}$</td><td>from the exact total-stress line</td></tr>
+<tr><td>correlation coefficient $-\overline{u'v'}/(u_{rms}v_{rms})$</td><td>0.4-0.5</td><td>log region</td></tr>
+<tr><td>$u_{rms}^+$ peak</td><td>about 2.7 at $y^+ \approx 15$</td><td>channel and boundary layer</td></tr>
+<tr><td>$-\overline{u'v'}/k$ (structure parameter)</td><td>about 0.3</td><td>log region; basis of $C_\mu = 0.09 = 0.3^2$</td></tr>
+</table>
+<h3>Worked check: water in a pipe-like channel</h3>
+<p>Water ($\nu = 1.0\times10^{-6}$ m²/s, $\rho = 998$ kg/m³) in a channel of half-height $h = 2$ cm at $Re_\tau = 1000$: $u_\tau = Re_\tau\,\nu/h = 0.05$ m/s and $\tau_w = \rho u_\tau^2 = 2.5$ Pa. At $y = 4$ mm ($y^+ = 200$, $y/h = 0.2$) the total stress is $\tau_w(1 - 0.2) = 2.0$ Pa. The log law gives $d\bar u/dy = u_\tau/(\kappa y) = 30.5$ s⁻¹, so the viscous part is only $\mu\,d\bar u/dy = 0.030$ Pa; the Reynolds stress carries the other 98.5%: $-\overline{u'v'} = 1.97/998 = 1.98\times10^{-3}$ m²/s². The eddy viscosity there is $\nu_t = 1.98\times10^{-3}/30.5 = 6.5\times10^{-5}$ m²/s, 65 times the molecular value.</p>
+
+<h2>3. Try it</h2>
+<h3>A. Averaging a synthetic turbulent signal</h3>
+<p>The signal is $u = \bar u + u'$, $v = v'$, where $u', v'$ are random with a chosen correlation time, r.m.s. levels and correlation coefficient. Watch the running averages settle and the scatter plot tilt into quadrants 2 (ejections, $u' &lt; 0, v' &gt; 0$) and 4 (sweeps).</p>
+<div class="play">
+  <div>
+    <canvas id="ts" class="plot" width="900" height="260" aria-label="Velocity time series"></canvas>
+    <div class="grid2" style="margin-top:8px">
+      <canvas id="sc" class="plot" width="440" height="440" aria-label="u' v' scatter"></canvas>
+      <canvas id="cv2" class="plot" width="440" height="440" aria-label="Convergence of the Reynolds stress"></canvas>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:#1f6feb"></i>$u$</span>
+      <span><i class="sw" style="background:#bc4c00"></i>$v$</span>
+      <span><i class="sw" style="background:#1f2328"></i>running $\overline{u}$, $\overline{u'v'}$</span>
+      <span><i class="sw" style="background:#8c959f"></i>target ± 2σ band</span>
+    </div>
+  </div>
+  <div class="panel">
+    <label for="ub">Mean $\bar u$ (m/s): <span id="ubv"></span></label>
+    <input id="ub" type="range" min="0" max="10" step="0.1" value="5">
+    <label for="su">$u_{rms}$ (m/s): <span id="suv"></span></label>
+    <input id="su" type="range" min="0.1" max="2" step="0.05" value="1">
+    <label for="sv">$v_{rms}$ (m/s): <span id="svv"></span></label>
+    <input id="sv" type="range" min="0.1" max="2" step="0.05" value="0.7">
+    <label for="rho">Correlation $r_{uv}$: <span id="rhov"></span></label>
+    <input id="rho" type="range" min="-0.95" max="0.95" step="0.05" value="-0.45">
+    <label for="tau">Correlation time (samples): <span id="tauv"></span></label>
+    <input id="tau" type="range" min="1" max="200" step="1" value="20">
+    <label for="N">Samples $N$: <span id="Nv"></span></label>
+    <input id="N" type="range" min="2" max="5" step="0.05" value="4">
+    <button id="seed">New realization</button>
+    <div class="readout" id="ro1"></div>
+  </div>
+</div>
+
+<h3>B. Mixing-length channel</h3>
+<p>Solve the channel equation above for $u^+(y^+)$ and split the known total stress into viscous and turbulent parts.</p>
+<div class="play">
+  <div>
+    <div class="grid2">
+      <canvas id="up" class="plot" width="440" height="400" aria-label="Mean velocity in wall units"></canvas>
+      <canvas id="st" class="plot" width="440" height="400" aria-label="Stress split"></canvas>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:#1f6feb"></i>mixing-length $u^+$</span>
+      <span><i class="sw" style="background:#8c959f"></i>$u^+ = y^+$ and log law</span>
+      <span><i class="sw" style="background:#bc4c00"></i>$-\overline{u'v'}^+$</span>
+      <span><i class="sw" style="background:#1a7f37"></i>viscous $du^+/dy^+$</span>
+      <span><i class="sw" style="background:#1f2328"></i>total $1 - y/h$</span>
+    </div>
+  </div>
+  <div class="panel">
+    <label for="ret">$Re_\tau = u_\tau h/\nu$: <span id="retv"></span></label>
+    <input id="ret" type="range" min="2" max="4" step="0.02" value="3">
+    <label for="kap">$\kappa$: <span id="kapv"></span></label>
+    <input id="kap" type="range" min="0.3" max="0.5" step="0.005" value="0.41">
+    <label for="Ap">van Driest $A^+$: <span id="Apv"></span></label>
+    <input id="Ap" type="range" min="1" max="40" step="0.5" value="26">
+    <div class="chk"><input id="outer" type="checkbox"><label for="outer">cap $\ell$ at $0.09\,h$ (outer region)</label></div>
+    <div class="readout" id="ro2"></div>
+  </div>
+</div>
+
+<h2>4. Verification</h2>
+<p>Run in your browser on page load.</p>
+<ul>
+<li><b>Averaging rules</b> on a synthetic record of $10^5$ samples: exact identities, so they hold to round-off.</li>
+<li><b>Sample statistics</b> converge to the prescribed $u_{rms}$, $v_{rms}$, $\overline{u'v'}$ within 3 standard errors (with the effective sample size for correlated data).</li>
+<li><b>Realizability:</b> for 2000 random 3D samples, the Reynolds stress tensor is positive semi-definite and obeys Cauchy-Schwarz.</li>
+<li><b>Channel:</b> viscous + turbulent stress equals $1 - y/h$; sublayer slope 1; log-law slope $1/\kappa$ and intercept $B$; production $P^+$ peaks at $y^+ \approx 11$ with value 0.25, the analytic maximum of $\tau_v\,\tau_t$ when they share a stress of 1.</li>
+</ul>
+<table id="vtab"><tr><th>Check</th><th>Expected</th><th>Computed</th><th>status</th></tr></table>
+
+<h2>5. Exercises</h2>
+<p>Try first, then open the hint, then the answer.</p>
+
+<div class="ex">
+<b>E1.</b> Show $\overline{uv} = \bar u\,\bar v + \overline{u'v'}$ from the rules above. Then a hot-wire record gives $\overline{uv} = 2.10$ m²/s² with $\bar u = 6.0$ m/s and $\bar v = 0.40$ m/s. Find $\overline{u'v'}$ and the Reynolds shear stress in air ($\rho = 1.2$ kg/m³).
+<details><summary>Hint</summary>Expand $(\bar u + u')(\bar v + v')$ and average term by term.</details>
+<details><summary>Answer</summary>
+$\overline{uv} = \overline{\bar u\bar v} + \overline{\bar u v'} + \overline{u'\bar v} + \overline{u'v'} = \bar u\bar v + 0 + 0 + \overline{u'v'}$.<br>
+$\overline{u'v'} = 2.10 - 6.0\times0.40 = -0.30$ m²/s², so $\tau^t_{xy} = -\rho\overline{u'v'} = 0.36$ Pa. Note how a small mean $\bar v$ dominates the raw product: probe misalignment is a classic error source.
+</details>
+</div>
+
+<div class="ex">
+<b>E2.</b> Count unknowns and equations for 2D, statistically steady, incompressible mean flow. How many Reynolds-stress components enter the $x$- and $y$-momentum equations? Which one matters in a thin shear layer, and why?
+<details><summary>Hint</summary>2D mean flow can still have $w' \ne 0$. Check which derivatives survive in boundary-layer scaling (P20).</details>
+<details><summary>Answer</summary>
+Unknowns: $\bar u, \bar v, \bar p$ plus $\overline{u'^2}, \overline{v'^2}, \overline{u'v'}$ that appear in the two momentum equations ($\overline{w'^2}$ appears only in $k$): six unknowns, three equations. In a thin layer $\partial/\partial y \gg \partial/\partial x$, so in $x$-momentum $\partial(\overline{u'v'})/\partial y$ dominates $\partial(\overline{u'^2})/\partial x$; in $y$-momentum $\overline{v'^2}$ only shifts the mean pressure across the layer ($\bar p + \rho\overline{v'^2} \approx$ const). So one stress, $-\rho\overline{u'v'}$, does the work, and one model (mixing length) closes the problem.
+</details>
+</div>
+
+<div class="ex">
+<b>E3.</b> In the log region of a channel the Reynolds stress is nearly $\tau_w$ and $d\bar u/dy = u_\tau/(\kappa y)$. Show that production equals $u_\tau^3/(\kappa y)$, and estimate the Kolmogorov length at $y^+ = 100$ for the water channel of the worked check, assuming production ≈ dissipation.
+<details><summary>Hint</summary>$\eta_K = (\nu^3/\varepsilon)^{1/4}$.</details>
+<details><summary>Answer</summary>
+$P = -\overline{u'v'}\,d\bar u/dy = u_\tau^2 \cdot u_\tau/(\kappa y) = u_\tau^3/(\kappa y)$.<br>
+$y = 100\,\nu/u_\tau = 2$ mm, $\varepsilon \approx 0.05^3/(0.41\times0.002) = 0.152$ m²/s³, $\eta_K = (10^{-18}/0.152)^{1/4} = 5.1\times10^{-5}$ m $= 51$ μm, i.e. $\eta_K^+ = \eta_K u_\tau/\nu = 2.5$. Resolving that in DNS is why wall-resolved simulation is expensive, and why OpenFOAM users solve RANS models instead.
+</details>
+</div>
+
+<h2>6. Takeaways</h2>
+<ul>
+<li>Averaging is linear, products aren't: $\overline{uv} = \bar u\bar v + \overline{u'v'}$. That single fact creates the Reynolds stresses and the closure problem.</li>
+<li>In a channel the total stress $\tau_w(1 - y/h)$ is exact; the model only decides the viscous/turbulent split. Mixing length with van Driest damping recovers the sublayer and the log law.</li>
+<li>Production $-\overline{u'v'}\,d\bar u/dy$ moves energy from the mean flow to the turbulence; RANS models in OpenFOAM model its balance with dissipation.</li>
+</ul>
+
+<footer>P28 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page; MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  // ---------- random numbers ----------
+  function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s/4294967296; }; }
+  function gauss(r) { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r()); }
+  // AR(1) unit-variance process with correlation time tau (samples)
+  function ar1(n, tau, r) { const a = Math.exp(-1/tau), b = Math.sqrt(1 - a*a), x = new Float64Array(n); x[0] = gauss(r); for (let i = 1; i < n; i++) x[i] = a*x[i - 1] + b*gauss(r); return x; }
+  function signal(n, ub, su, sv, rho, tau, seed) {
+    const r = rng(seed), A = ar1(n, tau, r), B = ar1(n, tau, r), u = new Float64Array(n), v = new Float64Array(n), c = Math.sqrt(1 - rho*rho);
+    for (let i = 0; i < n; i++) { u[i] = ub + su*A[i]; v[i] = sv*(rho*A[i] + c*B[i]); }
+    return { u, v };
+  }
+  const mean = (x) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i]; return s/x.length; };
+  const cov = (x, y) => { const mx = mean(x), my = mean(y); let s = 0; for (let i = 0; i < x.length; i++) s += (x[i] - mx)*(y[i] - my); return s/x.length; };
+  // effective sample size for AR(1) with lag-one coefficient a: N (1 - a)/(1 + a)
+  const neff = (n, tau) => { const a = Math.exp(-1/tau); return n*(1 - a)/(1 + a); };
+
+  // ---------- mixing-length channel ----------
+  function channel(Ret, kap, Ap, cap) {
+    // integrate du+/dy+ on a stretched grid with the trapezoid rule
+    const n = 4000, y = new Float64Array(n + 1), g = new Float64Array(n + 1), u = new Float64Array(n + 1), tt = new Float64Array(n + 1);
+    for (let i = 0; i <= n; i++) { const s = i/n; y[i] = Ret*(Math.exp(6*s) - 1)/(Math.exp(6) - 1); }
+    for (let i = 0; i <= n; i++) {
+      const eta = y[i]/Ret; let l = kap*y[i]*(1 - Math.exp(-y[i]/Ap)); if (cap) l = Math.min(l, 0.09*Ret);
+      const t = 1 - eta; g[i] = 2*t/(1 + Math.sqrt(1 + 4*l*l*t)); tt[i] = t - g[i];
+    }
+    for (let i = 1; i <= n; i++) u[i] = u[i - 1] + 0.5*(g[i] + g[i - 1])*(y[i] - y[i - 1]);
+    let Q = 0; for (let i = 1; i <= n; i++) Q += 0.5*(u[i] + u[i - 1])*(y[i] - y[i - 1]);
+    return { y, g, u, tt, ub: Q/Ret };
+  }
+  const interp = (xs, ys, x) => { let i = 1; while (i < xs.length - 1 && xs[i] < x) i++; const t = (x - xs[i - 1])/(xs[i] - xs[i - 1]); return ys[i - 1] + t*(ys[i] - ys[i - 1]); };
+
+  // ---------- verification ----------
+  const rows = [];
+  {
+    const n = 100000, S = signal(n, 5, 1, 0.7, -0.45, 20, 12345), ub = mean(S.u), vb = mean(S.v);
+    const up = S.u.map(x => x - ub), vp = S.v.map(x => x - vb);
+    const e1 = Math.abs(mean(up)), e2 = Math.abs(mean(up.map((x, i) => ub*vp[i])));
+    const uv = mean(S.u.map((x, i) => x*S.v[i])), e3 = Math.abs(uv - (ub*vb + mean(up.map((x, i) => x*vp[i]))));
+    const lin = mean(S.u.map((x, i) => 2*x + 3*S.v[i])), e4 = Math.abs(lin - (2*ub + 3*vb));
+    rows.push(["mean of u' (rule: 0)", "0", e1.toExponential(1), e1 < 1e-12]);
+    rows.push(["mean of ū v' (rule: 0)", "0", e2.toExponential(1), e2 < 1e-12]);
+    rows.push(["mean(uv) − [ū v̄ + mean(u'v')]", "0", e3.toExponential(1), e3 < 1e-12]);
+    rows.push(["mean(2u + 3v) − (2ū + 3v̄)", "0", e4.toExponential(1), e4 < 1e-12]);
+    const ne = neff(n, 20), su = Math.sqrt(cov(S.u, S.u)), sv = Math.sqrt(cov(S.v, S.v)), uvp = cov(S.u, S.v), target = -0.45*1*0.7;
+    const seUV = Math.sqrt((1 + 0.45*0.45)*0.49/ne), seU = 1/Math.sqrt(2*ne);
+    rows.push(["u_rms, N = 1e5, τ = 20 (target 1.000)", "1.000 ± " + (3*seU).toFixed(3), su.toFixed(3), Math.abs(su - 1) < 3*seU]);
+    rows.push(["v_rms (target 0.700)", "0.700 ± " + (3*0.7*seU).toFixed(3), sv.toFixed(3), Math.abs(sv - 0.7) < 3*0.7*seU]);
+    rows.push(["u'v' (target r·u_rms·v_rms = −0.315)", "−0.315 ± " + (3*seUV).toFixed(3), uvp.toFixed(3), Math.abs(uvp - target) < 3*seUV]);
+  }
+  {
+    const r = rng(777); let minEig = Infinity, csv = 0;
+    for (let t = 0; t < 2000; t++) {
+      const n = 3 + Math.floor(50*r()), U = [], V = [], W = [];
+      for (let i = 0; i < n; i++) { const a = gauss(r), b = gauss(r), c = gauss(r); U.push(a); V.push(0.5*a + b); W.push(0.2*b - 0.7*c + 0.3*a); }
+      const R = [[cov(U, U), cov(U, V), cov(U, W)], [cov(U, V), cov(V, V), cov(V, W)], [cov(U, W), cov(V, W), cov(W, W)]];
+      // smallest eigenvalue of symmetric 3x3 (trigonometric method)
+      const p1 = R[0][1]**2 + R[0][2]**2 + R[1][2]**2, q = (R[0][0] + R[1][1] + R[2][2])/3;
+      const p2 = (R[0][0] - q)**2 + (R[1][1] - q)**2 + (R[2][2] - q)**2 + 2*p1, p = Math.sqrt(p2/6);
+      let lam;
+      if (p < 1e-15) lam = q; else {
+        const B = R.map((row, i) => row.map((x, j) => (x - (i === j ? q : 0))/p));
+        const det = B[0][0]*(B[1][1]*B[2][2] - B[1][2]*B[2][1]) - B[0][1]*(B[1][0]*B[2][2] - B[1][2]*B[2][0]) + B[0][2]*(B[1][0]*B[2][1] - B[1][1]*B[2][0]);
+        const phi = Math.acos(Math.max(-1, Math.min(1, det/2)))/3; lam = q + 2*p*Math.cos(phi + 2*Math.PI/3);
+      }
+      const scale = R[0][0] + R[1][1] + R[2][2]; minEig = Math.min(minEig, lam/scale);
+      csv = Math.max(csv, Math.abs(R[0][1]) - Math.sqrt(R[0][0]*R[1][1]));
+    }
+    rows.push(["realizability: min eigenvalue / trace of Reynolds stress, 2000 samples", "≥ 0", minEig.toExponential(1), minEig > -1e-12]);
+    rows.push(["Cauchy-Schwarz: max(|u'v'| − u_rms v_rms)", "≤ 0", csv.toExponential(1), csv <= 1e-14]);
+  }
+  {
+    const C = channel(5200, 0.41, 26, false); let e = 0, Pmax = 0, yP = 0;
+    for (let i = 0; i <= 4000; i++) { e = Math.max(e, Math.abs(C.g[i] + C.tt[i] - (1 - C.y[i]/5200))); const P = C.tt[i]*C.g[i]; if (P > Pmax) { Pmax = P; yP = C.y[i]; } }
+    rows.push(["channel Re_τ = 5200: viscous + turbulent − (1 − y/h)", "0", e.toExponential(1), e < 1e-12]);
+    const s0 = interp(C.y, C.u, 0.5)/0.5;
+    rows.push(["sublayer: u+/y+ at y+ = 0.5", "≈ 1", s0.toFixed(4), Math.abs(s0 - 1) < 2e-3]);
+    const a = interp(C.y, C.u, 100), b = interp(C.y, C.u, 300), slope = (b - a)/Math.log(3), B = a - Math.log(100)/0.41;
+    rows.push(["log-law slope du+/d(ln y+), y+ = 100-300", "≈ 1/κ = 2.44 (a bit less: total stress drops 6% by y+ = 300)", slope.toFixed(3), Math.abs(slope - 1/0.41) < 0.08]);
+    rows.push(["log-law intercept B (κ = 0.41, A+ = 26)", "5.0-5.5", B.toFixed(2), B > 4.9 && B < 5.6]);
+    rows.push(["production P+ = τ_t+ du+/dy+: peak value and y+", "0.25 near y+ ≈ 11", Pmax.toFixed(4) + " at y+ = " + yP.toFixed(1), Math.abs(Pmax - 0.25) < 0.005 && yP > 8 && yP < 15]);
+  }
+  const vt = $("vtab");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    r.slice(0, 3).forEach((v, i) => { const td = document.createElement("td"); td.textContent = v; if (i) td.className = "num"; tr.appendChild(td); });
+    const td = document.createElement("td"); td.textContent = r[3] ? "pass" : "check"; td.className = r[3] ? "ok" : "bad"; tr.appendChild(td);
+    vt.appendChild(tr);
+  }
+
+  // ---------- plotting helper ----------
+  function axes(ctx, W, H, xr, yr, xl, yl, logx) {
+    const m = { l: 56, r: 14, t: 12, b: 32 }, fx = logx ? Math.log10 : (x => x);
+    const X = (x) => m.l + (W - m.l - m.r)*(fx(x) - fx(xr[0]))/(fx(xr[1]) - fx(xr[0])), Y = (y) => H - m.b - (H - m.t - m.b)*(y - yr[0])/(yr[1] - yr[0]);
+    ctx.clearRect(0, 0, W, H); ctx.font = "16px sans-serif"; ctx.lineWidth = 1;
+    const tick = (a, b) => { const s = (b - a)/5, p = Math.pow(10, Math.floor(Math.log10(s))), q = s/p; return (q < 1.5 ? 1 : q < 3.5 ? 2 : q < 7.5 ? 5 : 10)*p; };
+    const xt = []; if (logx) { for (let e = Math.ceil(Math.log10(xr[0])); e <= Math.log10(xr[1]); e++) xt.push(Math.pow(10, e)); } else { const t = tick(xr[0], xr[1]); for (let x = Math.ceil(xr[0]/t)*t; x <= xr[1] + 1e-9; x += t) xt.push(x); }
+    for (const x of xt) { ctx.strokeStyle = "#eaeef2"; ctx.beginPath(); ctx.moveTo(X(x), Y(yr[0])); ctx.lineTo(X(x), Y(yr[1])); ctx.stroke(); ctx.fillStyle = "#59636e"; ctx.fillText(logx ? String(x) : (+x.toPrecision(4)).toString(), X(x) - 10, H - m.b + 20); }
+    const ty = tick(yr[0], yr[1]);
+    for (let y = Math.ceil(yr[0]/ty)*ty; y <= yr[1] + 1e-9; y += ty) { ctx.strokeStyle = "#eaeef2"; ctx.beginPath(); ctx.moveTo(X(xr[0]), Y(y)); ctx.lineTo(X(xr[1]), Y(y)); ctx.stroke(); ctx.fillStyle = "#59636e"; ctx.fillText((+y.toPrecision(4)).toString(), 4, Y(y) + 5); }
+    ctx.strokeStyle = "#8c959f"; ctx.strokeRect(X(xr[0]), Y(yr[1]), X(xr[1]) - X(xr[0]), Y(yr[0]) - Y(yr[1]));
+    ctx.fillStyle = "#1f2328"; ctx.fillText(xl, W - m.r - 9*xl.length, H - m.b - 8); ctx.fillText(yl, m.l + 8, m.t + 18);
+    return { X, Y };
+  }
+  function line(ctx, xs, ys, X, Y, col, w, dash) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); for (let i = 0; i < xs.length; i++) i ? ctx.lineTo(X(xs[i]), Y(ys[i])) : ctx.moveTo(X(xs[i]), Y(ys[i])); ctx.stroke(); ctx.restore(); }
+
+  // ---------- demo A ----------
+  let seed = 2024;
+  function drawA() {
+    const ub = +$("ub").value, su = +$("su").value, sv = +$("sv").value, rho = +$("rho").value, tau = +$("tau").value, N = Math.round(Math.pow(10, +$("N").value));
+    $("ubv").textContent = ub.toFixed(1); $("suv").textContent = su.toFixed(2); $("svv").textContent = sv.toFixed(2); $("rhov").textContent = rho.toFixed(2); $("tauv").textContent = tau; $("Nv").textContent = N;
+    const S = signal(N, ub, su, sv, rho, tau, seed);
+    // time series (first 1000 samples)
+    const n1 = Math.min(N, 1000), ts = $("ts"), c1 = ts.getContext("2d"), idx = Array.from({ length: n1 }, (_, i) => i);
+    const lo = Math.min(-3*sv, ub - 3*su), hi = Math.max(3*sv, ub + 3*su);
+    let A = axes(c1, ts.width, ts.height, [0, Math.max(n1 - 1, 1)], [lo, hi], "sample", "u, v (m/s)", false);
+    line(c1, idx, Array.from(S.u.slice(0, n1)), A.X, A.Y, "#1f6feb", 1.3); line(c1, idx, Array.from(S.v.slice(0, n1)), A.X, A.Y, "#bc4c00", 1.3);
+    const run = []; let s = 0; for (let i = 0; i < n1; i++) { s += S.u[i]; run.push(s/(i + 1)); } line(c1, idx, run, A.X, A.Y, "#1f2328", 2);
+    // scatter of fluctuations
+    const ubar = mean(S.u), vbar = mean(S.v), sc = $("sc"), c2 = sc.getContext("2d"), L = 3.2*Math.max(su, sv);
+    A = axes(c2, sc.width, sc.height, [-L, L], [-L, L], "u'", "v'", false);
+    c2.strokeStyle = "#8c959f"; c2.beginPath(); c2.moveTo(A.X(0), A.Y(-L)); c2.lineTo(A.X(0), A.Y(L)); c2.moveTo(A.X(-L), A.Y(0)); c2.lineTo(A.X(L), A.Y(0)); c2.stroke();
+    const q = [0, 0, 0, 0], stride = Math.max(1, Math.floor(N/3000));
+    c2.fillStyle = "rgba(31,111,235,.35)";
+    for (let i = 0; i < N; i++) { const a = S.u[i] - ubar, b = S.v[i] - vbar; q[a > 0 ? (b > 0 ? 0 : 3) : (b > 0 ? 1 : 2)]++; if (i % stride === 0) c2.fillRect(A.X(a) - 1.5, A.Y(b) - 1.5, 3, 3); }
+    c2.fillStyle = "#1f2328"; c2.font = "15px sans-serif";
+    const pos = [[0.55, 0.88], [-0.95, 0.88], [-0.95, -0.82], [0.55, -0.82]], nm = ["Q1 ", "Q2 ejection ", "Q3 ", "Q4 sweep "];
+    for (let k = 0; k < 4; k++) c2.fillText(nm[k] + (100*q[k]/N).toFixed(0) + "%", A.X(pos[k][0]*L), A.Y(pos[k][1]*L));
+    // convergence of u'v' with N (deviations from the running mean)
+    const cv = $("cv2"), c3 = cv.getContext("2d"), target = rho*su*sv;
+    const xs = [], ys = [], bandU = [], bandL = []; let su1 = 0, sv1 = 0, suv = 0;
+    for (let i = 0; i < N; i++) {
+      su1 += S.u[i]; sv1 += S.v[i]; suv += S.u[i]*S.v[i];
+      const k = i + 1; if (k >= 10 && (k % Math.max(1, Math.floor(N/400)) === 0 || k === N)) {
+        xs.push(k); ys.push(suv/k - (su1/k)*(sv1/k));
+        const se = su*sv*Math.sqrt((1 + rho*rho)/Math.max(neff(k, tau), 1)); bandU.push(target + 2*se); bandL.push(target - 2*se);
+      }
+    }
+    const span = Math.max(0.2*su*sv, ...ys.map(y => Math.abs(y - target)));
+    A = axes(c3, cv.width, cv.height, [10, Math.max(N, 100)], [target - 1.1*span, target + 1.1*span], "N", "running u'v'", true);
+    line(c3, xs, bandU, A.X, A.Y, "#8c959f", 1, [4, 3]); line(c3, xs, bandL, A.X, A.Y, "#8c959f", 1, [4, 3]);
+    line(c3, [10, N], [target, target], A.X, A.Y, "#8c959f", 1.5); line(c3, xs, ys, A.X, A.Y, "#1f2328", 2);
+    const uv = cov(S.u, S.v), urms = Math.sqrt(cov(S.u, S.u)), vrms = Math.sqrt(cov(S.v, S.v)), k2 = 0.5*(urms*urms + vrms*vrms);
+    $("ro1").textContent = "N = " + N + ", N_eff ≈ " + Math.round(neff(N, tau)) + "\nū        = " + ubar.toFixed(3) + " m/s\nu_rms    = " + urms.toFixed(3) + "\nv_rms    = " + vrms.toFixed(3) +
+      "\nu'v'     = " + uv.toFixed(4) + " (target " + target.toFixed(4) + ")\nr_uv     = " + (uv/(urms*vrms)).toFixed(3) + "\nτ_t/ρ = −u'v' = " + (-uv).toFixed(4) + " m²/s²\nk (2 comp.) = " + k2.toFixed(3) + " m²/s²\nQ2+Q4 share = " + (100*(q[1] + q[3])/N).toFixed(0) + "%";
+  }
+  ["ub", "su", "sv", "rho", "tau", "N"].forEach(id => $(id).addEventListener("input", drawA));
+  $("seed").addEventListener("click", () => { seed = (seed*48271 + 11) % 2147483647; drawA(); });
+  drawA();
+
+  // ---------- demo B ----------
+  function drawB() {
+    const Ret = Math.round(Math.pow(10, +$("ret").value)), kap = +$("kap").value, Ap = +$("Ap").value, cap = $("outer").checked;
+    $("retv").textContent = Ret; $("kapv").textContent = kap.toFixed(3); $("Apv").textContent = Ap.toFixed(1);
+    const C = channel(Ret, kap, Ap, cap), y = Array.from(C.y).slice(1), u = Array.from(C.u).slice(1);
+    const up = $("up"), c1 = up.getContext("2d");
+    let A = axes(c1, up.width, up.height, [0.1, Ret], [0, Math.max(30, 1.05*u[u.length - 1])], "y+", "u+", true);
+    const ys = y.filter(v => v <= 12); line(c1, ys, ys, A.X, A.Y, "#8c959f", 1.5, [5, 4]);
+    const yl = y.filter(v => v >= 10); line(c1, yl, yl.map(v => Math.log(v)/0.41 + 5.2), A.X, A.Y, "#8c959f", 1.5, [5, 4]);
+    line(c1, y, u, A.X, A.Y, "#1f6feb", 3);
+    const st = $("st"), c2 = st.getContext("2d");
+    A = axes(c2, st.width, st.height, [0.1, Ret], [0, 1.05], "y+", "stress / τw", true);
+    line(c2, y, y.map(v => 1 - v/Ret), A.X, A.Y, "#1f2328", 2);
+    line(c2, y, Array.from(C.tt).slice(1), A.X, A.Y, "#bc4c00", 2.5);
+    line(c2, y, Array.from(C.g).slice(1), A.X, A.Y, "#1a7f37", 2.5);
+    let tmax = 0, ytm = 0; for (let i = 0; i < C.y.length; i++) if (C.tt[i] > tmax) { tmax = C.tt[i]; ytm = C.y[i]; }
+    const a = interp(C.y, C.u, 100), b = interp(C.y, C.u, 300);
+    $("ro2").textContent = "centreline u+ = " + C.u[C.u.length - 1].toFixed(2) + "\nbulk U_b+     = " + C.ub.toFixed(2) + "\nRe_b = 2hU_b/ν = " + Math.round(2*Ret*C.ub) +
+      "\nCf = 2/U_b+²  = " + (2/(C.ub*C.ub)).toExponential(3) + "\npeak −u'v'+   = " + tmax.toFixed(3) + "\n  at y+       = " + ytm.toFixed(1) + (Ret >= 300 ? "\nB (y+ 100)    = " + (a - Math.log(100)/kap).toFixed(2) + "\nslope 100-300 = " + ((b - a)/Math.log(3)).toFixed(3) : "");
+  }
+  ["ret", "kap", "Ap", "outer"].forEach(id => $(id).addEventListener("input", drawB));
+  $("outer").addEventListener("change", drawB);
+  drawB();
+})();
+</script>
+</body>
+</html>
