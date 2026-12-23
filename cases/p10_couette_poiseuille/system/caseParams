@@ -1,0 +1,16 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P10: Couette-Poiseuille flow between parallel plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+// Shared parameters (SI units). Lower plate at rest (y = 0), upper plate
+// (y = h) moving at U along +x, plus a constant pressure gradient dp/dx.
+h       0.01;    // gap [m]
+Uw      0.01;    // upper-plate speed [m/s]
+nu      1e-4;    // kinematic viscosity [m^2/s]   ->  Re = Uw h / nu = 1
+Ppar    2;       // pressure-gradient parameter P = -(dp/dx) h^2 / (2 mu Uw); set by Allrun

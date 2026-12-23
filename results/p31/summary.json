@@ -1,0 +1,24 @@
+{
+  "solver": "pimpleFoam, axisymmetric 1-degree wedge, marched to steady state (OpenFOAM ESI v2412)",
+  "R_m": 1.0,
+  "U_m_s": 1.0,
+  "nu_m2_s": 0.01,
+  "grid_study": {
+    "k": 0.5,
+    "K": 0.0
+  },
+  "finest_N": 256,
+  "finest_L2_u_over_U": 1.5935803324229177e-06,
+  "finest_Linf_u_over_U": 2.7458958319348525e-06,
+  "finest_Q_relerr": 2.0456337807778747e-05,
+  "finest_F_rod_wallflux_relerr": 0.0006477074533401961,
+  "finest_F_tube_wallflux_relerr": -0.00032790214597921974,
+  "finest_F_rod_facebalance_relerr": -3.325474379423099e-06,
+  "finest_F_tube_facebalance_relerr": -2.3829194595315073e-06,
+  "observed_order_F_rod_facebalance_last": 1.9957507685099272,
+  "observed_order_L2_u_last": 1.999975607729527,
+  "observed_order_F_rod_wallflux_last": 0.9925594357021762,
+  "zero_flow_Q_max_abs": 0.00036436818426900756,
+  "rod_force_per_length_over_rho_k05_G0": -0.09076402452113598,
+  "rod_force_exact_k05_G0": -0.09064720283654389
+}

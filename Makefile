@@ -2,7 +2,9 @@
 # make p01          P1 inviscid cylinder: run grid study, post-process
 # make p01-post     post-process existing runs only (no OpenFOAM needed)
 # make p19          P19 porous channel (injection/suction)
+# make p33          P33 power-law Poiseuille/Couette
 # make p15          P15 Stokes' first problem (and p15-post)
+# make p11          P11 Couette viscous heating (and p11-post)
 # make p21          P21 Blasius flat plate (and p21-post)
 # make p22          P22 Falkner-Skan wedge flows (and p22-post)
 # make p14          P14 Hiemenz stagnation-point flow (and p14-post)
@@ -10,11 +12,17 @@
 # make p13          P13 (and p13-post)
 # make p09          P09 (and p09-post)
 # make p12          P12 rotating cylinders + Taylor vortices (and p12-post)
+# make p10          P10 (and p10-post)
+# make p17          P17 Stokes' second problem (oscillating plate) (and p17-post)
+# make p41          P41 thermal boundary layer, Pohlhausen (and p41-post)
+# make p35          P35 laminar plane jet and wake (and p35-post)
+# make p20          P20/P23/P24 laminar flat plate, Re sweep + grid study (and p20-post)
+# make p37          P37 belt drag-out film (and p37-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p12 p13 p14 p15 p16 p19 p21 p22
+PROBLEMS = p01 p09 p10 p11 p12 p13 p14 p15 p16 p17 p19 p20 p21 p22 p27 p31 p32 p33 p35 p37 p41
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -39,6 +47,14 @@ p15:
 
 p15-post:
 	$(PY) post/p15_post.py
+
+p11:
+	cases/p11_couette_heating/Allrun
+	cases/p11_couette_heating/Allrun sweep
+	$(MAKE) p11-post
+
+p11-post:
+	$(PY) post/p11_post.py
 
 p21:
 	cases/p21_blasius/Allrun
@@ -80,6 +96,40 @@ p12:
 	$(MAKE) p12-post
 p12-post:
 	$(PY) post/p12_post.py
+p10:
+	cases/p10_couette_poiseuille/Allrun
+	$(MAKE) p10-post
+p10-post:
+	$(PY) post/p10_post.py
+p17:
+	cases/p17_stokes_second/Allrun
+	cases/p17_stokes_second/Allrun rest
+	$(MAKE) p17-post
+p17-post:
+	$(PY) post/p17_post.py
+p41:
+	cases/p41_thermal_bl/Allrun
+	$(MAKE) p41-post
+p41-post:
+	$(PY) post/p41_post.py
+p35:
+	cases/p35_jet/Allrun
+	cases/p35_wake/Allrun
+	$(MAKE) p35-post
+p35-post:
+	$(PY) post/p35_post.py
+p20:
+	cases/p20_flat_plate/Allrun
+	$(MAKE) p20-post
+p20-post:
+	$(PY) post/p20_post.py
+
+p37:
+	cases/p37_belt_dragout/Allrun
+	$(MAKE) p37-post
+
+p37-post:
+	$(PY) post/p37_post.py
 
 docker:
 	docker build -t $(IMAGE) .
@@ -89,3 +139,25 @@ lab:
 
 clean:
 	for c in cases/*/Allclean; do $$c; done
+
+p33:
+	cd cases/p33_power_law && ./Allrun
+	$(MAKE) p33-post
+
+p33-post:
+	$(PY) post/p33_post.py
+p32:
+	cases/p32_triangle_duct/Allrun
+	$(MAKE) p32-post
+p32-post:
+	$(PY) post/p32_post.py
+p31:
+	cases/p31_annular_couette/Allrun
+	$(MAKE) p31-post
+p31-post:
+	$(PY) post/p31_post.py
+p27:
+	cases/p27_shear_layer/Allrun
+	$(MAKE) p27-post
+p27-post:
+	$(PY) post/p27_post.py

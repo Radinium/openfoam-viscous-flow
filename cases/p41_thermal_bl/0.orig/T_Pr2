@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P41: thermal boundary layer on an isothermal flat plate (simpleFoam + scalarTransport, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      T_Pr2;
+}
+
+// theta = (T - T_inf)/(T_w - T_inf): 1 on the isothermal plate, 0 in the free stream
+dimensions      [0 0 0 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    inlet        { type fixedValue; value uniform 0; }
+    outlet       { type zeroGradient; }
+    top          { type inletOutlet; inletValue uniform 0; value uniform 0; }
+    slip         { type symmetryPlane; }   // adiabatic, unheated start ends at x = 0
+    plate        { type fixedValue; value uniform 1; }
+    frontAndBack { type empty; }
+}

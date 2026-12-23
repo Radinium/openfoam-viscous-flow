@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P11: Couette flow with viscous heating (simpleFoam + laplacianFoam, ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). Constant properties, so the flow does not
+// depend on T and the two equations can be solved one after the other.
+h       1;       // gap between the plates [m]
+Uw      1;       // upper plate speed [m/s]
+mu      4;       // dynamic viscosity [Pa s] (overwritten by Allrun for the Br sweep)
+rho     1;       // density [kg/m^3]
+cp      1;       // specific heat [J/(kg K)]
+k       1;       // thermal conductivity [W/(m K)]
+T0      300;     // lower wall temperature [K]
+T1      301;     // upper wall temperature [K]
+// Brinkman number Br = mu Uw^2 / (k (T1 - T0)) = 4 with these values
+L       0.1;     // streamwise and spanwise cell size [m] (1 cell)

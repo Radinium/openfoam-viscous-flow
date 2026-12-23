@@ -1,0 +1,32 @@
+{
+  "solver": "simpleFoam (OpenFOAM ESI v2412), laminar, SIMPLEC, linearUpwind",
+  "scaling": "U = 1 m/s, L = 1 m, nu = 1/Re_L; domain height and slip/wake lengths 50/sqrt(Re_L)",
+  "runs": [
+    "Re30_N200",
+    "Re100_N200",
+    "Re300_N200",
+    "Re1000_N200",
+    "Re3000_N200",
+    "Re10000_N100",
+    "Re10000_N200",
+    "Re10000_N400"
+  ],
+  "CD_Re1e4": {
+    "100": 0.014100160603429463,
+    "200": 0.01415607680842053,
+    "400": 0.01417324634985477
+  },
+  "CD_Re1e4_observed_order": 1.703414940723096,
+  "CD_Re1e4_richardson": 0.014180854570176238,
+  "CD_blasius_Re1e4": 0.013282293448608061,
+  "CD_te_Re1e4": 0.01412345930621285,
+  "profile_maxerr_u_x0p5_Re1e4": 0.018394861582336608,
+  "von_karman_max_rel_err_0p1_0p6": 0.023232489665129884,
+  "von_karman_rel_err_x0p9": -0.4384231324757615,
+  "theta_L_Re1e4": 0.006141449073179552,
+  "theta_L_blasius": 0.00663052804296425,
+  "D_shear_xe": 0.007070695516323694,
+  "D_theta_xe": 0.006380520225399942,
+  "D_naive_xe": 0.021936775418478133,
+  "x_e": 0.99680523
+}

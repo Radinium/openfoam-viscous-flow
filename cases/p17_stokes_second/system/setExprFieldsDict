@@ -1,0 +1,23 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P17: Stokes' second problem, oscillating plate (icoFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setExprFieldsDict;
+}
+
+// Start ON the periodic solution: u(y,0) = U0 exp(-ky) cos(ky), k = sqrt(100 pi).
+// Starting from rest instead adds a start-up transient that dies out only
+// like t^(-1/2) (see the notebook); Allrun's "rest" mode skips this step.
+expressions
+(
+    U
+    {
+        field       U;
+        dimensions  [0 1 -1 0 0 0 0];
+        expression  #{ vector(exp(-17.724538509055158*pos().y())*cos(17.724538509055158*pos().y()), 0, 0) #};
+    }
+);

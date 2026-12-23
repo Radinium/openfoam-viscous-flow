@@ -1,0 +1,29 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P27: laminar free shear layer (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "$FOAM_CASE/system/caseParams"
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform ($U2 0 0);
+
+boundaryField
+{
+    inletFast    { type fixedValue; value uniform ($U1 0 0); }
+    inletSlow    { type fixedValue; value uniform ($U2 0 0); }
+    outlet       { type zeroGradient; }      // no backflow: both streams leave
+    // Free-stream sides: the layer entrains fluid through them. freestream*
+    // switches between fixed value (inflow) and zero gradient (outflow) face
+    // by face. (totalPressure + pressureInletOutletVelocity gave the same field
+    // but SIMPLE stalled in a limit cycle at residual 1e-5; see error-log.md.)
+    top          { type freestreamVelocity; freestreamValue uniform ($U1 0 0); value uniform ($U1 0 0); }
+    bottom       { type freestreamVelocity; freestreamValue uniform ($U2 0 0); value uniform ($U2 0 0); }
+    frontAndBack { type empty; }
+}

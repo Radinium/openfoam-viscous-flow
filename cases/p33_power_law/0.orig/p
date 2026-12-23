@@ -1,0 +1,22 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P33: power-law fluid between parallel plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+dimensions      [0 2 -2 0 0 0 0];
+internalField   uniform 0;
+
+boundaryField
+{
+    lowerWall    { type zeroGradient; }
+    upperWall    { type zeroGradient; }
+    inlet        { type cyclic; }
+    outlet       { type cyclic; }
+    frontAndBack { type empty; }
+}
