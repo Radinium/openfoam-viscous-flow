@@ -1,0 +1,25 @@
+#!/bin/sh
+# P33 runs: power-law plane Poiseuille flow (K = 0.02, both plates fixed) and plane Couette flow
+# (K = 0, upper plate Uw = 1 m/s). Usage: ./Allrun [mode:n:N ...]  mode = p (Poiseuille) or c (Couette)
+# Default: Poiseuille grid study for n = 0.5, 1, 1.5 plus Couette at N = 64.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+runs="${*:-p:0.5:16 p:0.5:32 p:0.5:64 p:1:16 p:1:32 p:1:64 p:1:128 p:1:256 p:1.5:16 p:1.5:32 p:1.5:64 p:1.5:128 p:1.5:256 c:0.5:64 c:1:64 c:1.5:64}"
+for r in $runs
+do
+    mode=${r%%:*}; rest=${r#*:}; n=${rest%%:*}; N=${rest##*:}
+    if [ "$mode" = p ]; then K=0.02; Uw=0; else K=0; Uw=1; fi
+    # lagged viscosity nu ~ 1/shear rate (n = 0.5) limits dt (dt = 0.1 works up to N = 64; N = 128 did not converge even at 0.025)
+    dt=0.1
+    run=runs/${mode}_n${n}_N$(printf '%04d' "$N")
+    echo "== $mode  n=$n  N=$N  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^deltaT .*/deltaT          $dt;/" "$run"/system/controlDict
+    sed -i "s/^n .*/n       $n;/; s/^K .*/K       $K;/; s/^Uw .*/Uw      $Uw;/; s/^N .*/N       $N;/" "$run"/system/caseParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && pimpleFoam > log.pimpleFoam 2>&1 \
+               && postProcess -latestTime -funcs "(writeCellCentres)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

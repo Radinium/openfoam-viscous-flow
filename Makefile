@@ -2,6 +2,7 @@
 # make p01          P1 inviscid cylinder: run grid study, post-process
 # make p01-post     post-process existing runs only (no OpenFOAM needed)
 # make p19          P19 porous channel (injection/suction)
+# make p33          P33 power-law Poiseuille/Couette
 # make p15          P15 Stokes' first problem (and p15-post)
 # make p22          P22 Falkner-Skan wedge flows (and p22-post)
 # make p14          P14 Hiemenz stagnation-point flow (and p14-post)
@@ -13,7 +14,7 @@
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p12 p13 p14 p15 p16 p19 p22
+PROBLEMS = p01 p09 p12 p13 p14 p15 p16 p19 p22 p33
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -80,3 +81,10 @@ lab:
 
 clean:
 	for c in cases/*/Allclean; do $$c; done
+
+p33:
+	cd cases/p33_power_law && ./Allrun
+	$(MAKE) p33-post
+
+p33-post:
+	$(PY) post/p33_post.py
