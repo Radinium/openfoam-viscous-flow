@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P9: Stokes flow past a sphere</title>
+<!--HEAD-->
+</head>
+<body>
+<main>
+
+<h1>P9: Stokes flow past a sphere</h1>
+<p class="goal">Goal: derive what creeping flow around a sphere looks like, why the drag is $6\pi\mu aU$ and how it splits into pressure and friction, and check OpenFOAM (<code>simpleFoam</code> on an axisymmetric wedge, ESI v2412) against Stokes' exact solution on three meshes. Every plot is live.</p>
+
+<h2>1. Notes</h2>
+<p>A sphere of radius $a$ sits in a uniform stream $U$ (or, equivalently, moves at $-U$ through still fluid). When $Re = U\,2a/\nu \ll 1$ the inertia term is negligible and the flow obeys the Stokes equations</p>
+$$\nabla p = \mu\nabla^2\mathbf u, \qquad \nabla\cdot\mathbf u = 0, \qquad \mathbf u = 0 \text{ on } r=a, \qquad \mathbf u\to U\mathbf e_x \text{ as } r\to\infty .$$
+<p>With $\theta$ measured from the rear stagnation point (the $+x$ axis), Stokes' stream function and the pressure are</p>
+$$\psi = \frac U2\,r^2\sin^2\theta\left(1 - \frac{3a}{2r} + \frac{a^3}{2r^3}\right), \qquad p - p_\infty = -\frac32\,\frac{\mu U a\cos\theta}{r^2}.$$
+<p>In Cartesian form, $\mathbf u = \mathbf U - \frac{3a}{4}\left(\frac{\mathbf U}{r} + \frac{\mathbf x(\mathbf U\cdot\mathbf x)}{r^3}\right) - \frac{a^3}{4}\left(\frac{\mathbf U}{r^3} - \frac{3\mathbf x(\mathbf U\cdot\mathbf x)}{r^5}\right)$: a <b>stokeslet</b> (the $1/r$ part, the flow of a point force) plus a <b>source doublet</b> (the $1/r^3$ part, the same term as in potential flow).</p>
+<ul>
+<li><b>Surface traction is uniform</b>: $\mathbf f = \underline{\underline{\sigma}}\cdot\mathbf n = -\frac{3\mu U}{2a}\mathbf e_x$ everywhere on the sphere. Split: $p_s - p_\infty = -\frac32\frac{\mu U}{a}\cos\theta$ and $\tau_w = \frac32\frac{\mu U}{a}\sin\theta$.</li>
+<li><b>Drag</b>: $D = 4\pi a^2\cdot\frac{3\mu U}{2a} = 6\pi\mu aU$; one third from pressure ($2\pi\mu aU$), two thirds from friction ($4\pi\mu aU$). $C_D = D/(\tfrac12\rho U^2\pi a^2) = 24/Re$.</li>
+<li><b>Slow decay</b>: the disturbance falls off like $a/r$, not $a^3/r^3$ as in potential flow. At $r = 10a$ the velocity is still 7.5% below $U$ on the side of the sphere. Any finite domain must take this into account (see section 3).</li>
+<li><b>Fore-aft symmetry</b>: the streamlines are symmetric front to back, there is no wake. Reversing $U$ reverses $\mathbf u$ exactly (linearity).</li>
+<li><b>Limit of validity</b>: far away, at $r \sim \nu/U$, inertia $\rho\,\mathbf U\cdot\nabla\mathbf u \sim \rho U^2a/r^2$ catches up with viscosity $\mu U a/r^3$, so Stokes' solution fails there (Whitehead's paradox). Oseen's fix gives $C_D = \frac{24}{Re}\left(1 + \frac{3}{16}Re\right)$.</li>
+</ul>
+
+<h2>2. Reference solution: explore it</h2>
+<div class="ctrl">
+  <div><label>quantity</label><select id="q"><option value="umag">|u|/U</option><option value="ux">u_x/U</option><option value="ur">u_r/U (away from axis)</option><option value="p">pressure</option></select></div>
+  <div><label>model</label><select id="model"><option value="stokes">Stokes (Re → 0)</option><option value="pot">potential flow (inviscid)</option></select></div>
+  <div><label>view half-width: <b id="zoom_val"></b></label><input type="range" id="zoom" min="2" max="20" step="1" value="5"></div>
+</div>
+<div class="chk"><input type="checkbox" id="sl" checked><label for="sl">streamlines (equal steps in ψ)</label></div>
+<canvas id="cMap" class="plot tall"></canvas>
+<div class="plots">
+  <canvas id="cSide" class="plot"></canvas>
+  <div class="readout" id="mapOut"></div>
+</div>
+<p>Switch between the two models: potential flow has the same doublet but no stokeslet, so it recovers $U$ within a couple of radii and slips over the surface ($u_\theta = \frac32U\sin\theta$ at $r=a$). In Stokes flow the fluid sticks to the sphere and is dragged along over a region many radii wide.</p>
+
+<h3>Settling of a small sphere</h3>
+<div class="ctrl">
+  <div><label>diameter $d$: <b id="dia_val"></b></label><input type="range" id="dia" min="0" max="3" step="0.05" value="1.7"></div>
+  <div><label>particle density $\rho_p$: <b id="rhop_val"></b></label><input type="range" id="rhop" min="1100" max="11000" step="100" value="2650"></div>
+  <div><label>fluid</label><select id="fluid"><option value="water">water, 20 °C</option><option value="air">air, 20 °C</option><option value="glyc">glycerol, 20 °C</option></select></div>
+</div>
+<div class="plots">
+  <canvas id="cCd" class="plot"></canvas>
+  <div class="readout" id="setOut"></div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+<tr><th>Item</th><th>Choice</th></tr>
+<tr><td>Solver</td><td><code>simpleFoam</code> (laminar), SIMPLEC, $\alpha_U = 0.95$, one non-orthogonal corrector, started from the exact solution (<code>setExprFields</code>) and run for a fixed $6N$ iterations (the drag settles to $10^{-6}$; <code>residualControl</code> stalls on round-off in $u_z$)</td></tr>
+<tr><td>Parameters</td><td>$a = 0.5$ m, $U = 1$ m/s, $\nu = 10^5$ m$^2$/s: $Re = 10^{-5}$, so the Oseen correction $\frac{3}{16}Re = 2\times10^{-6}$ is far below the grid error</td></tr>
+<tr><td>Geometry</td><td>axisymmetric 5° wedge (patches <code>front</code>/<code>back</code> of type <code>wedge</code>), outer radius $R = 20a$, axis collapsed in <code>blockMesh</code> (<code>mergeType points</code>). Wedge points sit at $(r, \pm r\tan 2.5°)$, so the radius in the mid-plane, which is what the axisymmetric equations see, is exactly $a$ and $R$</td></tr>
+<tr><td>Mesh</td><td>two blocks, log-polar (geometric radial grading, so cells stay square-ish from $a$ to $20a$); $N$ cells over 180° and $N$ radially, $N$ = 32, 64, 128 ($N^2$ cells)</td></tr>
+<tr><td>Far field</td><td><code>exprFixedValue</code> with the <b>exact</b> Stokes velocity at $r=R$ (the $1/r$ decay means a uniform $U$ there would raise the drag by about 13%, see E3); <code>p</code> <code>zeroGradient</code> with <code>pRefCell</code></td></tr>
+<tr><td>Sphere</td><td><code>noSlip</code>; <code>forces</code> (total, pressure, viscous; times $\pi/\tan 2.5° = 71.95$ for the full sphere, since a wedge face at radius $r$ is $2r\tan 2.5°$ wide) and <code>wallShearStress</code></td></tr>
+</table>
+
+<h2>4. Comparison with the exact solution</h2>
+<div class="ctrl">
+  <div><label>field</label><select id="fq"><option value="ux">u_x/U</option><option value="ur">u_r/U</option><option value="p">pressure</option></select></div>
+  <div><label>show</label><select id="fv"><option value="of">OpenFOAM</option><option value="ex">exact</option><option value="err">OpenFOAM − exact</option></select></div>
+  <div><label>view half-width: <b id="fz_val"></b></label><input type="range" id="fz" min="2" max="20" step="1" value="4"></div>
+</div>
+<canvas id="cField" class="plot tall"></canvas>
+<p id="fieldNote"></p>
+
+<h3>Surface pressure and wall shear</h3>
+<div class="ctrl">
+  <div><label>mesh: <b id="sm_val"></b></label><input type="range" id="sm" min="0" max="2" step="1" value="0"></div>
+  <div><label>show</label><select id="sv"><option value="val">values</option><option value="err">errors</option></select></div>
+  <div></div>
+</div>
+<div class="plots">
+  <canvas id="cSurf" class="plot"></canvas>
+  <div class="readout" id="surfOut"></div>
+</div>
+<p>The surface pressure is the value in the wall cell (<code>zeroGradient</code>), half a cell away from the wall, so it carries an $O(\Delta r)$ error; so does the wall shear from the one-sided wall gradient. The two errors have opposite signs and cancel in the total force, which is what the momentum balance cares about: the total drag converges at second order while its pressure and friction parts converge at first order.</p>
+
+<h2>5. Drag and grid convergence</h2>
+<div class="plots">
+  <canvas id="cDrag" class="plot"></canvas>
+  <canvas id="cConv" class="plot"></canvas>
+</div>
+<table id="convTab"></table>
+
+<h2>6. Exercises</h2>
+<div class="ex"><b>E1.</b> A sand grain ($d = 50\,\mu$m, $\rho_p = 2650$ kg/m³) settles in water. Find its terminal velocity, check $Re$, and estimate how long it takes to settle 1 m.
+<details><summary>Answer</summary><p>Weight minus buoyancy equals drag: $(\rho_p-\rho)g\frac{\pi d^3}{6} = 3\pi\mu dU$, so $U = \frac{(\rho_p-\rho)gd^2}{18\mu} = \frac{1650\times9.81\times(5\times10^{-5})^2}{18\times10^{-3}} = 2.25$ mm/s. $Re = \rho Ud/\mu = 0.11$, fine for Stokes (Oseen adds 2%). 1 m takes about 7.4 min. Try it with the settling sliders above.</p></details></div>
+<div class="ex"><b>E2.</b> Show that the traction on the sphere is uniform and equal to $-\frac{3\mu U}{2a}\mathbf e_x$.
+<details><summary>Answer</summary><p>On $r=a$: $u_r = u_\theta = 0$ and, from continuity, $\partial u_r/\partial r = 0$, so $\sigma_{rr} = -p = \frac32\frac{\mu U}{a}\cos\theta - p_\infty$. Using $\psi$, $u_\theta = \frac{1}{r\sin\theta}\frac{\partial\psi}{\partial r}$ gives $\partial u_\theta/\partial r|_a = -\frac{3U}{2a}\sin\theta$, so $\sigma_{r\theta} = \mu\,\partial u_\theta/\partial r = -\frac32\frac{\mu U}{a}\sin\theta$. Then $\mathbf f = \sigma_{rr}\mathbf e_r + \sigma_{r\theta}\mathbf e_\theta = -\frac{3\mu U}{2a}(-\cos\theta\,\mathbf e_r + \sin\theta\,\mathbf e_\theta) - p_\infty\mathbf e_r$, and $-\cos\theta\,\mathbf e_r + \sin\theta\,\mathbf e_\theta = -\mathbf e_x$. With $\theta$ from the $+x$ axis that is $-\frac{3\mu U}{2a}\mathbf e_x$ on the body, so the fluid pushes it along $+x$ with $D = 4\pi a^2\cdot\frac{3\mu U}{2a} = 6\pi\mu aU$.</p></details></div>
+<div class="ex"><b>E3.</b> Why does the 2D version (a cylinder) have no Stokes solution, and what does that say about choosing $R$ in a CFD domain?
+<details><summary>Answer</summary><p>In 2D the point-force solution grows like $\ln r$ and can never reach a uniform $U$ at infinity (Stokes' paradox); the drag depends on $\ln(1/Re)$ through Oseen's outer region. In 3D the stokeslet decays only like $1/r$, so the domain has to be very large, or, as here, the exact far field has to be imposed. A uniform velocity at $r=R$ is a sphere inside a concentric shell; the Haberman-Sayre wall factor $K = (1-\lambda^5)/(1 - \tfrac94\lambda + \tfrac52\lambda^3 - \tfrac94\lambda^5 + \lambda^6) \approx 1 + \tfrac94\lambda$ with $\lambda = a/R = 0.05$ gives $K = 1.126$: 13% too much drag, far more than the grid error. You would need $R \approx 2000a$ to get below 0.1%.</p></details></div>
+
+<h2>7. Takeaways</h2>
+<ul id="take">
+</ul>
+
+<footer>P9 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: the OpenFOAM results are embedded, the plots are drawn in your browser with plain JavaScript, and MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+/*MINIPLOT*/
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = /*DATA:results/p09/page_data.json*/;
+  const A = D.a, U = D.U, NU = D.nu, PS = 1.5 * NU * U / A;   // pressure / shear scale
+  const $ = id => document.getElementById(id);
+  const e3 = v => (+v).toExponential(3), pc = v => (100 * v).toFixed(3) + ' %';
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+
+  // exact solutions in units of a (x, y = distance from the axis), U = 1
+  function stokes(x, y) {
+    const r2 = x * x + y * y, r = Math.sqrt(r2), r3 = r2 * r, r5 = r3 * r2;
+    const c1 = 1 - 0.75 / r - 0.25 / r3, c2 = 0.75 / r3 - 0.75 / r5;
+    return { ux: c1 - c2 * x * x, ur: -c2 * x * y, p: -x / r3, psi: 0.5 * y * y * (1 - 1.5 / r + 0.5 / r3) };
+  }
+  function potential(x, y) {
+    const r2 = x * x + y * y, r = Math.sqrt(r2), r3 = r2 * r, r5 = r3 * r2;
+    const ux = 1 + 0.5 / r3 - 1.5 * x * x / r5, ur = -1.5 * x * y / r5;
+    return { ux, ur, p: 0.5 * (1 - ux * ux - ur * ur) / 1.5, psi: 0.5 * y * y * (1 - 1 / r3) };
+  }
+  const inside = (x, y) => x * x + y * y < 1;
+  const val = (s, q) => q === 'umag' ? Math.hypot(s.ux, s.ur) : s[q];
+  const rng = { umag: [0, 1.5], ux: [-0.2, 1.5], ur: [-0.6, 0.6], p: [-1, 1] };
+
+  function streamOverlay(f, Z, n) {
+    return (ctx, X, Y) => {
+      const lv = []; for (let k = 1; k <= n; k++) lv.push(0.5 * (k * Z / n) ** 2 * 0.25);
+      MP.contours(ctx, X, Y, (x, y) => inside(x, y) ? NaN : f(x, y).psi, [-Z, Z, 0, Z], 160, lv, { color: 'rgba(31,35,40,0.75)', width: 0.9 });
+      ctx.fillStyle = '#8c959f'; ctx.beginPath(); ctx.arc(X(0), Y(0), X(1) - X(0), Math.PI, 2 * Math.PI); ctx.fill();
+    };
+  }
+
+  function drawMap() {
+    const q = $('q').value, m = $('model').value, Z = +$('zoom').value, f = m === 'stokes' ? stokes : potential;
+    $('zoom_val').textContent = Z + ' a';
+    const [vmin, vmax] = rng[q];
+    MP.field($('cMap'), { extent: [-Z, Z, 0, Z], equal: true, cmap: q === 'umag' || q === 'ux' ? 'seq' : 'div', vmin, vmax,
+      value: (x, y) => val(f(x, y), q), mask: inside, xlabel: 'x / a   (flow from left to right)', ylabel: 'r / a',
+      title: (m === 'stokes' ? 'Stokes flow: ' : 'potential flow: ') + ({ umag: '|u|/U', ux: 'u_x/U', ur: 'u_r/U', p: m === 'stokes' ? '(p - p_inf) a / (1.5 mu U)' : 'Bernoulli (p - p_inf)/(1.5 rho U^2)' })[q],
+      overlay: $('sl').checked ? streamOverlay(f, Z, 7) : null });
+    // side view: u_x along the line x = 0 (theta = 90 deg)
+    const rr = lin(1, Z, 200);
+    MP.plot($('cSide'), { series: [
+      { x: rr, y: rr.map(r => stokes(0, r).ux), label: 'Stokes', color: '#1f6feb' },
+      { x: rr, y: rr.map(r => potential(0, r).ux), label: 'potential', color: '#bc4c00', dash: [5, 4] },
+      { x: rr, y: rr.map(r => 1 - 0.75 / r), label: 'stokeslet only: 1 - 3a/4r', color: '#6e7781', dash: [2, 3] },
+      { x: [1, Z], y: [1, 1], color: '#1f2328', width: 0.7 }],
+      xlabel: 'r / a on the side of the sphere (x = 0)', ylabel: 'u_x / U', ylim: [0, 1.55], legend: 'br', title: 'velocity beside the sphere' });
+    const s = stokes(0, Z), pt = potential(0, Z);
+    $('mapOut').textContent =
+      `on the side of the sphere, r = ${Z} a:\n  Stokes     u_x/U = ${s.ux.toFixed(4)}  (deficit ${(100 * (1 - s.ux)).toFixed(2)} %)\n  potential  u_x/U = ${pt.ux.toFixed(4)}  (excess ${(100 * (pt.ux - 1)).toFixed(3)} %)\n\n` +
+      `at the surface (r = a):\n  Stokes     u = 0 (no slip)\n  potential  u_theta = 1.5 U sin(theta) (slip)\n\n` +
+      `Stokes drag  6 pi mu a U\n  pressure 1/3 = 2 pi mu a U\n  friction 2/3 = 4 pi mu a U\npotential drag  0 (d'Alembert)`;
+  }
+  ['q', 'model', 'zoom', 'sl'].forEach(id => { $(id).addEventListener('input', drawMap); $(id).addEventListener('change', drawMap); });
+
+  const FL = { water: { rho: 998, mu: 1.0e-3, name: 'water' }, air: { rho: 1.204, mu: 1.81e-5, name: 'air' }, glyc: { rho: 1261, mu: 1.41, name: 'glycerol' } };
+  function drawSet() {
+    const d = 1e-6 * 10 ** +$('dia').value, rp = +$('rhop').value, F = FL[$('fluid').value], g = 9.81;
+    $('dia_val').textContent = d < 1e-3 ? (d * 1e6).toFixed(d < 1e-5 ? 2 : 1) + ' µm' : (d * 1e3).toFixed(2) + ' mm';
+    $('rhop_val').textContent = rp + ' kg/m³';
+    const dr = rp - F.rho, Ut = dr * g * d * d / (18 * F.mu), Re = F.rho * Math.abs(Ut) * d / F.mu;
+    // Oseen-corrected terminal speed: solve 24/Re (1 + 3Re/16) * 0.5 rho U^2 pi d^2/4 = W
+    const W = Math.abs(dr) * g * Math.PI * d ** 3 / 6;
+    const a2 = (3 / 16) * 3 * Math.PI * F.mu * d * F.rho * d / F.mu, a1 = 3 * Math.PI * F.mu * d;   // D = a1 U + a2 U^2
+    const Uo = (-a1 + Math.sqrt(a1 * a1 + 4 * a2 * W)) / (2 * a2);
+    const ReV = lin(-3, 2, 140).map(v => 10 ** v);
+    MP.plot($('cCd'), { series: [
+      { x: ReV, y: ReV.map(r => 24 / r), label: 'Stokes 24/Re', color: '#1f6feb' },
+      { x: ReV, y: ReV.map(r => 24 / r * (1 + 3 * r / 16)), label: 'Oseen', color: '#bc4c00', dash: [5, 4] },
+      { x: ReV, y: ReV.map(r => 24 / r * (1 + 0.15 * r ** 0.687)), label: 'Schiller-Naumann (empirical)', color: '#6e7781', dash: [2, 3] },
+      { x: [Re], y: [24 / Re], mode: 'dots', r: 5, color: '#cf222e', label: 'this particle (Stokes)' }],
+      logx: true, logy: true, xlabel: 'Re = rho U d / mu', ylabel: 'C_D', legend: 'tr', title: 'drag coefficient of a sphere', xlim: [1e-3, 100] });
+    const ok = Re < 0.1 ? 'Stokes accurate (Oseen < 2 %)' : Re < 1 ? 'Stokes usable, Oseen adds ' + (100 * 3 * Re / 16).toFixed(1) + ' %' : 'Re > 1: Stokes drag too low,\n  use an empirical C_D';
+    $('setOut').textContent = `${F.name}: rho = ${F.rho} kg/m^3, mu = ${F.mu} Pa s\n\n` +
+      `Stokes: U = (rho_p - rho) g d^2/(18 mu)\n  U  = ${e3(Ut)} m/s ${dr < 0 ? '(rises: lighter than the fluid)' : ''}\n  Re = ${e3(Re)}\n  ${ok}\n\n` +
+      `with Oseen drag: U = ${e3(Uo * Math.sign(dr))} m/s\n\ntime to settle 1 m: ${Math.abs(1 / Ut) < 120 ? Math.abs(1 / Ut).toFixed(1) + ' s' : Math.abs(1 / Ut) < 7200 ? (Math.abs(1 / Ut) / 60).toFixed(1) + ' min' : (Math.abs(1 / Ut) / 3600).toFixed(1) + ' h'} (Stokes)`;
+  }
+  ['dia', 'rhop', 'fluid'].forEach(id => { $(id).addEventListener('input', drawSet); $(id).addEventListener('change', drawSet); });
+
+  // OpenFOAM field on the log-polar grid: bilinear lookup in (r, theta)
+  const F = D.field, NR = F.r.length, NT = F.theta.length, Ra = F.r.map(r => r / A);
+  const grid = { ux: F.ux, ur: F.uy, p: F.p };
+  function bsearch(arr, v) { let lo = 0, hi = arr.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m] <= v) lo = m; else hi = m; } return lo; }
+  function ofVal(q, x, y) {
+    const r = Math.hypot(x, y), t = Math.atan2(y, x);
+    const rc = Math.min(Math.max(r, Ra[0]), Ra[NR - 1]), tc = Math.min(Math.max(t, F.theta[0]), F.theta[NT - 1]);
+    const i = Math.min(bsearch(Ra, rc), NR - 2), j = Math.min(bsearch(F.theta, tc), NT - 2);
+    const s = (Math.log(rc) - Math.log(Ra[i])) / (Math.log(Ra[i + 1]) - Math.log(Ra[i])), w = (tc - F.theta[j]) / (F.theta[j + 1] - F.theta[j]);
+    const g = grid[q], k = j * NR + i;
+    const v = (1 - w) * ((1 - s) * g[k] + s * g[k + 1]) + w * ((1 - s) * g[k + NR] + s * g[k + NR + 1]);
+    // between the wall and the first cell centre: velocity goes linearly to 0 (no slip), p is held
+    return (r < Ra[0] && q !== 'p') ? v * (r - 1) / (Ra[0] - 1) : v;
+  }
+  function drawField() {
+    const q = $('fq').value, v = $('fv').value, Z = +$('fz').value;
+    $('fz_val').textContent = Z + ' a';
+    const ex = (x, y) => stokes(x, y)[q];
+    let fn, vmin, vmax;
+    if (v === 'of') { fn = (x, y) => ofVal(q, x, y); [vmin, vmax] = rng[q]; }
+    else if (v === 'ex') { fn = ex; [vmin, vmax] = rng[q]; }
+    else { fn = (x, y) => ofVal(q, x, y) - ex(x, y); const e = q === 'p' ? 0.04 : 0.004; vmin = -e; vmax = e; }
+    MP.field($('cField'), { extent: [-Z, Z, 0, Z], equal: true, cmap: q === 'ux' && v !== 'err' ? 'seq' : 'div', vmin, vmax, value: fn, mask: inside,
+      xlabel: 'x / a', ylabel: 'r / a', title: `${{ of: 'OpenFOAM', ex: 'exact', err: 'OpenFOAM - exact' }[v]}: ${{ ux: 'u_x/U', ur: 'u_r/U', p: '(p - p_inf) a/(1.5 mu U)' }[q]}  (N = ${F.N}, ${F.N * F.N} cells)`,
+      overlay: (ctx, X, Y) => { streamOverlay(stokes, Z, 6)(ctx, X, Y); } });
+    $('fieldNote').textContent = v === 'err'
+      ? `Colour range ±${q === 'p' ? 0.04 : 0.004}. The error is largest next to the sphere and along the axis (where the wedge cells collapse); the far field is held to the exact solution by the boundary condition. The faint cell pattern is the bilinear interpolation between cell centres, which is of the same second order as the solver's own error.`
+      : 'Lines: exact Stokes streamlines. The OpenFOAM field is interpolated bilinearly in (ln r, θ) between cell centres, and linearly to the no-slip value inside the first half cell.';
+  }
+  ['fq', 'fv', 'fz'].forEach(id => { $(id).addEventListener('input', drawField); $(id).addEventListener('change', drawField); });
+
+  const C = D.conv, Ns = C.N;
+  $('sm').max = Ns.length - 1;
+  function drawSurf() {
+    const k = Math.min(+$('sm').value, Ns.length - 1), N = Ns[k], S = D.surface[String(N)], v = $('sv').value;
+    $('sm_val').textContent = `N = ${N} (${N * N} cells)`;
+    const th = S.theta.map(t => t * 180 / Math.PI), tt = lin(0, 180, 181);
+    let ser, yl, ylim;
+    if (v === 'val') {
+      ser = [{ x: tt, y: tt.map(t => -Math.cos(t * Math.PI / 180)), color: '#1f6feb', label: 'p_s exact' },
+             { x: th, y: S.ps, mode: 'dots', r: N > 64 ? 1.6 : 2.6, color: '#1f6feb', hollow: N <= 64, label: 'p_s OpenFOAM' },
+             { x: tt, y: tt.map(t => Math.sin(t * Math.PI / 180)), color: '#cf222e', label: 'tau_w exact' },
+             { x: th, y: S.tau, mode: 'dots', r: N > 64 ? 1.6 : 2.6, color: '#cf222e', hollow: N <= 64, label: 'tau_w OpenFOAM' }];
+      yl = 'value × a / (1.5 mu U)'; ylim = [-1.15, 1.15];
+    } else {
+      ser = [{ x: th, y: S.ps.map((p, i) => p + Math.cos(S.theta[i])), mode: 'both', r: 2, color: '#1f6feb', label: 'p_s error' },
+             { x: th, y: S.tau.map((t, i) => t - Math.sin(S.theta[i])), mode: 'both', r: 2, color: '#cf222e', label: 'tau_w error' }];
+      yl = 'error × a / (1.5 mu U)'; ylim = null;
+    }
+    MP.plot($('cSurf'), { series: ser, xlabel: 'theta [deg] from the rear stagnation point', ylabel: yl, xlim: [0, 180], ylim: ylim || undefined, legend: v === 'val' ? 'tl' : 'tr' });
+    $('surfOut').textContent = `N = ${N}, ${C.iters[k]} SIMPLEC iterations\n\n` +
+      `drag / 6 pi mu a U    = ${C.drag[k].toFixed(5)}  (err ${pc(C.err_drag[k])})\n` +
+      `  pressure (exact 1/3) = ${C.drag_p[k].toFixed(5)}  (err ${pc(C.err_drag_p[k])})\n` +
+      `  viscous  (exact 2/3) = ${C.drag_v[k].toFixed(5)}  (err ${pc(C.err_drag_v[k])})\n\n` +
+      `surface L2 errors (scaled by 1.5 mu U / a)\n  p_s   ${e3(C.L2_ps[k])}\n  tau_w ${e3(C.L2_tau[k])}`;
+  }
+  ['sm', 'sv'].forEach(id => { $(id).addEventListener('input', drawSurf); $(id).addEventListener('change', drawSurf); });
+
+  function drawConv() {
+    const bars = [];
+    Ns.forEach((N, k) => bars.push({ x: [k + 0.8, k + 0.8], y: [0, C.drag_p[k]], color: '#1f6feb', width: 14 },
+      { x: [k + 1.0, k + 1.0], y: [0, C.drag_v[k]], color: '#cf222e', width: 14 },
+      { x: [k + 1.2, k + 1.2], y: [0, C.drag[k]], color: '#1a7f37', width: 14 }));
+    MP.plot($('cDrag'), { series: [...bars,
+      { x: [0.4, Ns.length + 0.6], y: [1, 1], color: '#1a7f37', dash: [4, 3], width: 1, label: 'total exact = 1' },
+      { x: [0.4, Ns.length + 0.6], y: [2 / 3, 2 / 3], color: '#cf222e', dash: [4, 3], width: 1, label: 'viscous exact = 2/3' },
+      { x: [0.4, Ns.length + 0.6], y: [1 / 3, 1 / 3], color: '#1f6feb', dash: [4, 3], width: 1, label: 'pressure exact = 1/3' }],
+      xlim: [0.4, Ns.length + 0.6], ylim: [0, 1.25], xlabel: 'mesh: ' + Ns.map((N, k) => `${k + 1} = N ${N}`).join(', '), ylabel: 'force / 6 pi mu a U', legend: 'tr', title: 'drag split (bars: pressure, viscous, total)' });
+    const h = Ns.map(N => 1 / N);
+    const ref2 = [h[0], h[h.length - 1]], e0 = Math.abs(C.err_drag[0]), q0 = Math.abs(C.err_drag_p[0]);
+    MP.plot($('cConv'), { series: [
+      { x: h, y: C.err_drag.map(Math.abs), mode: 'both', label: '|total drag error|' },
+      { x: h, y: C.err_drag_p.map(Math.abs), mode: 'both', label: '|pressure part error|' },
+      { x: h, y: C.err_drag_v.map(Math.abs), mode: 'both', label: '|viscous part error|' },
+      { x: h, y: C.L2_u, mode: 'both', label: 'L2(u)/U (volume)' },
+      { x: ref2, y: [e0, e0 * (ref2[1] / ref2[0]) ** 2], color: '#1f2328', dash: [3, 3], width: 1, label: 'slope 2' },
+      { x: ref2, y: [q0, q0 * (ref2[1] / ref2[0])], color: '#6e7781', dash: [1, 3], width: 1, label: 'slope 1' }],
+      logx: true, logy: true, xlabel: '1 / N', ylabel: 'relative error', legend: 'br', title: 'grid convergence' });
+    const o = (k, key) => k === 0 ? '-' : Math.log2(Math.abs(C[key][k - 1] / C[key][k])).toFixed(2);
+    let t = '<tr><th>N</th><th>cells</th><th>total drag err</th><th>order</th><th>pressure part err</th><th>order</th><th>viscous part err</th><th>order</th><th>L2(u)/U</th><th>order</th></tr>';
+    Ns.forEach((N, k) => { t += `<tr><td class="num">${N}</td><td class="num">${C.cells[k]}</td><td class="num">${pc(C.err_drag[k])}</td><td class="num">${o(k, 'err_drag')}</td>` +
+      `<td class="num">${pc(C.err_drag_p[k])}</td><td class="num">${o(k, 'err_drag_p')}</td><td class="num">${pc(C.err_drag_v[k])}</td><td class="num">${o(k, 'err_drag_v')}</td><td class="num">${e3(C.L2_u[k])}</td><td class="num">${o(k, 'L2_u')}</td></tr>`; });
+    $('convTab').innerHTML = t;
+    const n = Ns.length - 1;
+    $('take').innerHTML =
+      `<li><b>Matches:</b> total drag within ${pc(Math.abs(C.err_drag[n]))} of $6\\pi\\mu aU$ on ${C.cells[n]} cells converging at order ${o(n - 1, 'err_drag')} and ${o(n, 'err_drag')}; the velocity field converges at order ${o(n, 'L2_u')}.</li>` +
+      `<li><b>Does not match as well:</b> the pressure/friction split (${pc(C.err_drag_p[n])} and ${pc(C.err_drag_v[n])} on the finest mesh), first-order because wall-cell pressure and one-sided wall gradients are evaluated half a cell off the wall. The errors cancel in the total.</li>` +
+      `<li><b>Why it matters:</b> creeping flow decays like $a/r$, so the outer boundary must be far away or carry the exact far field, and drag is best judged as a total force, not as its parts. On a wedge, place the points so the mid-plane radius is the true radius: the usual $(r\\cos, r\\sin)$ placement shrank the sphere to $a\\cos 2.5°$ and biased the drag by $-0.1$ %, and the full-sphere force is the wedge force times $\\pi/\\tan 2.5°$ = 71.95, not 360/5 = 72 (another 0.07 %). Each is as large as the whole grid error at N = 128.</li>`;
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('take')]).catch(() => {});
+  }
+  function all() { drawMap(); drawSet(); drawField(); drawSurf(); drawConv(); }
+  window.addEventListener('resize', all); all();
+})();
+</script>
+</body>
+</html>

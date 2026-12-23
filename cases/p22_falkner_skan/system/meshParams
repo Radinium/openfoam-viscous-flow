@@ -1,0 +1,15 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P22: Falkner-Skan wedge boundary layers, U_e = K x^m (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      meshParams;
+}
+
+// Overwritten by Allrun for each mesh level
+nX      200;     // cells along the wall (uniform)
+nY      100;     // cells normal to the wall
+gY      40;      // top/bottom cell height

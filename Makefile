@@ -3,12 +3,18 @@
 # make p01-post     post-process existing runs only (no OpenFOAM needed)
 # make p19          P19 porous channel (injection/suction)
 # make p15          P15 Stokes' first problem (and p15-post)
+# make p22          P22 Falkner-Skan wedge flows (and p22-post)
+# make p14          P14 Hiemenz stagnation-point flow (and p14-post)
+# make p16          P16 stagnation-point heat transfer (and p16-post)
+# make p13          P13 (and p13-post)
+# make p09          P09 (and p09-post)
+# make p12          P12 rotating cylinders + Taylor vortices (and p12-post)
 # make p35          P35 laminar plane jet and wake (and p35-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p15 p19 p35
+PROBLEMS = p01 p09 p12 p13 p14 p15 p16 p19 p22 p35
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -33,6 +39,39 @@ p15:
 
 p15-post:
 	$(PY) post/p15_post.py
+
+p22:
+	cases/p22_falkner_skan/Allrun
+	$(MAKE) p22-post
+
+p22-post:
+	$(PY) post/p22_post.py
+p14:
+	cases/p14_hiemenz/Allrun
+	$(MAKE) p14-post
+p14-post:
+	$(PY) post/p14_post.py
+p16:
+	cases/p16_stagnation_heat/Allrun
+	$(MAKE) p16-post
+p16-post:
+	$(PY) post/p16_post.py
+p13:
+	cases/p13_hagen_poiseuille/Allrun
+	$(MAKE) p13-post
+p13-post:
+	$(PY) post/p13_post.py
+p09:
+	cases/p09_stokes_sphere/Allrun
+	$(MAKE) p09-post
+p09-post:
+	$(PY) post/p09_post.py
+p12:
+	cases/p12_couette_cylinders/Allrun
+	cases/p12_taylor_vortices/Allrun
+	$(MAKE) p12-post
+p12-post:
+	$(PY) post/p12_post.py
 
 p35:
 	cases/p35_jet/Allrun
