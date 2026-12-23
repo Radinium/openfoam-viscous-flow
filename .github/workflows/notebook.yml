@@ -1,0 +1,60 @@
+# Builds afd_problems.ipynb from notebook_src/, checks it, and publishes the browser
+# (JupyterLite) version to GitHub Pages on every push to main.
+# One-time setting: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+name: notebook
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notebook-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-lite.txt nbclient ipykernel playwright
+      - name: Assemble the notebook
+        run: python tools/build_notebook.py
+      - name: Run every cell (CPython, precomputed results)
+        run: jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=900 --output /tmp/executed.ipynb afd_problems.ipynb
+      - name: Build the JupyterLite site
+        run: tools/build_lite.sh
+      - name: Drive every control in the browser version
+        run: python tools/check_lite.py _site
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-screenshots
+          path: _check/
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
