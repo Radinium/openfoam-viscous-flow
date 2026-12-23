@@ -38,6 +38,7 @@ Pinned: **OpenFOAM ESI (OpenCFD) v2412**, Python packages in `requirements.txt`.
 | P6 | Dimensionless numbers and compressibility ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p06_dimensionless_numbers.html)) | none (browser only) | $\frac{\Delta\rho}{\rho} \approx \frac{Ma^2}{2}$, $Br = Pr\,Ec$ | done: group calculator for 5 fluids, Pi-theorem rank check, isentropic series check |
 | P21 | Blasius flat plate | | | planned |
 | P22 | Falkner-Skan wedge flows, $\beta = 0.5, 0, -0.1, -0.15$ ([page](https://radinium.github.io/openfoam-viscous-flow/p22_falkner_skan.html)) | `simpleFoam` (laminar), Falkner-Skan inlet + corner-flow top | $f''' + ff'' + \beta(1-f'^2) = 0$, $U_e = Kx^m$ | done: $C_f$ within 0.03-0.44% (mean, 200 cells along), profiles to $1.2\times10^{-3}U_e$; $\beta=-0.1$ grid study order 1.84 |
+| P36 | Rotating disk (von Karman) ([interactive page](https://radinium.github.io/openfoam-viscous-flow/p36_rotating_disk.html)) | `simpleFoam`, axisymmetric wedge | $F'(0) = 0.5102$, $G'(0) = -0.6159$, $H(\infty) = -0.8845$ | done: swirl $L_2$ error $9\times10^{-6}\,\Omega R$ at $n_r=64$ (order 2.0; floor of a few $10^{-6}$ at 128); $F^\prime(0)$ 0.5102 after Richardson, $G^\prime(0)$ $-0.6159$, $H$ at top $-0.8840$; torque within 0.004% |
 
 ## Quick start
 
