@@ -1,0 +1,16 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P5: gravity-driven film on an inclined plane (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      caseParams;
+}
+
+// Shared parameters (SI units). A viscous oil film, so the flow stays laminar.
+h       0.002;   // film thickness [m]
+nu      1e-4;    // kinematic viscosity [m^2/s]
+g       9.81;    // gravity [m/s^2]
+beta    10;      // plate inclination from the horizontal [deg]

@@ -1,0 +1,21 @@
+#!/bin/sh
+# P31 runs: grid study (k = 0.5, G = 0) + radius-ratio sweep + closed-tube case.
+# Usage: ./Allrun [N:k:K ...]   K = -(1/rho) dp/dx [m/s^2]
+# Default K for the closed tube (zero net flow, nu = 0.01) comes from ref/p31_annular_couette.py.
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+runs="${*:-16:0.5:0 32:0.5:0 64:0.5:0 128:0.5:0 256:0.5:0 128:0.1:0 128:0.9:0 128:0.5:-0.184792 128:0.1:-0.0285557 128:0.9:-5.788364}"
+for nkK in $runs
+do
+    N=${nkK%%:*}; rest=${nkK#*:}; k=${rest%%:*}; K=${rest##*:}
+    run=runs/N$(printf '%04d' "$N")_k${k}_K${K}
+    echo "== N=$N  k=$k  K=$K  ->  $run"
+    rm -rf "$run" && mkdir -p "$run"
+    cp -r system constant "$run"/ && cp -r 0.orig "$run"/0
+    sed -i "s/^N .*/N       $N;/; s/^k .*/k       $k;/; s/^K .*/K       $K;/" "$run"/system/caseParams
+    ( cd "$run" && blockMesh > log.blockMesh 2>&1 \
+               && pimpleFoam > log.pimpleFoam 2>&1 \
+               && postProcess -latestTime -funcs "(writeCellCentres writeCellVolumes)" > log.postProcess 2>&1 ) \
+      || { echo "FAILED in $run (see logs)"; exit 1; }
+done

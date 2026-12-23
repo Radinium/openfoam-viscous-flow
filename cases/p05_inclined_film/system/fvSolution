@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P5: gravity-driven film on an inclined plane (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+solvers
+{
+    p
+    {
+        solver          GAMG;
+        smoother        DIC;
+        tolerance       1e-12;    // p is zero up to round-off; a tighter tolerance never converges
+        relTol          0;
+    }
+    pFinal { $p; }
+    "(U|UFinal)"
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-13;
+        relTol          0;
+    }
+}
+
+// Transient start-up run to the steady state (PISO, no under-relaxation).
+// Steady SIMPLE also works but needs thousands of iterations on fine
+// meshes: under-relaxation hardly damps the smooth diffusion modes.
+PIMPLE
+{
+    momentumPredictor yes;
+    nOuterCorrectors 1;
+    nCorrectors     2;
+    nNonOrthogonalCorrectors 0;
+    pRefCell        0;     // closed domain: fix the pressure level
+    pRefValue       0;
+}

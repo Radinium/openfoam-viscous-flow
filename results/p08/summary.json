@@ -1,0 +1,31 @@
+{
+  "solver": "simpleFoam, SIMPLEC (OpenFOAM ESI v2412)",
+  "D_m": 1.0,
+  "L_m": 20.0,
+  "U0_m_s": 1.0,
+  "nu_m2_s": 0.02,
+  "Re_D": 50.0,
+  "window_x_m": [
+    12.0,
+    18.0
+  ],
+  "finest_ny": 80,
+  "finest_L2_u_m_s": 0.0001600232012808949,
+  "finest_Linf_u_m_s": 0.00023423748779993758,
+  "order_L2_u_last": 1.99768020861953,
+  "finest_L2_omega_interior_1_s": 0.0010550522148013858,
+  "order_L2_omega_interior_last": 1.9607925993806894,
+  "finest_Linf_omega_wallcell_1_s": 0.0018509857225010862,
+  "order_omega_wallcell_last": 1.9802687568156345,
+  "finest_Linf_psi_m2_s": 3.0061045489970795e-05,
+  "order_Linf_psi_last": 1.9952754943277442,
+  "finest_err_dpdx_rel": -0.0003124006193012674,
+  "finest_err_tau_w_rel": -0.00031240127129883444,
+  "x_e99_by_mesh": {
+    "10": NaN,
+    "20": 2.90050860842469,
+    "40": 2.5230297581684358,
+    "80": 2.4547405707605545
+  },
+  "x_e99_richardson": 2.431977508291261
+}

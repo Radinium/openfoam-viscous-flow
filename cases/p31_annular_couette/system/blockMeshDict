@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P31: axial annular Couette flow (pimpleFoam, axisymmetric wedge, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// Axisymmetric wedge about the x axis (1 degree): 1 cell along x (cyclic),
+// N cells radially from the rod (r = kR) to the tube (r = R).
+#include "caseParams"
+
+ri      #eval{ $k*$R };
+th      #eval{ degToRad(0.5) };          // half wedge angle
+// Planar wedge faces sit at y = r exactly (z = +-r tan(th)), so the mid-plane
+// radius of every cell is its y coordinate; with y = r cos(th) instead, all radii
+// are off by cos(0.5 deg) = 1 - 4e-5 and a 6e-5 error floor appears.
+yi      $ri;   zi #eval{ $ri*tan($th) };
+yo      $R;    zo #eval{ $R*tan($th) };
+
+scale 1;
+
+vertices
+(
+    (0   $yi -$zi) (0.1 $yi -$zi) (0.1 $yo -$zo) (0   $yo -$zo)
+    (0   $yi  $zi) (0.1 $yi  $zi) (0.1 $yo  $zo) (0   $yo  $zo)
+);
+
+blocks ( hex (0 1 2 3 4 5 6 7) (1 $N 1) simpleGrading (1 1 1) );
+
+boundary
+(
+    rod    { type wall; faces ((0 1 5 4)); }
+    tube   { type wall; faces ((3 7 6 2)); }
+    inlet  { type cyclic; neighbourPatch outlet; faces ((0 4 7 3)); }
+    outlet { type cyclic; neighbourPatch inlet;  faces ((1 2 6 5)); }
+    front  { type wedge; faces ((0 3 2 1)); }
+    back   { type wedge; faces ((4 5 6 7)); }
+);
