@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P39: plane slider bearing, Reynolds lubrication (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+#include "caseParams"
+#include "meshParams"
+
+scale 1;
+
+vertices
+(
+    (0  0   0) ($L 0   0) ($L $h2 0)      (0 $h1 0)
+    (0  0   $depth) ($L 0 $depth) ($L $h2 $depth) (0 $h1 $depth)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) ($nX $nY 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    runner      { type wall;  faces ( (0 1 5 4) ); }   // moving lower wall
+    pad         { type wall;  faces ( (3 7 6 2) ); }   // fixed inclined upper wall
+    inlet       { type patch; faces ( (0 4 7 3) ); }   // x = 0, thick end
+    outlet      { type patch; faces ( (1 2 6 5) ); }   // x = L, thin end
+    frontAndBack { type empty; faces ( (0 3 2 1) (4 5 6 7) ); }
+);

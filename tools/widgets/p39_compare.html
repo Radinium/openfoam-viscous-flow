@@ -1,0 +1,42 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<p style="margin:.2em 0"><b>Interactive:</b> pick a mesh to compare simpleFoam with the Reynolds equation.</p>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+<label>mesh <select id="p39c-m"></select></label>
+<label>left plot <select id="p39c-v"><option value="p">film pressure</option><option value="e">pressure error</option></select></label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+<canvas id="p39c-a" style="width:50%;min-width:300px;height:300px"></canvas>
+<canvas id="p39c-b" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p39c-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const D = /*@include results/p39/web.json@*/;
+  const $ = id => document.getElementById(id), mp = window.miniplot;
+  const L = D.L, h1 = D.h1, h2 = D.h2, U = D.U, nu = D.nu;
+  const h = x => h1 - (h1 - h2) * x / L, Q = U * h1 * h2 / (h1 + h2);
+  const p = x => 6 * nu * U * L * (h1 - h(x)) * (h(x) - h2) / ((h1 * h1 - h2 * h2) * h(x) * h(x));
+  const dp = x => 6 * nu * U / (h(x) * h(x)) - 12 * nu * Q / Math.pow(h(x), 3);
+  const pmax = p(L * (h1 - 2 * h1 * h2 / (h1 + h2)) / (h1 - h2));
+  Object.keys(D.meshes).sort((a, b) => a - b).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = (10 * k) + " x " + k; $("p39c-m").appendChild(o); });
+  function draw() {
+    const M = D.meshes[$("p39c-m").value], view = $("p39c-v").value, xx = mp.linspace(0, L, 300);
+    if (view === "p") {
+      mp.plot($("p39c-a"), {xlabel: "x [mm]", ylabel: "p/rho [m²/s²]", xlim: [0, L * 1e3],
+        series: [{x: xx.map(v => v * 1e3), y: xx.map(p), color: "#222", label: "Reynolds"},
+                 {x: M.x.map(v => v * 1e3), y: M.p, mode: "dots", hollow: true, color: "#d62728", label: "simpleFoam"}]});
+    } else {
+      mp.plot($("p39c-a"), {xlabel: "x [mm]", ylabel: "(p - p_Reynolds)/p_max", xlim: [0, L * 1e3],
+        series: [{x: M.x.map(v => v * 1e3), y: M.x.map((v, i) => (M.p[i] - p(v)) / pmax), color: "#d62728", label: "error"}]});
+    }
+    const yy = mp.linspace(0, M.h0, 100), x0 = M.x0;
+    mp.plot($("p39c-b"), {xlabel: "u [m/s]", ylabel: "y [µm]", ylim: [0, M.h0 * 1e6],
+      series: [{x: yy.map(y => U * (1 - y / M.h0) - dp(x0) * y * (M.h0 - y) / (2 * nu)), y: yy.map(v => v * 1e6), color: "#222", label: "Couette + Poiseuille"},
+               {x: M.u, y: M.y.map(v => v * 1e6), mode: "dots", hollow: true, color: "#1f77b4", label: "simpleFoam, x = " + (x0 * 1e3).toFixed(1) + " mm"}]});
+    $("p39c-out").textContent = `load error ${(100 * M.W_err).toFixed(4)} %,  runner drag error ${(100 * M.Fr_err).toFixed(4)} %,  flow-rate error ${(100 * M.Q_err).toFixed(5)} %`;
+  }
+  ["p39c-m", "p39c-v"].forEach(id => { $(id).addEventListener("input", draw); $(id).addEventListener("change", draw); });
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>

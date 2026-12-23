@@ -1,0 +1,22 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P39: plane slider bearing, Reynolds lubrication (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+#include "$FOAM_CASE/system/caseParams"
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+boundaryField
+{
+    runner       { type fixedValue; value uniform ($U 0 0); }
+    pad          { type noSlip; }
+    inlet        { type pressureInletOutletVelocity; value uniform (0 0 0); }
+    outlet       { type pressureInletOutletVelocity; value uniform (0 0 0); }
+    frontAndBack { type empty; }
+}
