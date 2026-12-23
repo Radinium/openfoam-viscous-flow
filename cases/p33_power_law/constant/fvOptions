@@ -1,0 +1,24 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P33: power-law fluid between parallel plates (pimpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+// Mean pressure gradient -dp/dx = rho K, as a uniform body force on U.
+#include "$FOAM_CASE/system/caseParams"
+
+pressureGradient
+{
+    type            vectorSemiImplicitSource;
+    selectionMode   all;
+    volumeMode      specific;          // per unit volume -> [m/s^2]
+    sources
+    {
+        U           (($K 0 0) 0);      // (explicit implicit)
+    }
+}

@@ -1,0 +1,51 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P35: laminar plane jet (Bickley) (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+// Inlet at x0 = 0.05 m carries the exact Bickley profile for K = 2e-4 m^3/s^2,
+// nu = 1e-5 m^2/s, virtual origin at x = 0 (see ref/p35_jet_wake.py):
+//   eta = B y / x0^(2/3) = 255.436477465 y
+//   u   = u_c(x0) sech^2(eta),  u_c(x0) = 0.195743382058 m/s
+//   v   = -(c/3) x0^(-2/3) (tanh(eta) - 2 eta sech^2(eta)),  (c/3) x0^(-2/3) = 0.00510872954929 m/s
+// sech^2 and tanh are written with exp() only.
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0 0 0);
+boundaryField
+{
+    inlet
+    {
+        type            exprFixedValue;
+        value           uniform (0 0 0);
+        valueExpr
+        #{
+            vector
+            (
+                0.195743382058443*4*exp(-2*255.436477464518*pos().y())/sqr(1 + exp(-2*255.436477464518*pos().y())),
+               -0.00510872954929035*( (1 - exp(-2*255.436477464518*pos().y()))/(1 + exp(-2*255.436477464518*pos().y()))
+                    - 2*255.436477464518*pos().y()*4*exp(-2*255.436477464518*pos().y())/sqr(1 + exp(-2*255.436477464518*pos().y())) ),
+                0
+            )
+        #};
+    }
+    outlet
+    {
+        type            inletOutlet;
+        inletValue      uniform (0 0 0);
+        value           uniform (0 0 0);
+    }
+    top
+    {
+        // entrainment: fluid is drawn in through the top at ambient pressure
+        type            pressureInletOutletVelocity;
+        value           uniform (0 0 0);
+    }
+    axis            { type symmetryPlane; }
+    frontAndBack    { type empty; }
+}

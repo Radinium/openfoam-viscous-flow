@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P10: Couette-Poiseuille flow between parallel plates</title>
+<!--HEAD-->
+</head>
+<body>
+<main>
+
+<h1>P10: Couette-Poiseuille flow between parallel plates</h1>
+<p class="goal">Goal: combine a moving plate (Couette) with a pressure gradient (Poiseuille), see how one parameter $P$ decides whether the flow reverses near the fixed plate, and check OpenFOAM (<code>pimpleFoam</code>, ESI v2412) against the exact profile for seven values of $P$ on five meshes. Every plot is live.</p>
+
+<h2>1. Notes</h2>
+<p>Two infinite parallel plates a gap $h$ apart: the lower one ($y=0$) at rest, the upper one ($y=h$) sliding at $U_w$ along $x$, and a constant pressure gradient $dp/dx$. Steady, laminar, incompressible and fully developed: $v=0$, $u=u(y)$. The $x$-momentum equation reduces to</p>
+$$0 = -\frac{dp}{dx} + \mu\frac{d^2u}{dy^2}, \qquad u(0)=0, \quad u(h)=U_w .$$
+<p>Integrating twice and applying both no-slip conditions:</p>
+$$\frac{u}{U_w} = \eta + P\,\eta(1-\eta), \qquad \eta = \frac yh, \qquad P = -\frac{h^2}{2\mu U_w}\frac{dp}{dx}.$$
+<p>The flow is a straight Couette line plus a Poiseuille parabola whose size is set by $P$, the ratio of pressure-driven to shear-driven velocity. Because the equation is linear, the two simply add.</p>
+<ul>
+<li><b>Flow rate</b> per unit width: $q = U_wh\left(\tfrac12 + \tfrac P6\right)$. No net flow at $P=-3$.</li>
+<li><b>Wall shear</b>: $\tau_{lower} = \frac{\mu U_w}{h}(1+P)$, $\tau_{upper} = \frac{\mu U_w}{h}(1-P)$ (both as $\mu\,du/dy$).</li>
+<li><b>Backflow</b>: $du/dy$ at the fixed plate changes sign at $P=-1$. For $P<-1$ (adverse gradient) the fluid next to the fixed plate flows backwards: the 1D version of separation.</li>
+<li><b>Maximum</b>: for $P>1$ the maximum is inside the gap, at $\eta^* = (1+P)/(2P)$, with $u_{max}/U_w = (1+P)^2/(4P)$.</li>
+</ul>
+<h3>Start-up from rest</h3>
+<p>If the plate and the pressure gradient are switched on at $t=0$, $u = u_s(y) - \sum_n b_n \sin(n\pi\eta)\,e^{-\nu (n\pi/h)^2 t}$ with</p>
+$$b_n = \frac{2U_w(-1)^{n+1}}{n\pi} + \frac{4PU_w\left(1-(-1)^n\right)}{(n\pi)^3}.$$
+<p>The slowest mode decays with time constant $h^2/(\pi^2\nu)$.</p>
+
+<h2>2. Reference solution: explore it</h2>
+<div class="ctrl">
+  <div><label>pressure parameter $P$: <b id="P_val"></b></label><input type="range" id="P" min="-5" max="5" step="0.1" value="-2"></div>
+  <div><label>plate speed $U_w$: <b id="uw_val"></b></label><input type="range" id="uw" min="0.002" max="0.05" step="0.001" value="0.01"></div>
+  <div><label>show the two parts</label><select id="parts"><option value="1">yes</option><option value="0">no</option></select></div>
+</div>
+<div class="plots">
+  <canvas id="cRef" class="plot"></canvas>
+  <div class="readout" id="refOut"></div>
+</div>
+
+<h2>3. OpenFOAM case</h2>
+<table>
+<tr><th>Item</th><th>Choice</th></tr>
+<tr><td>Solver</td><td><code>pimpleFoam</code> (laminar) from rest to $t = 5$ s (50 times the slowest time constant, 0.10 s), backward time stepping, $\Delta t = 5$ ms, PISO 2 correctors</td></tr>
+<tr><td>Parameters</td><td>$h = 10$ mm, $U_w = 10$ mm/s, $\nu = 10^{-4}$ m$^2$/s ($Re = U_wh/\nu = 1$); $P = -3, -2, -1, 0, 1, 2, 3$</td></tr>
+<tr><td>Mesh</td><td>slab $h\times h\times h$, uniform in $y$, $n_y$ = 8, 16, 32, 64, 128; one cell along $x$ (<code>cyclic</code>), one along $z$ (<code>empty</code>); 35 runs in all</td></tr>
+<tr><td>Pressure gradient</td><td><code>vectorSemiImplicitSource</code> adds $G = -\frac1\rho\frac{dp}{dx} = 2\nu U_wP/h^2$ along $x$; with cyclic $x$ the solver's own $p$ stays zero (level fixed by <code>pRefCell</code>)</td></tr>
+<tr><td>Walls</td><td>lower <code>noSlip</code>, upper <code>fixedValue</code> $(U_w,0,0)$; <code>p</code> <code>zeroGradient</code> on both</td></tr>
+<tr><td>Output</td><td>cell centres, $\mathbf u$, <code>wallShearStress</code> on both plates; <code>sets</code> profile every 0.05 s up to 0.5 s</td></tr>
+</table>
+
+<h2>4. Comparison with the exact profile</h2>
+<div class="ctrl">
+  <div><label>$P$: <b id="Pc_val"></b></label><input type="range" id="Pc" min="0" max="6" step="1" value="1"></div>
+  <div><label>mesh: <b id="mesh_val"></b></label><input type="range" id="mesh" min="0" max="4" step="1" value="0"></div>
+  <div><label>show</label><select id="view"><option value="u">velocity profile</option><option value="e">error u - u_exact</option></select></div>
+</div>
+<div class="plots">
+  <canvas id="cCmp" class="plot"></canvas>
+  <div class="readout" id="cmpOut"></div>
+</div>
+<p>Pure Couette flow ($P=0$) is reproduced to round-off on every mesh: a linear profile is exact for the central scheme. For $P\neq0$ the error is again a uniform shift, $G\Delta y^2/(8\nu) = P\,U_w/(4n_y^2)$, as in P5 and P8, and the wall shear on both plates is exact to round-off because the finite-volume wall fluxes must balance the imposed pressure force.</p>
+
+<h2>5. Start-up from rest</h2>
+<div class="ctrl">
+  <div><label>$P$: <b id="Ps_val"></b></label><input type="range" id="Ps" min="0" max="6" step="1" value="1"></div>
+  <div><label>time $t$: <b id="time_val"></b></label><input type="range" id="time" min="0" max="9" step="1" value="0"></div>
+  <div><label>&nbsp;</label><button class="btn" id="play">play</button></div>
+</div>
+<div class="plots">
+  <canvas id="cSt" class="plot"></canvas>
+  <div class="readout" id="stOut"></div>
+</div>
+
+<h2>6. Grid convergence</h2>
+<div class="plots">
+  <canvas id="cConv" class="plot"></canvas>
+  <div><table id="convTab"></table></div>
+</div>
+
+<h2>7. Exercises</h2>
+<div class="ex"><b>E1.</b> A journal bearing is unwrapped into a gap $h = 50\,\mu$m, $U_w = 5$ m/s, oil $\mu = 0.03$ Pa s. What pressure gradient makes the net leakage $q$ zero, and what is the shear stress on the fixed surface then?
+<details><summary>Answer</summary><p>$q = 0$ needs $P = -3$. From $P = -\frac{h^2}{2\mu U_w}\frac{dp}{dx}$: $\frac{dp}{dx} = \frac{6\mu U_w}{h^2} = \frac{6\times0.03\times5}{(5\times10^{-5})^2} = 3.6\times10^{8}$ Pa/m, so the pressure rises in the direction of the plate motion. $\tau_{lower} = \frac{\mu U_w}{h}(1+P) = -2\times3000 = -6000$ Pa: backwards, as expected with reverse flow at the fixed surface.</p></details></div>
+<div class="ex"><b>E2.</b> Show that the finite-volume error for $P\neq0$ is the uniform shift $PU_w/(4n_y^2)$, and explain why $P=0$ has no error at all.
+<details><summary>Answer</summary><p>The cell equations are exact for any quadratic, and the wall faces use the wall value at distance $\Delta y/2$. With $u_i = u(y_i) + c$, the lower-wall flux $\nu(u_1 - 0)/(\Delta y/2)$ must equal the exact $\nu u'(0)$ plus the error of a one-sided difference of a quadratic, which gives $c = G\Delta y^2/(8\nu)$; the upper wall gives the same $c$. With $G = 2\nu U_wP/h^2$ and $\Delta y = h/n_y$: $c = PU_w/(4n_y^2)$. For $P=0$, $u$ is linear and the one-sided difference is exact, so $c=0$.</p></details></div>
+<div class="ex"><b>E3.</b> For which $P$ is the maximum velocity inside the gap, and what is the minimum velocity for $P<-1$?
+<details><summary>Answer</summary><p>$du/d\eta = U_w(1 + P - 2P\eta) = 0$ at $\eta^* = (1+P)/(2P)$, inside $(0,1)$ for $P>1$ (a maximum) and for $P<-1$ (a minimum). The extreme value is $u^*/U_w = (1+P)^2/(4P)$: for $P = -3$, $\eta^* = 1/3$ and $u_{min} = -U_w/3$.</p></details></div>
+
+<h2>8. Takeaways</h2>
+<ul>
+<li><b>Matches:</b> all seven profiles converge at order 2.000; $L_\infty$ error at most $4.6\times10^{-5}\,U_w$ on 128 cells ($P=\pm3$), exact for $P=0$; wall shear on both plates exact to $2\times10^{-15}$.</li>
+<li><b>Does not match exactly:</b> cell values for $P\neq0$, by the shift $PU_w/(4n_y^2)$; the start-up, by time-step error that dies out.</li>
+<li><b>Why it matters:</b> $P$ alone decides the shape; $P<-1$ is the simplest picture of how an adverse pressure gradient makes a wall flow reverse.</li>
+</ul>
+
+<footer>P10 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: the OpenFOAM results are embedded, the plots are drawn in your browser with plain JavaScript, and MathJax is loaded from cdnjs for the equations.</footer>
+</main>
+
+<script>
+/*MINIPLOT*/
+</script>
+<script>
+(function () {
+  "use strict";
+  const D = /*DATA:results/p10/page_data.json*/;
+  const Pr = D.params, h = Pr.h, UW = Pr.Uw, nu = Pr.nu;
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const uex = (y, P, Uw) => Uw * (y / h + P * (y / h) * (1 - y / h));
+  const e3 = v => (+v).toExponential(3);
+  const $ = id => document.getElementById(id);
+  const Pvals = D.summary.P_values, meshes = [...new Set(D.conv.ny)].sort((a, b) => a - b);
+
+  function drawRef() {
+    const P = +$('P').value, Uw = +$('uw').value;
+    $('P_val').textContent = P.toFixed(1); $('uw_val').textContent = (Uw * 1e3).toFixed(0) + ' mm/s';
+    const yy = lin(0, h, 121), ser = [];
+    ser.push({ x: yy.map(y => uex(y, P, Uw) / Uw), y: yy.map(y => y / h), label: 'u/Uw', width: 2.5 });
+    if ($('parts').value === '1') {
+      ser.push({ x: yy.map(y => y / h), y: yy.map(y => y / h), label: 'Couette part', color: '#6e7781', dash: [5, 4] });
+      ser.push({ x: yy.map(y => P * (y / h) * (1 - y / h)), y: yy.map(y => y / h), label: 'Poiseuille part', color: '#bc4c00', dash: [2, 3] });
+    }
+    ser.push({ x: [0, 0], y: [0, 1], color: '#1f2328', width: 0.8 });
+    MP.plot($('cRef'), { series: ser, xlabel: 'u/Uw [-]', ylabel: 'y/h [-]', xlim: [-1.5, 2.5], ylim: [0, 1], legend: 'tl' });
+    const G = 2 * nu * Uw * P / h ** 2, q = Uw * h * (0.5 + P / 6);
+    const eta = (1 + P) / (2 * P), inside = P !== 0 && eta > 0 && eta < 1;
+    $('refOut').textContent =
+      `dp/dx / rho = ${e3(-G)} m/s^2  (${P > 0 ? 'favourable' : P < 0 ? 'adverse' : 'none'})\n` +
+      `flow rate q = ${e3(q)} m^2/s  (Uw h (1/2 + P/6))\n` +
+      `tau lower / rho = ${e3(nu * Uw / h * (1 + P))} m^2/s^2\ntau upper / rho = ${e3(nu * Uw / h * (1 - P))} m^2/s^2\n` +
+      (inside ? `${P > 0 ? 'max' : 'min'} u/Uw = ${((1 + P) ** 2 / (4 * P)).toFixed(4)} at y/h = ${eta.toFixed(3)}\n` : 'no interior extremum\n') +
+      (P < -1 ? '\nBACKFLOW near the fixed plate (P < -1)' : P === -1 ? '\nzero wall shear on the fixed plate' : '');
+  }
+  ['P', 'uw', 'parts'].forEach(id => { $(id).addEventListener('input', drawRef); $(id).addEventListener('change', drawRef); });
+
+  function drawCmp() {
+    const P = Pvals[+$('Pc').value], N = meshes[+$('mesh').value];
+    $('Pc_val').textContent = (P > 0 ? '+' : '') + P; $('mesh_val').textContent = 'n_y = ' + N;
+    const key = (P >= 0 ? '+' : '') + P + '_' + N, pr = D.profiles[key];
+    const yy = lin(0, h, 201);
+    if ($('view').value === 'u') {
+      MP.plot($('cCmp'), { series: [
+        { x: yy.map(y => uex(y, P, UW) / UW), y: yy.map(y => y / h), label: 'exact', color: '#1f2328' },
+        { x: pr.u.map(u => u / UW), y: pr.y.map(y => y / h), mode: 'dots', r: N > 64 ? 2 : 3.5, label: 'OpenFOAM' }],
+        xlabel: 'u/Uw [-]', ylabel: 'y/h [-]', xlim: [-0.5, 2.1], ylim: [0, 1], legend: 'tl' });
+    } else {
+      MP.plot($('cCmp'), { series: [{ x: pr.u.map((u, i) => (u - uex(pr.y[i], P, UW)) / UW), y: pr.y.map(y => y / h), mode: 'both', r: 2.5, label: '(u - u_exact)/Uw' },
+        { x: [P / (4 * N * N), P / (4 * N * N)], y: [0, 1], color: '#6e7781', dash: [4, 4], label: 'P/(4 n_y^2)' }],
+        xlabel: '(u - u_exact)/Uw [-]', ylabel: 'y/h [-]', ylim: [0, 1], legend: 'tl', padx: true });
+    }
+    const c = D.conv; let k = 0; for (let i = 0; i < c.P.length; i++) if (c.P[i] === P && c.ny[i] === N) k = i;
+    $('cmpOut').textContent = `P = ${P}, n_y = ${N}\n\nmax |u - u_exact| = ${e3(c.Linf_u[k])} m/s\n  P Uw/(4 n_y^2)  = ${e3(Math.abs(P) * UW / (4 * N * N))} m/s\nL2 error          = ${e3(c.L2_u[k])} m/s\n\n` +
+      `flow rate q = ${e3(c.q[k])} m^2/s (exact ${e3(c.q_exact[k])})\n\ntau lower: ${e3(c.tau_lower[k])} (exact ${e3(c.tau_lower_exact[k])})\ntau upper: ${e3(c.tau_upper[k])} (exact ${e3(c.tau_upper_exact[k])})\n  abs. errors ${e3(c.err_tau_lower[k])}, ${e3(c.err_tau_upper[k])} m^2/s^2`;
+  }
+  ['Pc', 'mesh', 'view'].forEach(id => { $(id).addEventListener('input', drawCmp); $(id).addEventListener('change', drawCmp); });
+
+  function series(y, t, P) {
+    let u = uex(y, P, UW);
+    for (let n = 1; n <= 400; n++) { const k = n * Math.PI, b = 2 * UW * (n % 2 ? 1 : -1) / k + 4 * P * UW * (n % 2 ? 2 : 0) / k ** 3;
+      u -= b * Math.sin(k * y / h) * Math.exp(-nu * (k / h) ** 2 * t); }
+    return u;
+  }
+  function drawSt() {
+    const P = Pvals[+$('Ps').value], S = D.startup[(P >= 0 ? '+' : '') + P], times = Object.keys(S).map(Number).sort((a, b) => a - b);
+    $('time').max = times.length - 1;
+    const t = times[Math.min(+$('time').value, times.length - 1)], d = S[String(t)];
+    $('Ps_val').textContent = (P > 0 ? '+' : '') + P; $('time_val').textContent = t.toFixed(2) + ' s';
+    const yy = lin(0, h, 121);
+    const ser = [{ x: yy.map(y => uex(y, P, UW) / UW), y: yy.map(y => y / h), color: '#6e7781', dash: [5, 4], label: 'steady' }];
+    times.forEach(tt => { if (tt < t) ser.push({ x: yy.map(y => series(y, tt, P) / UW), y: yy.map(y => y / h), color: '#d0d7de', width: 1 }); });
+    ser.push({ x: yy.map(y => series(y, t, P) / UW), y: yy.map(y => y / h), color: '#1f2328', label: 'series solution' });
+    ser.push({ x: d.u.filter((_, i) => i % 2 === 0).map(u => u / UW), y: d.y.filter((_, i) => i % 2 === 0).map(y => y / h), mode: 'dots', label: 'OpenFOAM (n_y = 128)' });
+    MP.plot($('cSt'), { series: ser, xlabel: 'u/Uw [-]', ylabel: 'y/h [-]', xlim: [-0.5, 2.1], ylim: [0, 1], legend: 'tl' });
+    const err = Math.max(...d.u.map((u, i) => Math.abs(u - series(d.y[i], t, P))));
+    $('stOut').textContent = `P = ${P}, t = ${t.toFixed(2)} s  (t nu pi^2/h^2 = ${(t * nu * Math.PI ** 2 / h ** 2).toFixed(2)})\n\nmax |u_OF - u_series| = ${e3(err)} m/s  (${e3(err / UW)} Uw)\n\n` +
+      `The lower half lags: momentum from the moving plate\nand the pressure force must diffuse across the gap.`;
+  }
+  ['Ps', 'time'].forEach(id => $(id).addEventListener('input', drawSt));
+  let timer = null;
+  $('play').addEventListener('click', e => {
+    if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'play'; return; }
+    e.target.textContent = 'stop';
+    timer = setInterval(() => { $('time').value = (+$('time').value + 1) % (+$('time').max + 1); drawSt(); }, 500);
+  });
+
+  function drawConv() {
+    const c = D.conv, ser = [];
+    Pvals.filter(P => P !== 0).forEach((P, k) => {
+      const idx = c.P.map((p, i) => p === P ? i : -1).filter(i => i >= 0);
+      ser.push({ x: idx.map(i => 1 / c.ny[i]), y: idx.map(i => c.L2_u[i] / UW), mode: 'both', label: 'P = ' + P, color: MP.colors[k % 7] });
+    });
+    ser.push({ x: [1 / 8, 1 / 128], y: [3e-3, 3e-3 / 256], color: '#1f2328', dash: [3, 3], label: 'slope 2' });
+    MP.plot($('cConv'), { series: ser, xlabel: 'dy/h = 1/n_y', ylabel: 'L2(u)/Uw', logx: true, logy: true, legend: 'br', title: 'grid convergence (P = 0 is exact)' });
+    let t = '<tr><th>P</th><th>max err / Uw, n_y=128</th><th>order (64 to 128)</th><th>P = 0 error</th></tr>';
+    Pvals.forEach(P => {
+      const i = c.P.findIndex((p, j) => p === P && c.ny[j] === 128), j = c.P.findIndex((p, k) => p === P && c.ny[k] === 64);
+      t += `<tr><td class="num">${P}</td><td class="num">${e3(c.Linf_u[i] / UW)}</td><td class="num">${P === 0 ? '-' : Math.log2(c.L2_u[j] / c.L2_u[i]).toFixed(3)}</td><td class="num">${P === 0 ? e3(c.Linf_u[i]) + ' m/s' : ''}</td></tr>`;
+    });
+    $('convTab').innerHTML = t;
+  }
+  function all() { drawRef(); drawCmp(); drawSt(); drawConv(); }
+  window.addEventListener('resize', all); all();
+})();
+</script>
+</body>
+</html>
