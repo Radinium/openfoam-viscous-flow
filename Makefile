@@ -12,12 +12,14 @@
 # make p12          P12 rotating cylinders + Taylor vortices (and p12-post)
 # make p10          P10 (and p10-post)
 # make p17          P17 Stokes' second problem (oscillating plate) (and p17-post)
+# make p41          P41 thermal boundary layer, Pohlhausen (and p41-post)
+# make p35          P35 laminar plane jet and wake (and p35-post)
 # make p18          P18 asymptotic suction profile (and p18-post)
 # make docker       build the image;  make lab  start Jupyter in it
 # make clean        remove case run directories (keeps results/)
 PY      ?= python3
 IMAGE   ?= openfoam-viscous-flow:v2412
-PROBLEMS = p01 p09 p10 p12 p13 p14 p15 p16 p17 p19 p22 p33 p18
+PROBLEMS = p01 p09 p10 p12 p13 p14 p15 p16 p17 p19 p22 p32 p33 p35 p41 p18
 
 .PHONY: all clean docker lab $(PROBLEMS) $(addsuffix -post,$(PROBLEMS))
 
@@ -85,9 +87,21 @@ p17:
 	cases/p17_stokes_second/Allrun
 	cases/p17_stokes_second/Allrun rest
 	$(MAKE) p17-post
-
 p17-post:
 	$(PY) post/p17_post.py
+p41:
+	cases/p41_thermal_bl/Allrun
+	$(MAKE) p41-post
+p41-post:
+	$(PY) post/p41_post.py
+
+p35:
+	cases/p35_jet/Allrun
+	cases/p35_wake/Allrun
+	$(MAKE) p35-post
+
+p35-post:
+	$(PY) post/p35_post.py
 
 p18:
 	cases/p18_asymptotic_suction/Allrun
@@ -111,3 +125,8 @@ p33:
 
 p33-post:
 	$(PY) post/p33_post.py
+p32:
+	cases/p32_triangle_duct/Allrun
+	$(MAKE) p32-post
+p32-post:
+	$(PY) post/p32_post.py

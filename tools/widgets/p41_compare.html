@@ -1,0 +1,61 @@
+<div class="mp-widget" style="font:14px system-ui,sans-serif;max-width:900px">
+<p style="margin:.2em 0"><b>Interactive:</b> pick a mesh and a station to compare OpenFOAM with Blasius/Pohlhausen.</p>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+<label>mesh <select id="p41c-m"></select></label>
+<label>station x [m] <select id="p41c-x"></select></label>
+<label><input id="p41c-e" type="checkbox"> show error instead of profiles</label>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+<canvas id="p41c-a" style="width:50%;min-width:300px;height:300px"></canvas>
+<canvas id="p41c-b" style="width:50%;min-width:300px;height:300px"></canvas>
+</div>
+<div id="p41c-out" style="font-family:monospace"></div>
+<script>
+(function () {
+  const D = /*@include results/p41/web.json@*/;
+  const B = /*@include results/p41/blasius.json@*/;
+  const $ = id => document.getElementById(id), mp = window.miniplot, d = B.d;
+  const fp = e => { const i = Math.floor(e / d); return i >= B.fp.length - 1 ? 1 : B.fp[i] + (e / d - i) * (B.fp[i + 1] - B.fp[i]); };
+  // theta for the two Prandtl numbers of the case, by the same quadrature as the reference
+  const F = B.f.slice(); for (let e = F.length * d; e <= 60; e += d) F.push(e - 1.720787657);
+  const IF = [0]; for (let i = 1; i < F.length; i++) IF.push(IF[i - 1] + 0.5 * d * (F[i] + F[i - 1]));
+  const th = Pr => { const g = IF.map(v => Math.exp(-0.5 * Pr * v)), I = [0]; for (let i = 1; i < g.length; i++) I.push(I[i - 1] + 0.5 * d * (g[i] + g[i - 1]));
+                     const Ii = I[I.length - 1]; return e => { const i = Math.min(Math.floor(e / d), I.length - 2); return 1 - (I[i] + (e / d - i) * (I[i + 1] - I[i])) / Ii; }; };
+  const T1 = th(D.Pr1), T2 = th(D.Pr2);
+  Object.keys(D.meshes).sort((a, b) => a - b).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = D.meshes[k].label; $("p41c-m").appendChild(o); });
+  Object.keys(D.meshes[Object.keys(D.meshes)[0]].prof).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; $("p41c-x").appendChild(o); });
+  $("p41c-x").value = "0.6";
+  function draw() {
+    const M = D.meshes[$("p41c-m").value], P = M.prof[$("p41c-x").value], err = $("p41c-e").checked;
+    const ee = mp.linspace(0, 8, 300), m = P.eta.map(e => e < 8);
+    const E = P.eta.filter((e, i) => m[i]), pick = a => a.filter((v, i) => m[i]);
+    if (!err) {
+      mp.plot($("p41c-a"), {xlabel: "u/U, theta", ylabel: "eta = y sqrt(U/(nu x))", xlim: [0, 1.02], ylim: [0, 8],
+        series: [{x: ee.map(fp), y: ee, color: "#222", label: "Blasius u/U"},
+                 {x: ee.map(T1), y: ee, color: "#1f77b4", label: "Pohlhausen Pr = " + D.Pr1},
+                 {x: ee.map(T2), y: ee, color: "#d62728", label: "Pohlhausen Pr = " + D.Pr2},
+                 {x: pick(P.u), y: E, mode: "dots", hollow: true, color: "#222"},
+                 {x: pick(P.Pr1), y: E, mode: "dots", hollow: true, color: "#1f77b4"},
+                 {x: pick(P.Pr2), y: E, mode: "dots", hollow: true, color: "#d62728", label: "OpenFOAM"}]});
+    } else {
+      mp.plot($("p41c-a"), {xlabel: "OpenFOAM - similarity", ylabel: "eta", ylim: [0, 8],
+        series: [{x: pick(P.u).map((v, i) => v - fp(E[i])), y: E, color: "#222", label: "u/U"},
+                 {x: pick(P.Pr1).map((v, i) => v - T1(E[i])), y: E, color: "#1f77b4", label: "theta, Pr " + D.Pr1},
+                 {x: pick(P.Pr2).map((v, i) => v - T2(E[i])), y: E, color: "#d62728", label: "theta, Pr " + D.Pr2}]});
+    }
+    const X = M.x, ex = D.exact;
+    mp.plot($("p41c-b"), {xlabel: "x [m]", ylabel: err ? "relative error" : "Cf sqrt(Re_x),  Nu_x/sqrt(Re_x)", xlim: [0, 1], ylim: err ? [-0.03, 0.03] : [0, 0.8],
+      series: err ? [{x: X, y: M.cf.map(v => v / ex.cf_sqrtRe - 1), color: "#222", label: "Cf"},
+                     {x: X, y: M.nu1.map(v => v / ex.nu_Pr1 - 1), color: "#1f77b4", label: "Nu, Pr " + D.Pr1},
+                     {x: X, y: M.nu2.map(v => v / ex.nu_Pr2 - 1), color: "#d62728", label: "Nu, Pr " + D.Pr2}]
+                 : [{x: X, y: M.cf, color: "#222", label: "Cf sqrt(Re_x)"}, {x: [0, 1], y: [ex.cf_sqrtRe, ex.cf_sqrtRe], color: "#222", dash: [3, 3], width: 1},
+                    {x: X, y: M.nu1, color: "#1f77b4", label: "Nu/sqrt(Re), Pr " + D.Pr1}, {x: [0, 1], y: [ex.nu_Pr1, ex.nu_Pr1], color: "#1f77b4", dash: [3, 3], width: 1},
+                    {x: X, y: M.nu2, color: "#d62728", label: "Nu/sqrt(Re), Pr " + D.Pr2}, {x: [0, 1], y: [ex.nu_Pr2, ex.nu_Pr2], color: "#d62728", dash: [3, 3], width: 1}]});
+    const at = (a, x) => { let i = 0; while (i < X.length - 2 && X[i + 1] < x) i++; return a[i] + (x - X[i]) / (X[i + 1] - X[i]) * (a[i + 1] - a[i]); };
+    $("p41c-out").textContent = `x = 0.5 m:  Cf err ${(100 * (at(M.cf, 0.5) / ex.cf_sqrtRe - 1)).toFixed(3)} %,  Nu err Pr ${D.Pr1}: ${(100 * (at(M.nu1, 0.5) / ex.nu_Pr1 - 1)).toFixed(3)} %,  Pr ${D.Pr2}: ${(100 * (at(M.nu2, 0.5) / ex.nu_Pr2 - 1)).toFixed(3)} %`;
+  }
+  ["p41c-m", "p41c-x", "p41c-e"].forEach(id => { $(id).addEventListener("input", draw); $(id).addEventListener("change", draw); });
+  window.addEventListener("resize", draw); draw();
+})();
+</script>
+</div>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>P35: Laminar plane jet and far wake</title>
+<!--@HEAD@-->
+</head>
+<body>
+<main>
+
+<h1>P35: Laminar plane jet and far wake</h1>
+<p class="goal">Goal: find the similarity solutions for a thin 2D jet issuing into still fluid and for the far wake behind a 2D body, check what each conserves and how it decays and spreads, then verify them with OpenFOAM: the Navier-Stokes equations marched from a similarity inlet, on three meshes.</p>
+
+<h2>1. Notes</h2>
+
+<h3>Thin shear layers without a wall</h3>
+<p>A jet and a wake are both slender: they spread slowly, so the boundary-layer approximations hold ($\partial/\partial x \ll \partial/\partial y$, $v \ll u$, pressure set by the surroundings). With nothing outside pushing on them, $dp/dx = 0$:</p>
+$$u\frac{\partial u}{\partial x} + v\frac{\partial u}{\partial y} = \nu\frac{\partial^2 u}{\partial y^2}, \qquad \frac{\partial u}{\partial x} + \frac{\partial v}{\partial y} = 0 .$$
+<p>Integrate the momentum equation across the layer (use continuity to write the left side as $\partial(u^2)/\partial x + \partial(uv)/\partial y$). The $uv$ term and the shear $\nu\,\partial u/\partial y$ vanish far out on both sides, so</p>
+$$\frac{d}{dx}\int_{-\infty}^{\infty} u^2\,dy = 0 \quad\text{(jet)}, \qquad \frac{d}{dx}\int_{-\infty}^{\infty} u(U-u)\,dy = 0 \quad\text{(wake, free stream } U\text{)}.$$
+<p>The jet keeps its momentum flux $K = \int u^2\,dy$ (per unit density and span), even though it entrains fluid and its volume flux grows. The wake keeps its momentum deficit, which is the body's drag: $\int u(U-u)\,dy = D'/\rho$.</p>
+
+<h3>Plane jet (Bickley)</h3>
+<p>Look for $u = u_c(x)\,f'(\eta)$ with $\eta = y/\delta(x)$. Two conditions fix the powers: the momentum flux $u_c^2\delta$ must be constant, and the three terms of the momentum equation must scale alike, $u_c^2/x \sim \nu u_c/\delta^2$, i.e. $\delta^2 \sim \nu x/u_c$. Together: $u_c \propto x^{-1/3}$ and $\delta \propto x^{2/3}$. With $\psi = c\,x^{1/3} F(\eta)$ the momentum equation becomes $F''' + 2(FF'' + F'^2)\cdot$const $= 0$, which integrates twice in closed form (using $F(0) = F''(0) = 0$ and $F' \to 0$) to $F = \tanh\eta$. Matching $\int u^2 dy = K$ gives</p>
+$$u = \left(\frac{3K^2}{32\,\nu x}\right)^{1/3}\operatorname{sech}^2\eta, \qquad \eta = \left(\frac{K}{48\,\nu^2}\right)^{1/3}\frac{y}{x^{2/3}}, \qquad Q = 2\left(\tfrac92 K\nu\right)^{1/3}x^{1/3},$$
+$$v = -\frac{c}{3}x^{-2/3}\left(\tanh\eta - 2\eta\operatorname{sech}^2\eta\right), \qquad c = \left(\tfrac92K\nu\right)^{1/3}.$$
+<p>Far out, $v \to -\tfrac{c}{3}x^{-2/3}$: the jet sucks fluid in from the sides. That is how $Q$ grows like $x^{1/3}$ while $K$ stays fixed. The half-width ($u = u_c/2$, $\eta = 0.8814$) grows like $x^{2/3}$.</p>
+<div class="box trap"><b>Careful with "$\delta \propto x$".</b> A linear spreading rate is the <i>turbulent</i> plane jet (eddy viscosity $\propto u_c\delta$ changes the balance). The laminar plane jet spreads as $x^{2/3}$ and its centreline speed falls as $x^{-1/3}$; the round laminar jet has $\delta \propto x$ and $u_c \propto x^{-1}$.</div>
+
+<h3>Far wake</h3>
+<p>Far behind the body the defect $u_1 = U - u$ is small. Drop $u_1^2$ terms: $U\,\partial u_1/\partial x = \nu\,\partial^2u_1/\partial y^2$, the heat equation with $x/U$ as time. The solution that keeps $\int u_1\,dy = m = D'/(\rho U)$ is the spreading Gaussian</p>
+$$u_1 = \frac{m}{\sqrt{4\pi\nu x/U}}\exp\left(-\frac{Uy^2}{4\nu x}\right): \qquad u_{1c} \propto x^{-1/2}, \qquad y_{1/2} = \sqrt{4\ln2\,\nu x/U} \propto x^{1/2}.$$
+<p>This is linear theory: errors are of the order of the neglected $u_1^2/U^2$ terms, so it gets better downstream.</p>
+
+<h2>2. Try it</h2>
+<p>The map shows the speed field from the similarity solution, with tracers that follow $(u, v)$. Watch the jet pull in fluid from the sides, and the wake fill in. The plot on the right shows the profiles at three stations; the buttons switch flows.</p>
+<div class="play">
+  <div>
+    <canvas id="map"></canvas>
+    <div class="two" style="margin-top:12px">
+      <canvas id="tprof"></canvas>
+      <canvas id="tdecay"></canvas>
+    </div>
+  </div>
+  <div class="panel">
+    <button id="bjet">Jet</button><button id="bwake">Wake</button><button id="pause">Pause</button>
+    <div id="jetctl"><b>Jet</b>
+      <label>Momentum flux $K$ = <b id="Ko"></b></label><input id="K" type="range" min="-5" max="-2" step="0.01" value="-3.699">
+      <label>Viscosity $\nu$ = <b id="njo"></b></label><input id="nuj" type="range" min="-6" max="-4" step="0.01" value="-5">
+    </div>
+    <div id="wakectl"><b>Wake</b>
+      <label>Free stream $U$ = <b id="Uo"></b></label><input id="U" type="range" min="0.2" max="3" step="0.05" value="1">
+      <label>Drag $D'/\rho$ = <b id="Do"></b></label><input id="D" type="range" min="1" max="20" step="0.1" value="5.6">
+      <label>Viscosity $\nu$ = <b id="nwo"></b></label><input id="nuw" type="range" min="-5" max="-3" step="0.01" value="-4">
+    </div>
+    <label>Station $x$ = <b id="xo"></b></label><input id="xs" type="range" min="0.1" max="1" step="0.01" value="0.4">
+    <div class="readout" id="ro"></div>
+  </div>
+</div>
+
+<h2>3. OpenFOAM cases</h2>
+<table>
+  <tr><th>Item</th><th>Jet</th><th>Wake</th></tr>
+  <tr><td>Solver</td><td colspan="2"><code>simpleFoam</code>, laminar, full Navier-Stokes (no boundary-layer approximation), OpenFOAM ESI v2412</td></tr>
+  <tr><td>Domain</td><td>$0.05 \le x \le 0.4$ m, $0 \le y \le 0.15$ m</td><td>$0.1 \le x \le 1.0$ m, $0 \le y \le 0.15$ m</td></tr>
+  <tr><td>Fluid, flow</td><td>$\nu = 10^{-5}$ m²/s, $K = 2\times10^{-4}$ m³/s²; local $Re = u_c y_{1/2}/\nu$ = 68 to 135</td><td>$\nu = 10^{-4}$ m²/s, $U$ = 1 m/s, $D'/\rho U = 5.6\times10^{-4}$ m²/s; defect 5.0% at inlet, 1.6% at outlet</td></tr>
+  <tr><td>Inlet</td><td colspan="2"><code>exprFixedValue</code>: exact similarity $u$ and $v$ at the inlet station (virtual origin at $x = 0$)</td></tr>
+  <tr><td>Axis $y = 0$</td><td colspan="2"><code>symmetryPlane</code> (half domain)</td></tr>
+  <tr><td>Top</td><td>$p = 0$, <code>pressureInletOutletVelocity</code>: entrainment drawn in at ambient pressure</td><td><code>slip</code> (free stream)</td></tr>
+  <tr><td>Outlet</td><td colspan="2">$p = 0$; U <code>inletOutlet</code> (jet), <code>zeroGradient</code> (wake)</td></tr>
+  <tr><td>Mesh</td><td colspan="2">72×48, 144×96, 288×192 cells, uniform in $x$, graded towards the axis (last/first = 40 jet, 10 wake)</td></tr>
+  <tr><td>Schemes</td><td colspan="2"><code>bounded Gauss linear</code> convection, <code>Gauss linear corrected</code> Laplacian, SIMPLEC to residuals $10^{-8}$ (p) / $10^{-9}$ (U)</td></tr>
+</table>
+<p>What is compared: profiles in similarity form at three stations, the centreline value and half-width along $x$ (power-law fits over $2x_0 \le x \le 0.9X$), and the conserved integral at every $x$. The wake is also run with the inlet defect halved and quartered.</p>
+
+<h2>4. Comparison</h2>
+<div class="ctl"><label>Flow:</label><select id="cflow"><option value="jet">jet</option><option value="wake">wake</option></select>
+  <label>Mesh:</label><select id="cmesh"><option value="72">72×48</option><option value="144">144×96</option><option value="288" selected>288×192</option></select></div>
+<div class="two">
+  <canvas id="ccol"></canvas>
+  <canvas id="cdec"></canvas>
+</div>
+<div class="two" style="margin-top:12px">
+  <canvas id="cinv"></canvas>
+  <div id="ctab" style="font-size:.85rem"></div>
+</div>
+
+<h3>Mesh convergence and model error</h3>
+<div class="two">
+  <canvas id="cconv"></canvas>
+  <canvas id="cdef"></canvas>
+</div>
+<div class="box">
+<p><b>Two kinds of error.</b> The similarity solutions are exact for the <i>boundary-layer</i> equations (and, for the wake, the linearised ones); OpenFOAM solves the full Navier-Stokes equations. So the difference to the reference does not go to zero with the mesh: it settles at the model error. The mesh error is measured separately, as the change between successive meshes (Richardson): it shrinks at order 2.0 (jet) and 2.4 (wake), and on the finest mesh it is far below the model error.</p>
+<p><b>Jet:</b> exponents $-0.3331$ and $0.6670$ (exact $-1/3$, $2/3$); profiles within $5\times10^{-4}\,u_c$; $\int u^2 dy$ constant to 0.15%. That small drift is the pressure: Navier-Stokes conserves $\int (u^2 + p/\rho)\,dy$, which stays constant to 0.02%.</p>
+<p><b>Wake:</b> exponents $-0.506$ and $0.501$; the centreline defect is about 2% below linear theory. Halving the inlet defect halves that error (right plot): it is the neglected $u_1^2$ term, not the mesh. $\int u(U-u)\,dy$ drifts 1.3% because the confined domain sets up a tiny streamwise pressure gradient; with the pressure term the integral is constant to $5\times10^{-6}$.</p>
+</div>
+
+<h2>5. Exercises</h2>
+<div class="ex"><b>E1.</b> Show that the jet's volume flux grows like $x^{1/3}$ and its kinetic-energy flux $\int u^3 dy/2$ falls like $x^{-1/3}$. Where does the energy go?
+<details><summary>Answer</summary><p>$Q = \int u\,dy = u_c\delta\int \operatorname{sech}^2\eta\,d\eta \propto x^{-1/3}x^{2/3} = x^{1/3}$. Energy flux $\propto u_c^3\delta \propto x^{-1}x^{2/3} = x^{-1/3}$. The energy is dissipated by viscosity, $\mu(\partial u/\partial y)^2$, in the shear on both sides of the centreline; momentum has no sink, energy does.</p></details></div>
+<div class="ex"><b>E2.</b> A laminar plane jet of water ($\nu = 10^{-6}$ m²/s) leaves a 1 mm slot at 0.2 m/s (top-hat profile). Estimate $K$, the centreline speed and half-width 50 mm downstream, and the local Reynolds number there. Is the similarity solution plausible?
+<details><summary>Answer</summary><p>$K \approx U_0^2 b = 0.04\times10^{-3} = 4\times10^{-5}$ m³/s². At $x = 0.05$ m (taking the virtual origin at the slot): $u_c = (3K^2/32\nu x)^{1/3} = (3\times1.6\times10^{-9}/1.6\times10^{-6})^{1/3}$ = <b>0.144 m/s</b>; $y_{1/2} = 0.8814\,x^{2/3}(48\nu^2/K)^{1/3}$ = <b>1.6 mm</b>; $Re = u_c y_{1/2}/\nu \approx$ <b>230</b>. Slender, so the similarity form is reasonable, but the Bickley jet is unstable to sinuous disturbances at Reynolds numbers of order 10, so in the lab it will flap well before it reaches 50 mm. The steady half-domain simulation suppresses that by symmetry.</p></details></div>
+<div class="ex"><b>E3.</b> A flat plate of length $L$ at zero incidence has drag $D'/\rho = 1.328\,U^2L/\sqrt{Re_L}$ (both sides, Blasius). How many plate lengths downstream does the centreline defect of its laminar wake drop below 1% of $U$?
+<details><summary>Answer</summary><p>$m = D'/\rho U = 1.328\,UL/\sqrt{Re_L}$. Setting $u_{1c} = m/\sqrt{4\pi\nu x/U} = 0.01\,U$ gives $4\pi\nu x/U = (132.8\,L)^2/Re_L$, and with $Re_L = UL/\nu$ the Reynolds number cancels: $x = 132.8^2L/4\pi \approx$ <b>1400 plate lengths</b>, whatever $Re_L$ is. Laminar wakes are long-lived. (Linear theory is fine there, since the defect is small; near the plate it is not.)</p></details></div>
+
+<h2>6. Takeaways</h2>
+<ul>
+  <li><b>Matches:</b> Bickley jet decay $x^{-1/3}$ and spreading $x^{2/3}$ to 3 decimals, profile collapse within $5\times10^{-4}u_c$; wake $x^{-1/2}$ laws to about 1%.</li>
+  <li><b>Does not match exactly, and should not:</b> the similarity solutions are for the boundary-layer (and for the wake, linear) equations. The wake's 2% centreline gap scales with the defect, the jet's tiny drift in $\int u^2$ is pressure.</li>
+  <li><b>Why it matters:</b> converged numerics expose model error; check the conserved quantity the full equations conserve ($\int(u^2 + p)\,dy$), not the one the simplified theory uses.</li>
+</ul>
+
+<footer>P35 of the openfoam-viscous-flow problem set. Own derivations and wording. Self-contained page: all controls run in your browser; MathJax is loaded from cdnjs for the equations. This offering is not approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com, and owner of the OPENFOAM® and OpenCFD® trade marks.</footer>
+</main>
+
+<script>
+/*@MINIPLOT@*/
+</script>
+<script>
+/*@DATA:line@*/
+/*@DATA:prof@*/
+/*@DATA:conv@*/
+/*@DATA:defect@*/
+/*@DATA:defect_table@*/
+/*@DATA:summary@*/
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const sech2 = e => { const c = Math.cosh(e); return 1 / (c * c); };
+  let flow = "jet", paused = false;
+  function jet() { const K = Math.pow(10, +$("K").value), nu = Math.pow(10, +$("nuj").value);
+    const B = Math.cbrt(K / (48 * nu * nu)), c = Math.cbrt(4.5 * K * nu);
+    return { K, nu, B, c, x0: 0.05, X: 1.0, Y: 0.15,
+      uc: x => Math.cbrt(3 * K * K / (32 * nu * x)), eta: (x, y) => B * y / Math.pow(x, 2 / 3),
+      u(x, y) { return this.uc(x) * sech2(this.eta(x, y)); },
+      v(x, y) { const e = this.eta(x, y); return -(c / 3) * Math.pow(x, -2 / 3) * (Math.tanh(e) - 2 * e * sech2(e)) * Math.sign(y || 1); },
+      half: x => 0.881374 * Math.pow(x, 2 / 3) / B }; }
+  function wake() { const U = +$("U").value, nu = Math.pow(10, +$("nuw").value), m = +$("D").value * 1e-4 / U;
+    return { U, nu, m, x0: 0.1, X: 1.0, Y: 0.15,
+      uc: x => m / Math.sqrt(4 * Math.PI * nu * x / U),
+      u1(x, y) { return this.uc(x) * Math.exp(-U * y * y / (4 * nu * x)); },
+      u(x, y) { return U - this.u1(x, y); },
+      v(x, y) { return (nu / U) * this.u1(x, y) * (-U * y / (2 * nu * x)); },
+      half: x => Math.sqrt(4 * Math.LN2 * nu * x / U) }; }
+  const F = () => flow === "jet" ? jet() : wake();
+  const parts = []; for (let i = 0; i < 260; i++) parts.push({ x: Math.random(), y: Math.random() * 2 - 1 });
+  function labels() {
+    $("Ko").textContent = Math.pow(10, +$("K").value).toExponential(2) + " m³/s²";
+    $("njo").textContent = Math.pow(10, +$("nuj").value).toExponential(2) + " m²/s";
+    $("Uo").textContent = (+$("U").value).toFixed(2) + " m/s";
+    $("Do").textContent = (+$("D").value * 1e-4).toExponential(2) + " m³/s²";
+    $("nwo").textContent = Math.pow(10, +$("nuw").value).toExponential(2) + " m²/s";
+    $("xo").textContent = (+$("xs").value).toFixed(2) + " m";
+  }
+  let field = null;
+  function buildField() {
+    const f = F(), cv = $("map"), W = cv.clientWidth, H = Math.round(W * 0.45), nx = 180, ny = 80;
+    const img = new Float32Array(nx * ny); let mx = 0;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const x = f.x0 + (f.X - f.x0) * (i + 0.5) / nx, y = f.Y * (1 - 2 * (j + 0.5) / ny);
+      const s = flow === "jet" ? f.u(x, Math.abs(y)) : f.u1(x, y);
+      img[j * nx + i] = s; mx = Math.max(mx, s);
+    }
+    field = { f, nx, ny, img, mx, W, H };
+  }
+  function drawMap() {
+    if (!field) buildField();
+    const cv = $("map"), dpr = window.devicePixelRatio || 1, { f, nx, ny, img, mx, W, H } = field;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; }
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cw = W / nx, ch = H / ny;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const t = Math.pow(img[j * nx + i] / mx, 0.6);
+      c.fillStyle = flow === "jet" ? `rgb(${255 - 200 * t | 0},${255 - 140 * t | 0},${255 - 20 * t | 0})` : `rgb(255,${255 - 150 * t | 0},${255 - 170 * t | 0})`;
+      c.fillRect(i * cw, j * ch, cw + 1, ch + 1);
+    }
+    c.fillStyle = "#1f2328";
+    for (const p of parts) c.fillRect(p.x * W - 1, (1 - p.y) / 2 * H - 1, 2.2, 2.2);
+    const xs = +$("xs").value, px = (xs - f.x0) / (f.X - f.x0) * W;
+    c.strokeStyle = "#cf222e"; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(px, 0); c.lineTo(px, H); c.stroke(); c.setLineDash([]);
+    c.font = "12px system-ui"; c.fillText((flow === "jet" ? "speed u" : "defect U − u") + "   x from " + f.x0 + " to " + f.X + " m, y = ±" + f.Y + " m (stretched)", 8, 15);
+  }
+  function step(dt) {
+    const f = field.f, Lx = f.X - f.x0, sc = flow === "jet" ? 0.12 / f.uc(0.3) : 0.12 / f.U;
+    for (const p of parts) {
+      const x = f.x0 + p.x * Lx, y = p.y * f.Y;
+      const u = f.u(x, Math.abs(y)), v = flow === "jet" ? f.v(x, Math.abs(y)) * Math.sign(y) : f.v(x, y);
+      p.x += dt * sc * u / Lx; p.y += dt * sc * v / f.Y * 8;
+      if (p.x > 1 || p.x < 0 || Math.abs(p.y) > 1) {
+        if (flow === "jet" && Math.random() < 0.6) { p.x = Math.random() * 0.9; p.y = (Math.random() < 0.5 ? -1 : 1) * 0.98; }
+        else { p.x = 0; p.y = (Math.random() * 2 - 1) * (flow === "jet" ? f.half(f.x0) * 2 / f.Y : 1); }
+      }
+    }
+  }
+  function drawPlots() {
+    labels(); buildField();
+    const f = F(), xs = +$("xs").value, xsts = [f.x0 * 2, (f.x0 + xs) / 2, xs].map(v => Math.max(v, f.x0 * 1.01));
+    const ys = MP.linspace(0, f.Y, 200);
+    MP.plot($("tprof"), { aspect: 0.8, title: flow === "jet" ? "u(y) at three stations" : "U − u at three stations",
+      xlabel: "y [mm]", ylabel: flow === "jet" ? "u [m/s]" : "defect [m/s]",
+      series: xsts.map(x => ({ x: ys.map(y => y * 1000), y: ys.map(y => flow === "jet" ? f.u(x, y) : f.u1(x, y)), label: "x = " + x.toFixed(2) + " m" })) });
+    const xx = MP.linspace(f.x0, f.X, 100);
+    MP.plot($("tdecay"), { aspect: 0.8, xlog: true, ylog: true, title: "decay and spreading", xlabel: "x [m]", ylabel: "m/s or m", legendPos: "bl",
+      series: [{ x: xx, y: xx.map(f.uc), label: flow === "jet" ? "u_c ∝ x^-1/3" : "u1c ∝ x^-1/2" },
+               { x: xx, y: xx.map(f.half), label: flow === "jet" ? "y½ ∝ x^2/3" : "y½ ∝ x^1/2" }] });
+    if (flow === "jet") {
+      const K = f.K, uc = f.uc(xs);
+      $("ro").textContent = "at x = " + xs.toFixed(2) + " m\nu_c   = " + uc.toFixed(4) + " m/s\ny_1/2 = " + (f.half(xs) * 1000).toFixed(2) + " mm\nQ     = " +
+        (2 * f.c * Math.cbrt(xs) * 1e4).toFixed(3) + " cm²/s\nv_inf = " + (-(f.c / 3) * Math.pow(xs, -2 / 3) * 1000).toFixed(3) + " mm/s (inflow)\nRe    = " + (uc * f.half(xs) / f.nu).toFixed(1) +
+        "\nK     = " + K.toExponential(2) + " (constant)";
+    } else {
+      const d = f.uc(xs);
+      $("ro").textContent = "at x = " + xs.toFixed(2) + " m\ndefect u1c = " + (d * 1000).toFixed(2) + " mm/s (" + (100 * d / f.U).toFixed(2) + "% of U)\ny_1/2 = " + (f.half(xs) * 1000).toFixed(2) +
+        " mm\nRe_x  = " + (f.U * xs / f.nu).toFixed(0) + "\nlinear theory " + (d / f.U < 0.05 ? "OK (small defect)" : "questionable (defect > 5%)");
+    }
+  }
+  let last = performance.now();
+  function tick(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused && field) step(dt); drawMap(); requestAnimationFrame(tick); }
+  function setFlow(fl) { flow = fl; $("jetctl").style.opacity = fl === "jet" ? 1 : 0.5; $("wakectl").style.opacity = fl === "wake" ? 1 : 0.5;
+    parts.forEach(p => { p.x = Math.random(); p.y = Math.random() * 2 - 1; }); drawPlots(); }
+  // moving a jet (wake) slider switches the view to the jet (wake)
+  ["K", "nuj"].forEach(id => $(id).addEventListener("input", () => flow === "jet" ? drawPlots() : setFlow("jet")));
+  ["U", "D", "nuw"].forEach(id => $(id).addEventListener("input", () => flow === "wake" ? drawPlots() : setFlow("wake")));
+  $("xs").addEventListener("input", drawPlots);
+  $("bjet").addEventListener("click", () => setFlow("jet"));
+  $("bwake").addEventListener("click", () => setFlow("wake"));
+  $("pause").addEventListener("click", () => { paused = !paused; $("pause").textContent = paused ? "Play" : "Pause"; });
+
+  // ---------- comparison ----------
+  const ST = { jet: [0.1, 0.2, 0.3], wake: [0.2, 0.5, 0.8] };
+  function drawCmp() {
+    const fl = $("cflow").value, n = $("cmesh").value, L = line[fl + "_" + n];
+    const e = MP.linspace(0, 3.5, 150);
+    const ser = [{ x: e.map(v => fl === "jet" ? sech2(v) : Math.exp(-Math.LN2 * v * v)), y: e, color: "#1f2328", label: fl === "jet" ? "exact sech²η" : "exact Gaussian" }];
+    ST[fl].forEach(xs => { const p = prof[fl + "_" + n + "_" + xs]; ser.push({ x: p.q, y: p.eta, mode: "dots", r: 2, label: "OpenFOAM x = " + xs + " m" }); });
+    MP.plot($("ccol"), { aspect: 0.85, title: "profile collapse", xlabel: fl === "jet" ? "u / u_c(x)" : "(U − u) / u1c(x)", ylabel: fl === "jet" ? "η = By/x^2/3" : "y / y½(x)", ylim: [0, 3.5], series: ser });
+    MP.plot($("cdec"), { aspect: 0.85, xlog: true, ylog: true, title: "centreline and half-width", xlabel: "x [m]", ylabel: "m/s or m", legendPos: "bl",
+      series: [{ x: L.x, y: L.centre, label: "OpenFOAM centreline" }, { x: L.x, y: L.centre_exact, color: "#1f2328", dash: [5, 4], width: 1.2, label: "exact" },
+               { x: L.x, y: L.half, label: "OpenFOAM half-width" }, { x: L.x, y: L.half_exact, color: "#1f2328", dash: [2, 3], width: 1.2, label: "exact" }] });
+    const r = v => v / L.invariant_exact[0];
+    MP.plot($("cinv"), { aspect: 0.85, title: "conserved integral / inlet value", xlabel: "x [m]", ylabel: "ratio [-]",
+      series: [{ x: L.x, y: L.invariant.map(r), label: fl === "jet" ? "∫u² dy" : "∫u(U−u) dy" },
+               { x: L.x, y: L.invariant_ns.map(r), label: fl === "jet" ? "∫(u² + p) dy" : "∫(u(U−u) − p) dy" }] });
+    const c = conv[fl], s = summary[fl];
+    let t = "<table><tr><th>mesh</th><th>exp. centreline</th><th>exp. half-width</th><th>∫ drift, BL form</th><th>∫ drift, with p</th></tr>";
+    c.nx.forEach((m, i) => t += `<tr><td class="num">${m}×${m * 2 / 3}</td><td class="num">${c.exp_c[i].toFixed(4)}</td><td class="num">${c.exp_h[i].toFixed(4)}</td><td class="num">${c.inv[i].toExponential(1)}</td><td class="num">${c.inv_ns[i].toExponential(1)}</td></tr>`);
+    t += `<tr><td>exact</td><td class="num">${s.exponent_centreline_exact.toFixed(4)}</td><td class="num">${s.exponent_half_width_exact.toFixed(4)}</td><td class="num">0</td><td class="num">0</td></tr></table>`;
+    $("ctab").innerHTML = t;
+  }
+  function drawConv() {
+    const ser = [];
+    ["jet", "wake"].forEach(fl => { const c = conv[fl], h = [], d = [];
+      c.nx.forEach((n, i) => { if (c.d[i] != null) { h.push(1 / n); d.push(c.d[i]); } });
+      ser.push({ x: h, y: d, mode: "both", label: fl + ": change to next mesh" }); });
+    ser.push({ x: [1 / 72, 1 / 144], y: [3e-4, 7.5e-5], color: "#8c959f", dash: [4, 4], width: 1, label: "slope 2" });
+    MP.plot($("cconv"), { aspect: 0.85, xlog: true, ylog: true, title: "centreline: mesh-to-mesh change (rel. RMS)", xlabel: "1/nx [-]", ylabel: "[-]", legendPos: "br", series: ser });
+    const ds = Object.keys(defect).sort().reverse();
+    MP.plot($("cdef"), { aspect: 0.85, title: "wake: centreline error vs linear theory", xlabel: "x [m]", ylabel: "u1c / u1c,exact − 1", hlines: [0],
+      series: ds.map(k => ({ x: defect[k].x, y: defect[k].err, label: "inlet defect × " + k.slice(1) })) });
+  }
+  $("cflow").addEventListener("change", drawCmp); $("cmesh").addEventListener("change", drawCmp);
+  function all() { field = null; setFlow(flow); drawCmp(); drawConv(); }
+  window.addEventListener("resize", all);
+  all(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
