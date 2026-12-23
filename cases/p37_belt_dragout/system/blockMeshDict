@@ -1,0 +1,31 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P37: film dragged up by a moving belt (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// 1D slab across the film: x = 0 is the belt, x = h the free surface.
+// One cell in y (cyclic: fully developed), one in z (empty).
+#include "caseParams"
+dy      #eval{ $h/$nx };
+
+scale 1;
+vertices
+(
+    (0  0   0) ($h 0   0) ($h $dy 0) (0 $dy 0)
+    (0  0 $dy) ($h 0 $dy) ($h $dy $dy) (0 $dy $dy)
+);
+blocks ( hex (0 1 2 3 4 5 6 7) ($nx 1 1) simpleGrading (1 1 1) );
+boundary
+(
+    belt         { type wall;  faces ((0 4 7 3)); }
+    surface      { type patch; faces ((1 2 6 5)); }
+    bottom       { type cyclic; neighbourPatch top; faces ((0 1 5 4)); }
+    top          { type cyclic; neighbourPatch bottom; faces ((3 7 6 2)); }
+    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7)); }
+);
