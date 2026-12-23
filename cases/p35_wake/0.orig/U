@@ -1,0 +1,44 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P35: laminar far wake (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+// Inlet at x0 = 0.1 m: linearised far-wake profile (see ref/p35_jet_wake.py)
+//   u = U - a exp(-b y^2),  a = u1_c(x0) = 0.0499554752523 m/s,  b = U/(4 nu x0) = 25000 1/m^2
+//   v = -(nu/U) a 2 b y exp(-b y^2) = -0.249777376261 y exp(-b y^2)
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (1 0 0);
+boundaryField
+{
+    inlet
+    {
+        type            exprFixedValue;
+        value           uniform (1 0 0);
+        valueExpr
+        #{
+            vector
+            (
+                1 - 0.0499554752522776*exp(-25000*sqr(pos().y())),
+               -0.249777376261388*pos().y()*exp(-25000*sqr(pos().y())),
+                0
+            )
+        #};
+    }
+    outlet
+    {
+        type            zeroGradient;
+    }
+    top
+    {
+        // free stream: no shear, no flow through (v is ~1e-12 m/s there)
+        type            slip;
+    }
+    axis            { type symmetryPlane; }
+    frontAndBack    { type empty; }
+}

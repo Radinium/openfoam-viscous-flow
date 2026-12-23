@@ -7985,7 +7985,12 @@ a.anchor-link {
     const all = (k) => o.series.flatMap(s => Array.from(s[k]).filter(v => isFinite(v) && (!(k === "x" ? o.logx : o.logy) || v > 0)));
     let [x0, x1] = o.xlim || [Math.min(...all("x")), Math.max(...all("x"))];
     let [y0, y1] = o.ylim || [Math.min(...all("y")), Math.max(...all("y"))];
-    if (y0 === y1) { y0 -= 1; y1 += 1; }
+    const pad = (lo, hi, fixed, log) => {          // widen a flat range; 3% margin when autoscaled
+      if (lo === hi) { const d = Math.abs(lo) * 0.1 || 1; return log ? [lo / 2, hi * 2] : [lo - d, hi + d]; }
+      if (fixed || log) return [lo, hi];
+      const m = 0.03 * (hi - lo); return [lo - m, hi + m];
+    };
+    [x0, x1] = pad(x0, x1, !!o.xlim, o.logx); [y0, y1] = pad(y0, y1, !!o.ylim, o.logy);
     const tx = o.logx ? Math.log10 : (v => v), ty = o.logy ? Math.log10 : (v => v);
     const X = v => L + (tx(v) - tx(x0)) / (tx(x1) - tx(x0)) * pw;
     const Y = v => T + ph - (ty(v) - ty(y0)) / (ty(y1) - ty(y0)) * ph;
