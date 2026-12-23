@@ -1,0 +1,12 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  P27: laminar free shear layer (simpleFoam, OpenFOAM ESI v2412)
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties;
+}
+
+simulationType  laminar;
